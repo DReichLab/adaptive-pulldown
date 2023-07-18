@@ -7,7 +7,6 @@ ND = nicksrc
 NLIB = $(ND)/libnick.a
 
 
-
 override LDLIBS +=  -lm -lgsl -lblas  -lncurses -lz $(NLIB)  
 override CFLAGS += -c -g -p  -Wimplicit  $(IDIR)  
 
@@ -20,15 +19,12 @@ override LDFLAGS += -g -L/n/app/openblas/0.2.19/lib -L/n/app/gsl/2.3/lib/
 
 PROGS = histmake damagescore pullit multimerge 
 
-all:   $(PROGS)                
+all: $(NLIB) $(PROGS)                
 
 $(NLIB): 
 	$(MAKE) -C $(ND) 
 
 TOP = ../bin 
-
-nicklib: $(NLIB) 
-	ln $(NLIB) nicklib
 
 histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o
 damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o  pmdsubs.o 
