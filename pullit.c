@@ -19,7 +19,7 @@
 #include "pmd.h"  
 #include "popsubs.h" 
 
-#define WVERSION   "200"   
+#define WVERSION   "211"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -61,7 +61,6 @@
 // killcpg added
 // adaptthresh  (DR idea) 
 // cpgonly added
-// pubcigar added 
 // rvcount, zcount added   99 => clip -> different place 
 // verbosedip added ; 
 // support for ispair 
@@ -139,7 +138,7 @@ char *bamname = NULL, *sampname = NULL, *newsampname = NULL  ;
 char *readdepthname = NULL ;
 int  singlebam = YES ;
 int sampindex = -1 ;
-int maxread = 1000*1000*1000 ; // debug
+int maxread = -1 ; // debug
 char xregname[10], yregname[10] ;
 
 char *polyref[1] ;  // poly seq name
@@ -709,6 +708,12 @@ int main(int argc, char **argv)
    lastchrom = chrom ;
     sprintf(ss, "%d", chrom) ;
     loadreg(ss) ;
+
+    majmode = NO ;
+    if ((chrom == (maxchrom+1)) && ismale) majmode = YES  ;
+    if (chrom == (maxchrom+2))  majmode = YES  ;
+    printf("chrom: %d majmode set!\n", chrom) ;
+
     firstsnp = lastsnp = isnp ;
     for (jsnp = isnp; jsnp < numsnps; ++jsnp) { 
      cupt = snpmarkers[jsnp]  ; 
@@ -1188,7 +1193,6 @@ void readcommands(int argc, char **argv)
    getint(ph, "killcpg:", &killcpg) ;
    getint(ph, "cpgonly:", &cpgonly) ;
    getdbl(ph, "adaptthresh:", &adaptthresh) ;
-   getint(ph, "pubcigar:", &pubcigar) ;
 
 
    writepars(ph) ;
@@ -1248,7 +1252,8 @@ int readfa1(char *faname, char **pfasta, int *flen)
   strcpy(ssreg, regname) ;
 
   t = strcmp(regname, xregname) ; if (t==0) strcpy(ssreg, "X") ;
-  t = strcmp(regname, yregname) ; if (t==0) strcpy(ssreg, "Y") ;
+  t = strcmp(regname, yregname) ; 
+  if (t==0) strcpy(ssreg, "Y") ;
 
   ttfasta = myfai_fetch(fai, ssreg, &len) ;
   *flen = len ;

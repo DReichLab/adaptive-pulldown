@@ -18,7 +18,7 @@
 #include "pmdsubs.h" 
 
 
-#define WVERSION   "121" 
+#define WVERSION   "122" 
 
 // printcount added
 // meandepth added
@@ -84,7 +84,7 @@ char *defstring = "default" ; // for threshtable
 char *bamname = NULL, *sampname = NULL ;
 char *readdepthname = NULL ;
 int  singlebam = YES ;
-int maxread = 1000*1000*1000 ; // debug
+int maxread = -1 ; // debug
 char xregname[10], yregname[10], mtregname[10] ;
 char **reglist ; 
 int nreglist = 0, *regprocessed ; 

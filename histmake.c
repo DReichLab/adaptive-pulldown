@@ -17,7 +17,7 @@
 #include "popsubs.h" 
 
 
-#define WVERSION   "230" 
+#define WVERSION   "231" 
 
 // printcount added
 // meandepth added
@@ -91,7 +91,7 @@ char *readdepthname = NULL ;
 char *deaminhistname = NULL ;
 FILE *deaminfile = NULL;  
 int  singlebam = YES ;
-int maxread = 1000*1000*1000 ; // debug
+int maxread = -1 ; // debug
 char xregname[10], yregname[10] ;
 
 char *parname = NULL ;
@@ -1033,7 +1033,7 @@ int countsam(int firstpos, int lastpos)
      if (ret == -99) break ;
      if (ret == -98) break ;
 
-     if (nxread > maxread) enuf("%ld reads pricessed!\n",  nxread) ;
+//     if (nxread > maxread) enuf("%ld reads processed!\n",  nxread) ;
      if (printrd) printread(readpt) ;
 
       ++nraw ;
