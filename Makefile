@@ -15,7 +15,7 @@ override CFLAGS += -I/n/app/openblas/0.2.19/include -I/n/app/gsl/2.3/include
 override LDFLAGS += -g -L/n/app/openblas/0.2.19/lib -L/n/app/gsl/2.3/lib/ 
 
 
-##override CFLAGS += -g -pg -DHAVE_CONFIG_H    -Wimplicit-int -L. -L  -g -pg -D_IOLIB=2
+override CFLAGS += -g -pg -DHAVE_CONFIG_H -Wimplicit-int -g -pg -D_IOLIB=2
 
 PROGS = histmake damagescore pullit multimerge 
 
@@ -68,8 +68,6 @@ qpf4sp:		qpf4sp.o qpsubs.o mcio.o ldsubs.o admutils.o  egsubs.o regsubs.o
 qpf3sp:		qpf3sp.o qpsubs.o mcio.o ldsubs.o admutils.o  egsubs.o regsubs.o
 qpadmsp:	qpadmsp.o qpsubs.o mcio.o ldsubs.o admutils.o  f4rank.o egsubs.o regsubs.o eigsubs.o eigx.o
 
-
-override CFLAGS += -g -pg -DHAVE_CONFIG_H    -Wimplicit-int -L. -L  -g -pg -D_IOLIB=2
 
 pulldown:  pulldown.o popsubs.o mcio.o admutils.o pmd.o $(sam_OBJ)
 newpulldown:  newpulldown.o popsubs.o mcio.o admutils.o pmd.o $(sam_OBJ)
