@@ -1,0 +1,134 @@
+#!/usr/bin/perl -w
+
+$B = "/home/np29/o2bin" ;
+$SS = "/n/groups/reich/sw/samtools-1.3.1/samtools" ;   
+$T1 = "/tmp/bamlist.$$" ;  
+##$T2 = "/tmp/cread.$$" ;  
+
+($pp, $reg, $dbx) = @ARGV ;
+die "usage: readbam pop1:pop2... reg [dbase]\n" unless (defined $pp) ;
+die "usage: readbam pop1:pop2... reg [dbase]\n" unless (defined $reg) ;
+if (-r $pp) { 
+ open (PX, "$pp") || die "Can't open $pp\n" ;
+ foreach $line (<PX>) { 
+  ($pop) = split " ", $line ;
+  push (@POPS, $pop) ;
+ }
+ chomp @POPS ; 
+ close PX ;
+}
+else {
+@POPS  = split ":", $pp ;
+}
+
+die "no database defined\n" unless (defined $dbx) ;
+$db = $dbx  ;
+print STDERR "##readbam $pp :: $reg :: $db\n" ;
+print STDERR "dblist :: $db\n" ; 
+
+open (F1, $db) || die "bad $db\n" ;
+foreach $line (<F1>) { 
+ chomp $line ;
+ ($a) = split "\t", $line ;
+ next unless (defined $a) ;
+ $a =~ s/ //g ;
+ $L{$a} = $line ;
+## print "##:$a\n" ;
+}
+$flist = "" ; 
+($rrr) = split ":", $reg ;
+%F = () ;
+$nbam = 0 ;
+@FF = () ; 
+foreach $p (@POPS) { 
+ $p =~ s/ //g ;
+ next if ($p =~ /\#/) ;
+ $lll = $L{$p} ; 
+ die "badly $p\n" unless (defined $lll) ; 
+ @Z = split "\t",  $lll ;
+ $nz = @Z ; 
+ die "bad Z ::$lll\n" unless (defined $Z[3]) ;
+ die "bad rrr\n" unless (defined $rrr) ;
+ if (!defined $Z[$nz-2]) { 
+  print STDERR "dodgy entry: $lll\n" ;
+  $Z[$nz-2] = ""  ; 
+ }
+
+ if ($nz == 4) { 
+   @Q = split ":", $Z[$nz-2] ;
+
+   foreach $ff (@Q) { 
+    print STDERR "$p :: $ff\n" ;
+    next if (defined $F{$ff}) ;
+    $t = cread ($ff,  $reg) ;
+##  print STDERR "numread: $t\n" ;
+    next if ($t==0) ;
+    $flist = "$flist" . " $ff" ;
+    $F{$ff} = 1 ;
+    push @FF, $ff ;  
+    ++$nbam ;
+   }
+ }
+
+ if ($nz==6) {
+  $ff = $Z[2] . $Z[3] . $rrr . $Z[4] . ".bam";
+  $ff = $Z[2] . $Z[3] . $Z[4] . "bam" unless (-f $ff) ;
+  die "no bam::$p\n\$ff\n" unless (-f $ff) ;
+  print STDERR "$p :: $ff\n" ;
+  next if (defined $F{$ff}) ;
+  $t = cread ($ff,  $reg) ; 
+  next if ($t==0) ;
+  $flist = "$flist" . " $ff" ;
+  $F{$ff} = 1 ;
+  push @FF, $ff ;  
+  ++$nbam ;
+ }
+}
+
+
+if ($nbam == 0) { 
+ print STDERR "*** Warning no reads for chromosome $reg ::$pp\n" ; 
+ $cmd = "cat /dev/null" ;
+}
+
+if ($nbam > 1) {
+open (YY, ">$T1") || die "can't open $T1\n" ; 
+foreach $ff (@FF) { 
+print YY "$ff\n" ; 
+}
+close YY ; 
+$cmd = "$SS merge " ;
+$cmd .= " -R $reg" ; 
+$cmd .= " -b $T1" ; 
+$cmd .= " - "  ; 
+$cmd .= " | $B/samtools view -" ;
+}
+
+if ($nbam == 1) {
+$cmd = "$B/samtools view " ;
+$cmd .= " $flist" ;
+$cmd .= " $reg" ; 
+}
+$len = length($cmd) ; 
+print STDERR "cmd: $cmd :: $len\n" ;
+system "$cmd" ;
+
+sub cread {
+
+## count reads in $ff for chromosom $rr
+ my ($ff, $rr) = @_ ; 
+ local ($qqq, $x, @X, @Z)  ; 
+
+ $qqq = `$SS idxstats $ff ` ; chomp $qqq ;  
+ @X = split "\n", $qqq ;  
+ foreach $x (@X) {  
+  @Z = split " ", $x ; 
+  next unless (defined $Z[2]) ;
+  next unless ($Z[0] eq $rr) ;  
+  return $Z[2] ; 
+ } 
+
+ return 0 ;
+
+
+}
