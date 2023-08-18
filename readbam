@@ -1,7 +1,6 @@
 #!/usr/bin/perl -w
 
-$B = "/home/np29/o2bin" ;
-$SS = "/n/groups/reich/sw/samtools-1.3.1/samtools" ;   
+$SS = "samtools" ;   
 $T1 = "/tmp/bamlist.$$" ;  
 ##$T2 = "/tmp/cread.$$" ;  
 
@@ -101,11 +100,11 @@ $cmd = "$SS merge " ;
 $cmd .= " -R $reg" ; 
 $cmd .= " -b $T1" ; 
 $cmd .= " - "  ; 
-$cmd .= " | $B/samtools view -" ;
+$cmd .= " | $SS view -" ;
 }
 
 if ($nbam == 1) {
-$cmd = "$B/samtools view " ;
+$cmd = "$SS view " ;
 $cmd .= " $flist" ;
 $cmd .= " $reg" ; 
 }
