@@ -712,7 +712,7 @@ int main(int argc, char **argv)
     majmode = NO ;
     if ((chrom == (maxchrom+1)) && ismale) majmode = YES  ;
     if (chrom == (maxchrom+2))  majmode = YES  ;
-    printf("chrom: %d majmode set!\n", chrom) ;
+    if (majmode) printf("chrom: %d majmode set!\n", chrom) ;
 
     firstsnp = lastsnp = isnp ;
     for (jsnp = isnp; jsnp < numsnps; ++jsnp) { 
@@ -1799,7 +1799,8 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
 {
   char ss[MAXSTR] ;
   static int n=0 ;
-  int nn=0, nprint = 0, ret, lensnp, nraw = 0  ;
+  long nn = 0, nraw = 0 ; 
+  int  nprint = 0, ret, lensnp  ;
   int maxprint = 100 ;
   int ipop, refmatch, k, pp, t, tt, qq, tsnp ;
   int lastpos, pos, ntri = 0, nread = 0   ;
@@ -1817,7 +1818,7 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
   long numcestg, numcestb  ; 
   int www[40], *cestc ; 
   int rcat, rckode ; 
-  static long nbug = 0 ; 
+  static long nbug = 0, nxread = 0  ; 
   int ppp, aaa, sss ;  
 
   ivzero(www, 40) ;
@@ -1837,7 +1838,7 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
     for (;;) {
 
      ypmd = -999 ; 
-     if ((maxread >0) && (nn >= maxread)) break ;
+     if ((maxread >0) && (nxread  > maxread)) break ;
 
      ret = getreadfnorg(readpt, samstream) ;
 
@@ -1847,6 +1848,8 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
        printf("ret: %d\n", ret) ;
        fflush(stdout) ;
       }
+
+     ++nxread ;
 
      if (ret == -99) break ;
      if (ret == -98) break ;
