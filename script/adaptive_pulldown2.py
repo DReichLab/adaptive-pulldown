@@ -23,23 +23,12 @@ def create_individual_file(output_filename, individual_name, sex, group_id):
 	with open(output_filename, 'w') as f:
 		print('\t'.join([individual_name, sex, group_id]), file=f)
 
-def run_histmake(executable_directory, parameter_file):
-	histmake_executable = str(Path(args.exe) / 'histmake')
-	
-	with open('histmake.log', 'w') as log:
-		subprocess.run([histmake_executable, '-p', parameter_file], check=True, stdout=log)
+def run_external(executable_name, executable_directory, parameter_file, directory):
+	executable = str(Path(args.exe) / executable_name)
 
-def run_damagescore(executable_directory, parameter_file):
-	damage_score_executable = str(Path(args.exe) / 'damagescore')
-
-	with open('damagescore.log', 'w') as log:
-		subprocess.run([damage_score_executable, '-p', parameter_file], check=True, stdout=log)
-
-def run_pullit(executable_directory, parameter_file):
-	pullit_executable = str(Path(args.exe) / 'pullit')
-
-	with open('pullit.log', 'w') as log:
-		subprocess.run([pullit_executable, '-p', parameter_file], check=True, stdout=log)
+	log_path = Path(directory) / (executable_name + '.log')
+	with open(str(log_path), 'w') as log:
+		subprocess.run([executable, '-p', parameter_file], check=True, stdout=log)
 
 def run_merge(pars):
 	pass
@@ -55,6 +44,8 @@ if __name__ == "__main__":
 	parser.add_argument('--udg', nargs='+', help="explicit per-RG UDG treatment string -- space delimited and must match number and order of RGs", default=[])
 	parser.add_argument('--exe', help=f"path to directory containing {', '.join(PRGMS_EXE.keys())} executables", default='../')
 	parser.add_argument('--base_pars', help=f"path to directory containing {DEFAULT_PARS} and {', '.join(PRGMS_ADDTL_PARS.keys())} par files", default='./')
+	parser.add_argument('-o', '--output', default='.', help="output directory for log files and ")
+	parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams")
 	#parser.add_argument("pars", metavar="![PRGM,PRGM]PARAM=VALUE", nargs='*')
 
 	args = parser.parse_args()
@@ -62,12 +53,15 @@ if __name__ == "__main__":
 	if not os.path.isfile(args.bam):
 		raise FileNotFoundError(f"source bam, {args.bam}, not found!")
 
+	# create a directory in the same directory as the bam file for saving pulldown outputs
+	pulldown_output_dir = Path(args.bam + '.pulldown').mkdir(mode=0o755, parents=False, exist_ok=True)
+	
 	create_individual_file('this.ind', args.ind, args.sex, args.group_id)
 	histmake_parameter_file = str(Path(args.base_pars) / 'histmake_pars')
-	run_histmake(args.exe, histmake_parameter_file)
+	run_external('histmake', args.exe, histmake_parameter_file, args.output)
 
 	damage_score_parameter_file = str(Path(args.base_pars) / 'damagescore_pars')
-	run_damagescore(args.exe, damage_score_parameter_file)
+	run_external('damagescore', args.exe, damage_score_parameter_file, args.output)
 
 	pullit_parameter_file = str(Path(args.base_pars) / 'pullit_pars')
-	run_pullit(args.exe, pullit_parameter_file)
+	run_external('pullit', args.exe, pullit_parameter_file, args.output)
