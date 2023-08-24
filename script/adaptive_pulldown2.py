@@ -5,28 +5,42 @@ import subprocess
 import sys
 import os
 
-PRGMS_EXE = {
-	'HISTMAKE' : 'histmake',
-	'DAMAGESCORE' : 'damagescore',
-	'PULLIT' : 'pullit',
-	'MERGE' : 'multimerge'
-}
-DEFAULT_PARS = 'base_pars'
-PRGMS_ADDTL_PARS = {
-	'HISTMAKE' : 'histmake_pars',
-	'DAMAGESCORE' : 'damagescore_pars',
-	'PULLIT' : 'pullit_pars',
-	'MERGE' : 'merge_pars'
-}
+# 
+def copy_parameters_to_working(parameters_directory):
+	for filename in ['parameters_common', 'parameters_histmake', 'parameters_damagescore', 'parameters_pullit_common', 'parameters_pullit_normal', 'parameters_pullit_damagerestricted']:
+		Path(filename).symlink_to(Path(parameters_directory) / filename)
+
+# create a new directory with new serial number
+def create_pulldown_directory(bam_path):
+	count = 0
+	while count < 1000:
+		count += 1
+		pulldown_output_dir = Path(args.bam + f'.pulldown{count:03}')
+		if pulldown_output_dir.exists():
+			continue
+		else:
+			print(f'Creating {str(pulldown_output_dir)}')
+			pulldown_output_dir.mkdir(mode=0o755, parents=False, exist_ok=True)
+			return str(pulldown_output_dir)
+	raise ValueError('Failed to create pulldown directory!')
+
+def create_parameters_unique(identifier, output_directory, bam_str, snp_file):
+	bam_path = Path(bam_str)
+	with open('parameters_unique', 'w') as f:
+		print(f'GENETICID:\t{identifier}', file=f)
+		print(f'OUTPUT:\t{output_directory}', file=f)
+		print(f'BAMDIRECTORY:\t{bam_path.parent}', file=f)
+		print(f'BAM:\t{bam_path.name}', file=f)
+		print(f'SNPSET:\t{snp_file}', file=f)
 
 def create_individual_file(output_filename, individual_name, sex, group_id):
 	with open(output_filename, 'w') as f:
 		print('\t'.join([individual_name, sex, group_id]), file=f)
 
-def run_external(executable_name, executable_directory, parameter_file, directory):
+def run_external(executable_name, executable_directory, identifier, parameter_file, directory):
 	executable = str(Path(args.exe) / executable_name)
 
-	log_path = Path(directory) / (executable_name + '.log')
+	log_path = Path(directory) / (f'{identifier}.{executable_name}.log')
 	with open(str(log_path), 'w') as log:
 		subprocess.run([executable, '-p', parameter_file], check=True, stdout=log)
 
@@ -34,17 +48,23 @@ def run_merge(pars):
 	pass
 
 if __name__ == "__main__":
-	parser = argparse.ArgumentParser(description="run adaptive pulldown for a defined sample")
+	parser = argparse.ArgumentParser(description="""Run histmake, damagescore, and pullit for a bam file. 
+This uses 3 directories
+executable (exe): The histmake, damagescore, and pullit binaries are here
+working: temporary files are create here: parameters, initial ind
+output: log files, geno, ind, snp 
+ """)
 
-	parser.add_argument('-i', '--ind', required=True, help="individual name", type=str)
+	parser.add_argument('-i', '--ind', required=True, help="individual name, probably the genetic ID", type=str)
 	parser.add_argument('-s', '--sex', default='U', choices=['M', 'F', 'U'], type=str)
 	parser.add_argument('-g', '--group_id', type=str)
 	parser.add_argument('-b', '--bam', required=True, type=str)
 	parser.add_argument('-d', '--damage_bam_dir', default='', type=str, help="path to save damagescore-marked bams to. If not set, bams are not retained.")
 	parser.add_argument('--udg', nargs='+', help="explicit per-RG UDG treatment string -- space delimited and must match number and order of RGs", default=[])
-	parser.add_argument('--exe', help=f"path to directory containing {', '.join(PRGMS_EXE.keys())} executables", default='../')
-	parser.add_argument('--base_pars', help=f"path to directory containing {DEFAULT_PARS} and {', '.join(PRGMS_ADDTL_PARS.keys())} par files", default='./')
-	parser.add_argument('-o', '--output', default='.', help="output directory for log files and ")
+	parser.add_argument('--exe', help=f"path to directory containing executables", default='../')
+	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/reference/1240kSNP.snp')
+	parser.add_argument('--base_pars', help="directory containing parameter files", default='/n/scratch3/users/m/mym11/adaptive/working/parameters')
+	parser.add_argument('-o', '--output', help="output directory for log files and genotype files. Default is to create a new pulldown directory building on bam path with pulldown serial number")
 	parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams")
 	#parser.add_argument("pars", metavar="![PRGM,PRGM]PARAM=VALUE", nargs='*')
 
@@ -53,15 +73,18 @@ if __name__ == "__main__":
 	if not os.path.isfile(args.bam):
 		raise FileNotFoundError(f"source bam, {args.bam}, not found!")
 
-	# create a directory in the same directory as the bam file for saving pulldown outputs
-	pulldown_output_dir = Path(args.bam + '.pulldown').mkdir(mode=0o755, parents=False, exist_ok=True)
-	
-	create_individual_file('this.ind', args.ind, args.sex, args.group_id)
-	histmake_parameter_file = str(Path(args.base_pars) / 'histmake_pars')
-	run_external('histmake', args.exe, histmake_parameter_file, args.output)
+	if args.output:
+		pulldown_output_dir = args.output
+	else:
+		# create a directory in the same directory as the bam file for saving pulldown outputs
+		pulldown_output_dir = create_pulldown_directory(args.bam)
 
-	damage_score_parameter_file = str(Path(args.base_pars) / 'damagescore_pars')
-	run_external('damagescore', args.exe, damage_score_parameter_file, args.output)
+	create_parameters_unique(args.ind, pulldown_output_dir, args.bam, args.snp)
+	create_individual_file(f'{args.ind}.ind', args.ind, args.sex, args.group_id)
+	create_individual_file(f'{args.ind}_d.ind', args.ind + '_d', args.sex, args.group_id)
 
-	pullit_parameter_file = str(Path(args.base_pars) / 'pullit_pars')
-	run_external('pullit', args.exe, pullit_parameter_file, args.output)
+	copy_parameters_to_working(args.base_pars)
+	run_external('histmake', args.exe, args.ind, 'parameters_histmake', pulldown_output_dir)
+	run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
+	run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
+	run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damage_restricted', pulldown_output_dir)
