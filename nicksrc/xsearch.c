@@ -3,6 +3,7 @@
 #include <math.h>
 #include <nicklib.h>
 #include "xsearch.h"
+#include "sortit.h"
 
 static ENTRY *xentry;
 static ENTRY **xxee;
@@ -354,6 +355,43 @@ finddup (char **ss, int n)
   return t;
 
 }
+int
+finddupalt (char **sss, int n)
+{
+// no hash table 
+
+  int t, k, t1, t2, ttt ; 
+  char **ss, *s1, *s2  ; 
+  int *indx ; 
+  
+  ZALLOC(ss, n, char *) ;
+  ZALLOC(indx, n, int) ;
+
+  copystrings(sss, ss, n) ;
+  sortstrings(ss, indx, n) ;  
+  t = -1 ;
+ // printf("qqq\n") ; printstrings(sss, n) ; printimat(indx, 1, n) ; printnl() ;
+
+  for (k=1; k<n; ++k) { 
+   t1 = indx[k-1] ; 
+   t2 = indx[k] ; 
+   s1 = sss[t1] ;
+   s2 = sss[t2] ;
+   ttt = strcmp(s1, s2)  ;
+//  printf("zzz %d %d %d %s %s\n", t1, t2, ttt, s1, s2) ;
+    if (ttt == 0) { 
+    t = k ; 
+    break ;
+   }
+  }
+  free(indx) ; 
+  freeup(ss, n) ; 
+  free(ss) ;
+
+  return t;
+
+}
+
 
 int xshash(int x) 
 // slow but good 32 bit hash

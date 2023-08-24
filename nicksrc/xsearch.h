@@ -3,6 +3,7 @@
 int xfindit(char *ss)   ; 
 int  xloadsearchx(char **ss, int n)   ; 
 int finddup(char **ss, int n) ;
+int finddupalt(char **ss, int n) ;
 void xloadsearch(char **ss, int n)   ; 
 void xdestroy()  ;
 

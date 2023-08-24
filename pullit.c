@@ -19,7 +19,7 @@
 #include "pmd.h"  
 #include "popsubs.h" 
 
-#define WVERSION   "211"   
+#define WVERSION   "220"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -104,7 +104,6 @@ int qmmode = 0 ;  // 1 => UDG treated, 2 => UDG untreated
 int printcount = NO ;
 int printthreshtable = NO ; 
 int pmddebug = NO ;
-int pmdadapt = NO ;
 int rgsplit = NO ;
 int contaminationestimate = NO ;
 int doprintc = NO ;
@@ -184,7 +183,6 @@ double pmdhi = 999 ;
 
 long numsurprise = 0 ;
 
-char *udgmode = NULL ;
 int udgtype = -1 ;
 int paircheck = NO ;
 int mustcover = YES ; 
@@ -238,7 +236,9 @@ char **iublist ;
 char *regstring ; 
 char *snpmark = NULL ; 
 int reglen ;
+
 int pmdthresh = NO ;
+int pmdadapt = NO ;
 
 char *poplistname = NULL ;
 char **poplist ;
@@ -394,7 +394,18 @@ int main(int argc, char **argv)
    pmdlo = -1000 ;
    pmdhi =  1000 ;
    printf("pmdscore not used!\n") ;
+   pmdadapt = pmdthresh = NO ;
   }
+  if (doprintc == YES) { 
+   doprintc = NO ;
+   printf("*** printc not implemented yet\n") ; 
+
+
+  } 
+
+  if (usedamage == YES) { 
+   pmdadapt = pmdthresh = YES ;
+  } 
   setomode(&outputmode, omode) ;
   if (cpgonly) killcpg = NO ;
 
@@ -648,6 +659,7 @@ int main(int argc, char **argv)
      printf("%30s %3d\n", rgclist[k], rgcats[k]) ;
    }
    printnl() ; 
+   fflush(stdout) ;
   }
 
     numrgcats = getadaptinfo(&histinfo, adapthist) ;          
@@ -1143,7 +1155,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "jmode:", &jmode) ;
    getint(ph, "numchrom:", &numchrom) ;
    getint(ph, "pmddebug:", &pmddebug) ;
-   getint(ph, "pmdadapt:", &pmdadapt) ; 
+//   getint(ph, "pmdadapt:", &pmdadapt) ; 
    getint(ph, "printc:", &doprintc) ;
    getint(ph, "doprintc:", &doprintc) ;
    getint(ph, "minlen:", &minlen) ;
@@ -1163,8 +1175,6 @@ void readcommands(int argc, char **argv)
    getdbl(ph, "pmdlo:", &pmdlo) ;
    getdbl(ph, "pmdhi:", &pmdhi) ;
 
-   getstring(ph, "udgmode:", &udgmode) ;  // + 1/2 -
-   getstring(ph, "udgtype:", &udgmode) ;  // + 1/2 -
    getstring(ph, "dbhetfa:", &iubfile) ;
    getstring(ph, "dbbam:", &dbbam) ;
    getstring(ph, "readbam:", &readbam) ;
@@ -1693,10 +1703,12 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
 
  
 // from old pulldown
+/**
  eprob = hpt  -> erate[kktype] ;
  kquant = nnint(eprob/ypquant) ;
  kquant = MIN(kquant, pquant-1) ;
  ++perrhist[kquant] ;
+*/
 
 
  hpt -> flag[kktype] = 1 ;
@@ -1799,8 +1811,7 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
 {
   char ss[MAXSTR] ;
   static int n=0 ;
-  long nn = 0, nraw = 0 ; 
-  int  nprint = 0, ret, lensnp  ;
+  int nn=0, nprint = 0, ret, lensnp, nraw = 0  ;
   int maxprint = 100 ;
   int ipop, refmatch, k, pp, t, tt, qq, tsnp ;
   int lastpos, pos, ntri = 0, nread = 0   ;
@@ -1818,7 +1829,7 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
   long numcestg, numcestb  ; 
   int www[40], *cestc ; 
   int rcat, rckode ; 
-  static long nbug = 0, nxread = 0  ; 
+  static long nbug = 0 ; 
   int ppp, aaa, sss ;  
 
   ivzero(www, 40) ;
@@ -1838,7 +1849,7 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
     for (;;) {
 
      ypmd = -999 ; 
-     if ((maxread >0) && (nxread  > maxread)) break ;
+     if ((maxread >0) && (nn >= maxread)) break ;
 
      ret = getreadfnorg(readpt, samstream) ;
 
@@ -1848,8 +1859,6 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
        printf("ret: %d\n", ret) ;
        fflush(stdout) ;
       }
-
-     ++nxread ;
 
      if (ret == -99) break ;
      if (ret == -98) break ;
@@ -2381,6 +2390,7 @@ void printc(int *perrhist, int *pcovhist, int n)
   double y1, y2 ; 
 
   if (doprintc == NO) return ; 
+  
   maxn = 0 ;
   for (j = 1; j<n; ++j) { 
    if (perrhist[j] > 0) maxn = j ; 
@@ -2415,6 +2425,8 @@ void long2hists(HISTS *hpt, long *a, int ncols)
   hpt -> pp = a[3] ; 
 
   copylarr(a+4, hpt -> hist, 16) ;
+
+  return ;  
   if (ncols <=20) return ;
   floatitl(ww,  a+20, 6) ;
   vst(hpt -> erate, ww, 1.0e-6, 6) ; 

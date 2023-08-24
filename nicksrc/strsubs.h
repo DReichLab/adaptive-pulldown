@@ -101,6 +101,7 @@ void writestrings(char *fname, char **ss, int n)  ;
 int file_exists(const char *filename) ;
 int getlist(char *name, char **list)  ;
 char *runcmd(char *cmd)  ;
+void printcmdline(int argc, char **argv)  ;
 
 
 #define ZALLOC(item,n,type)      if ((item = (type *)calloc((n),sizeof(type))) == NULL) \

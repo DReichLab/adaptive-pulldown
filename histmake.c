@@ -83,6 +83,7 @@ int valgrind = NO ;
 char *iubfile = "/home/np29/tables/hetfap.dblist" ;
 char *dbfile = NULL ;
 char *dbbam = NULL ;
+//char *readbam = "/home/np29/bin/readbam" ;  
 char *readbam = NULL ; 
 char *defstring = "default" ; // for threshtable 
 char *bamname = NULL, *sampname = NULL ;
@@ -452,6 +453,7 @@ int main(int argc, char **argv)
     printf("%30s %3d\n", rgclist[k], rgcats[k]) ;
    }
    printnl() ; 
+   fflush(stdout) ;
   }
 
   if (rgonly) { 

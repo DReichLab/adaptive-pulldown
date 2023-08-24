@@ -2292,6 +2292,16 @@ char *runcmd(char *cmd)
 
   return strdup(tempname) ;
 
+}
+void printcmdline(int argc, char **argv)  
+{
+  int k ; 
 
+  printf("## ") ;
+  for (k=0; k<argc; ++k) { 
+   printf(" %s", argv[k]);  
+  }
+  printnl() ;
 
 }
+

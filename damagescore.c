@@ -388,6 +388,7 @@ int main(int argc, char **argv)
      printf("%30s %3d\n", rgclist[k], rgcats[k]) ;
    }
    printnl() ; 
+   fflush(stdout) ;
   }
 
     numrgcats = getadaptinfo(&histinfo, adapthist) ;          
