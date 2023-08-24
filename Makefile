@@ -21,6 +21,8 @@ PROGS = histmake damagescore pullit multimerge
 
 all: $(NLIB) $(PROGS)                
 
+.PHONY: clean clobber $(NLIB)
+
 $(NLIB): 
 	$(MAKE) -C $(ND) 
 
