@@ -28,10 +28,10 @@ $(NLIB):
 
 TOP = ../bin 
 
-histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o
-damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o  pmdsubs.o 
-pullit:  pullit.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o
-multimerge: multimerge.o mcio.o admutils.o egsubs.o 
+histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o $(NLIB)
+damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o  pmdsubs.o $(NLIB)
+pullit:  pullit.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o $(NLIB)
+multimerge: multimerge.o mcio.o admutils.o egsubs.o $(NLIB)
 ## h2d.o exclude.o
 
 convertf: convertf.o mcio.o admutils.o egsubs.o h2d.o exclude.o
