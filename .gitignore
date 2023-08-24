@@ -5,3 +5,4 @@ histmake
 multimerge
 pullit
 .vscode/settings.json
+*.swp
