@@ -5,6 +5,8 @@ import subprocess
 import sys
 import os
 
+from link_identical_files import link_identical_files
+
 # 
 def copy_parameters_to_working(parameters_directory):
 	for filename in ['parameters_common', 'parameters_histmake', 'parameters_damagescore', 'parameters_pullit_common', 'parameters_pullit_normal', 'parameters_pullit_damagerestricted']:
@@ -51,8 +53,8 @@ if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="""Run histmake, damagescore, and pullit for a bam file. 
 This uses 3 directories
 executable (exe): The histmake, damagescore, and pullit binaries are here
-working: temporary files are create here: parameters, initial ind
-output: log files, geno, ind, snp 
+working: temporary files are created here: parameters, initial ind
+output: log files, histogram and geno, ind, snp files go here
  """)
 
 	parser.add_argument('-i', '--ind', required=True, help="individual name, probably the genetic ID", type=str)
@@ -80,11 +82,20 @@ output: log files, geno, ind, snp
 		pulldown_output_dir = create_pulldown_directory(args.bam)
 
 	create_parameters_unique(args.ind, pulldown_output_dir, args.bam, args.snp)
+	# normal
 	create_individual_file(f'{args.ind}.ind', args.ind, args.sex, args.group_id)
+	# damage restricted
 	create_individual_file(f'{args.ind}_d.ind', args.ind + '_d', args.sex, args.group_id)
 
 	copy_parameters_to_working(args.base_pars)
 	run_external('histmake', args.exe, args.ind, 'parameters_histmake', pulldown_output_dir)
 	run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
 	run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
-	run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damage_restricted', pulldown_output_dir)
+	run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
+
+	# reduce space for duplicate SNP files
+	output_path = Path(pulldown_output_dir)
+	# these are the expected SNP file outputs
+	normal_snps = output_path / f'{args.ind}.snp'
+	damage_restricted_snps = output_path / f'{args.ind}_d.snp'
+	link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
