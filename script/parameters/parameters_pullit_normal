@@ -1,0 +1,7 @@
++++	parameters_pullit_common
+pmdscore:			NO
+sampname:			GENETICID
+indivname:			GENETICID.ind
+indivoutname:		OUTPUT/GENETICID.ind
+snpoutname:			OUTPUT/GENETICID.snp
+genotypeoutname:	OUTPUT/GENETICID.geno

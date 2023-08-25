@@ -1,0 +1,8 @@
++++ parameters_common
+sampname:					GENETICID
+        pmdscore:                                                          YES
+        pmdadapt:                                                          YES
+    posbasestats:                                                          YES
+          outbam:                                                     GENETICID.bam
+         udgmode:                                                       nick22
+        writeall:                                                          YES

@@ -1,0 +1,8 @@
++++	parameters_pullit_common
+pmdscore:			YES
+pmdlo:				2
+sampname:			GENETICID_d
+indivname:			GENETICID_d.ind
+indivoutname:		OUTPUT/GENETICID_d.ind
+snpoutname:			OUTPUT/GENETICID_d.snp
+genotypeoutname:	OUTPUT/GENETICID_d.geno

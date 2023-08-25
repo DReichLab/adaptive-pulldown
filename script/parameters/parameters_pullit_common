@@ -1,0 +1,8 @@
++++	parameters_common
+        maxchrom:                 24
+         snpname:          SNPSET
+    outputformat:         packedancestry
+   printsymscore:                 NO
+      printahist:                 NO
+     adaptthresh:                .01
+majmode:	NO
