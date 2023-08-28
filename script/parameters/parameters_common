@@ -1,17 +1,17 @@
 +++	parameters_unique
-       defstring:                                                     adaptive
-     threshtable:                                       /n/groups/reich/matt/pipeline/static/reference/defaultthresh
-		bamname:         	BAMDIRECTORY/BAM
-    histfilename:                                                     OUTPUT/GENETICID.hist
-        usechimp:                                                           NO
-        polymask:                                                          YES
-printthreshtable:                                                           NO
-          minlen:                                                           30
-          maxlen:                                                          150
-        doprintc:                                                           NO
-        doprinth:                                                           NO
+defstring:			adaptive
+threshtable:		/n/groups/reich/matt/pipeline/static/reference/defaultthresh
+bamname:			BAMDIRECTORY/BAM
+histfilename:		OUTPUT/GENETICID.hist
+usechimp:			NO
+polymask:			YES
+printthreshtable:	NO
+minlen:				30
+maxlen:				150
+doprintc:			NO
+doprinth:			NO
 seed:				20230816
 fadatabase:			/n/groups/reich/matt/pipeline/static/reference/hetfap.minimal.dblist
 samtools:			samtools
 readbam:			/home/mym11/dev/adaptive/pullsource/readbam
-          rgonly:                                                           NO
+rgonly:				NO

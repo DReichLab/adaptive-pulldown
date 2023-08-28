@@ -6,6 +6,7 @@ import sys
 import os
 
 from link_identical_files import link_identical_files
+from read_group_categories import read_group_categories
 
 # 
 def copy_parameters_to_working(parameters_directory):
@@ -26,14 +27,17 @@ def create_pulldown_directory(bam_path):
 			return str(pulldown_output_dir)
 	raise ValueError('Failed to create pulldown directory!')
 
-def create_parameters_unique(identifier, output_directory, bam_str, snp_file):
+PARAMETERS_UNIQUE = 'parameters_unique'
+def create_parameters_unique(identifier, output_directory, bam_str, snp_file, sym_threshold, read_groups_file):
 	bam_path = Path(bam_str)
-	with open('parameters_unique', 'w') as f:
+	with open(PARAMETERS_UNIQUE, 'w') as f:
 		print(f'GENETICID:\t{identifier}', file=f)
 		print(f'OUTPUT:\t{output_directory}', file=f)
 		print(f'BAMDIRECTORY:\t{bam_path.parent}', file=f)
 		print(f'BAM:\t{bam_path.name}', file=f)
 		print(f'SNPSET:\t{snp_file}', file=f)
+		print(f'adaptthresh:\t{sym_threshold}', file=f)
+		print(f'rgcats:\t{read_groups_file}', file=f)
 
 def create_individual_file(output_filename, individual_name, sex, group_id):
 	with open(output_filename, 'w') as f:
@@ -53,7 +57,7 @@ if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="""Run histmake, damagescore, and pullit for a bam file. 
 This uses 3 directories
 executable (exe): The histmake, damagescore, and pullit binaries are here
-working: temporary files are created here: parameters, initial ind
+working: Temporary files are created here: parameters, initial ind. Each pulldown should have its own working directory because the parameters_unique file is included. 
 output: log files, histogram and geno, ind, snp files go here
  """)
 
@@ -65,10 +69,11 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('--udg', nargs='+', help="explicit per-RG UDG treatment string -- space delimited and must match number and order of RGs", default=[])
 	parser.add_argument('--exe', help=f"path to directory containing executables", default='../')
 	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/reference/1240kSNP.snp')
-	parser.add_argument('--base_pars', help="directory containing parameter files", default='/n/scratch3/users/m/mym11/adaptive/working/parameters')
+	parser.add_argument('--base_pars', help="directory containing parameter files", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/parameters')
 	parser.add_argument('-o', '--output', help="output directory for log files and genotype files. Default is to create a new pulldown directory building on bam path with pulldown serial number")
 	parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams")
-	#parser.add_argument("pars", metavar="![PRGM,PRGM]PARAM=VALUE", nargs='*')
+	parser.add_argument('-t', '--sym_threshold', type=float, default=0.01, help="This the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
+	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is integer index of read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 
 	args = parser.parse_args()
 
@@ -81,7 +86,14 @@ output: log files, histogram and geno, ind, snp files go here
 		# create a directory in the same directory as the bam file for saving pulldown outputs
 		pulldown_output_dir = create_pulldown_directory(args.bam)
 
-	create_parameters_unique(args.ind, pulldown_output_dir, args.bam, args.snp)
+	# read group categories
+	if args.read_groups: # user input
+		read_groups_file = args.read_groups
+	else: # from bam file
+		read_groups_file = f'{args.ind}.read_group_categories'
+		read_group_categories(args.bam, read_groups_file)
+
+	create_parameters_unique(args.ind, pulldown_output_dir, args.bam, args.snp, args.sym_threshold, read_groups_file)
 	# normal
 	create_individual_file(f'{args.ind}.ind', args.ind, args.sex, args.group_id)
 	# damage restricted
