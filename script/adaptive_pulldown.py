@@ -1,145 +1,113 @@
 import argparse
 import re
+from pathlib import Path
+import subprocess
 import sys
 import os
 
-sys.path.insert(0, '/n/groups/reich/matt/pipeline/code/adna-workflow/')
-from read_groups_from_bam import read_groups_from_bam
+from link_identical_files import link_identical_files
+from read_group_categories import read_group_categories
 
-# global defs
-PARS_DIR = '~adm515/dev/adaptive_pulldown/pullsource/script'
-PRGMS_DIR = '~adm515/dev/adaptive_pulldown/pullsource'
-PRGMS_EXE = {
-	'HISTMAKE' : 'histmake',
-	'DAMAGESCORE' : 'damagescore',
-	'PULLIT' : 'pullit',
-	'MERGE' : 'multimerge'
-	}
-DEFAULT_PARS = 'base_pars'
-PRGMS_ADDTL_PARS = {
-	'HISTMAKE' : 'histmake_pars',
-	'DAMAGESCORE' : 'damagescore_pars',
-	'PULLIT' : 'pullit_pars',
-	'MERGE' : 'merge_pars'
-}
-UDG_MAP = { 'half' : 'HALF',
-			'minus' : 'MINUS',
-			'plus' : 'PLUS',
-			'partial' : 'HALF',
-			'user' : 'HALF',
-			'unk' : 'UNKNOWN' }
-UDG_MAP_PATTERN = re.compile('|'.join(UDG_MAP), re.IGNORECASE)
+# put all parameters files in the same location, so include works 
+def copy_parameters_to_working(parameters_directory):
+	for filename in ['parameters_common', 'parameters_histmake', 'parameters_damagescore', 'parameters_pullit_common', 'parameters_pullit_normal', 'parameters_pullit_damagerestricted']:
+		Path(filename).symlink_to(Path(parameters_directory) / filename)
 
-# cli-based par override logic
+# create a new directory with new serial number
+def create_pulldown_directory(bam_path):
+	count = 0
+	while count < 1000:
+		count += 1
+		pulldown_output_dir = Path(args.bam + f'.pulldown{count:03}')
+		if pulldown_output_dir.exists():
+			continue
+		else:
+			print(f'Creating {str(pulldown_output_dir)}')
+			pulldown_output_dir.mkdir(mode=0o755, parents=False, exist_ok=True)
+			return str(pulldown_output_dir)
+	raise ValueError('Failed to create pulldown directory!')
 
-# 	for each par to be set, base syntax is PAR=VALUE. This sets for all programs
-# 	to set a par for specific programs, syntax is [PROGRAM_NAME,PROGRAM_NAME]PAR=VALUE
-# 	to set a par for all programs EXCEPT those listed, syntax is ![PROGRAM_NAME,PROGRAM_NAME]PAR=VALUE
-# 	any pars set at the cli will override those in the base par file templates
-def parse_par(s):
-	items = s.split('=')
-	key = items[0].strip()
-	if len(items) > 1:
-		value = '='.join(items[1:])
-	if ']' not in key:
-		return [('ALL' , key, value)]
-	a, b = key.split(']')
-	key = b
-	a = a.split('[')
-	if a[0] != '' and a[0] != '!':
-		raise KeyError("Only '!' is allowed to preceed [PRGMS].")
-	return [("".join(a[0], prgm.upper()), key, value) for prgm in a[1].split(',')]
+PARAMETERS_UNIQUE = 'parameters_unique'
+def create_parameters_unique(identifier, output_directory, bam_str, snp_file, sym_threshold, read_groups_file):
+	bam_path = Path(bam_str)
+	with open(PARAMETERS_UNIQUE, 'w') as f:
+		print(f'GENETICID:\t{identifier}', file=f)
+		print(f'OUTPUT:\t{output_directory}', file=f)
+		print(f'BAMDIRECTORY:\t{bam_path.parent}', file=f)
+		print(f'BAM:\t{bam_path.name}', file=f)
+		print(f'SNPSET:\t{snp_file}', file=f)
+		print(f'adaptthresh:\t{sym_threshold}', file=f)
+		print(f'rgcats:\t{read_groups_file}', file=f)
 
-def parse_pars(items):
-	d = {}
-	if items:
-		for item in items:
-			for par in parse_par(item):
-				if par[0] in d:
-					d[par[0]].append((par[1], par[2]))
-				else:
-					d[par[0]] = [(par[1], par[2])]
-	return d
+def create_individual_file(output_filename, individual_name, sex, group_id):
+	with open(output_filename, 'w') as f:
+		print('\t'.join([individual_name, sex, group_id]), file=f)
 
-# build pars dict for a given program, taking into account first the base par template, then the program-specific par template, and then the cli based pars
-def build_pars(prgm, base_template_path, prgm_template_path, user_defined_pars):
-	with open(base_template_path, 'r') as base_template:
-		base_template_dict = {line.split(':')[0].strip() : line.split(':')[1].strip() for line in base_template.readlines()}
-	with open(prgm_template_path, 'r') as prgm_template:
-		prgm_template_dict = {line.split(':')[0].strip() : line.split(':')[1].strip() for line in prgm_template.readlines()}
-	template_dict = dict(base_template_dict, **prgm_template_dict)
-	if 'ALL' in user_defined_pars:
-		for k, v in user_defined_pars['ALL']:
-			template_dict[k] = v
-	if prgm.upper() in user_defined_pars:
-		for k, v in user_defined_pars[prgm.upper()]:
-			template_dict[k] = v
-	return template_dict
+def run_external(executable_name, executable_directory, identifier, parameter_file, directory):
+	executable = str(Path(args.exe) / executable_name)
 
-# UDG-based readgroup binning
-def extract_udg_from_txt(lst):
-	if len(lst) == 0:
-		outUDG = ['UNKNOWN']
-	else:
-		outUDG = []
-		for val in lst:
-			try:
-				outUDG.append(UDG_MAP[re.findall(UDG_MAP_PATTERN, val)[0]])
-			except IndexError:
-				outUDG.append('UNKNOWN')
-	return outUDG
-
-def run_histmake(pars, exe, cpg):
-	pass
-
-def run_damagescore(pars):
-	pass
-
-def run_pullit(pars):
-	pass
+	log_path = Path(directory) / (f'{identifier}.{executable_name}.log')
+	with open(str(log_path), 'w') as log:
+		subprocess.run([executable, '-p', parameter_file], check=True, stdout=log)
 
 def run_merge(pars):
 	pass
 
 if __name__ == "__main__":
-	parser = argparse.ArgumentParser(help="run adaptive pulldown for a defined sample")
+	parser = argparse.ArgumentParser(description="""Run histmake, damagescore, and pullit for a bam file. 
+This uses 3 directories
+executable (exe): The histmake, damagescore, and pullit binaries are here
+working: Temporary files are created here: parameters, initial ind. Each pulldown should have its own working directory because the parameters_unique file is included. 
+output: log files, histogram and geno, ind, snp files go here
+ """)
 
-	parser.add_argument('-i', '--ind', required=True, help="ind name", type=str)
+	parser.add_argument('-i', '--ind', required=True, help="individual name, probably the genetic ID", type=str)
 	parser.add_argument('-s', '--sex', default='U', choices=['M', 'F', 'U'], type=str)
 	parser.add_argument('-g', '--group_id', type=str)
 	parser.add_argument('-b', '--bam', required=True, type=str)
 	parser.add_argument('-d', '--damage_bam_dir', default='', type=str, help="path to save damagescore-marked bams to. If not set, bams are not retained.")
 	parser.add_argument('--udg', nargs='+', help="explicit per-RG UDG treatment string -- space delimited and must match number and order of RGs", default=[])
-	parser.add_argument('--exe', help=f"path to directory containing {', '.join(PRGMS_EXE.keys())} executables", default=PRGMS_DIR)
-	parser.add_argument('--base_pars', help=f"path to directory containing {DEFAULT_PARS} and {', '.join(PRGMS_ADDTL_PARS.keys())} par files", default=PARS_DIR)
-	parser.add_argument("pars", metavar="![PRGM,PRGM]PARAM=VALUE", nargs='*')
+	parser.add_argument('--exe', help=f"path to directory containing executables", default='../')
+	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/reference/1240kSNP.snp') # TODO
+	parser.add_argument('--base_pars', help="directory containing parameter files", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/parameters')
+	parser.add_argument('-o', '--output', help="output directory for log files and genotype files. Default is to create a new pulldown directory building on bam path with pulldown serial number")
+	parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
+	parser.add_argument('-t', '--sym_threshold', type=float, default=0.01, help="This the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
+	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is integer index of read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 
-	parser.parse_args()
+	args = parser.parse_args()
 
-	if not os.path.isfile(parser.bam):
-		raise FileNotFoundError(f"source bam, {parser.bam}, not found!")
-	
-	# get RGs
-	rg_lst = read_groups_from_bam(parser.bam)
-	# determine RG UDG treatments
-	rgParsedUDG = extract_udg_from_txt(rg_lst)
-	if len(parser.udg) > 0:
-		explicitUDG = extract_udg_from_txt(parser.udg)
-	if len(explicitUDG) != len(rgParsedUDG):
-		udg_tx_lst = rgParsedUDG
+	if not os.path.isfile(args.bam):
+		raise FileNotFoundError(f"source bam, {args.bam}, not found!")
+
+	if args.output:
+		pulldown_output_dir = args.output
 	else:
-		udg_tx_lst = []
-		for i in range(len(explicitUDG)):
-			if rgParsedUDG[i] == 'UNKNOWN':
-				udg_tx_lst.append(explicitUDG[i])
-			else:
-				udg_tx_lst.append(rgParsedUDG[i])
-	# bin out rgs by udg tx
-	rgs_by_udg = { udg : [] for udg in set(udg_tx_lst) }
-	for i, rg in enumerate(rg_lst):
-		rgs_by_udg[udg_tx_lst[i]].append(rg)
-	# use these binned rgs to generate badrg list file
-	for udg in rgs_by_udg:
-		pulldownID = f"{parser.ind}___{udg}"
-		with open(f"{pulldownID}.badRGs", 'w') as bad_RG_file:
-			bad_RG_file.writelines([f"{s}\n" for s in set(rg_lst).difference(set(rgs_by_udg[udg]))])
+		# create a directory in the same directory as the bam file for saving pulldown outputs
+		pulldown_output_dir = create_pulldown_directory(args.bam)
+
+	# read group categories
+	if args.read_groups: # user input
+		read_groups_file = args.read_groups
+	else: # from bam file
+		read_groups_file = f'{args.ind}.read_group_categories'
+		read_group_categories(args.bam, read_groups_file)
+
+	create_parameters_unique(args.ind, pulldown_output_dir, args.bam, args.snp, args.sym_threshold, read_groups_file)
+	# normal
+	create_individual_file(f'{args.ind}.ind', args.ind, args.sex, args.group_id)
+	# damage restricted
+	create_individual_file(f'{args.ind}_d.ind', args.ind + '_d', args.sex, args.group_id)
+
+	copy_parameters_to_working(args.base_pars)
+	run_external('histmake', args.exe, args.ind, 'parameters_histmake', pulldown_output_dir)
+	run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
+	run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
+	run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
+
+	# reduce space for duplicate SNP files
+	output_path = Path(pulldown_output_dir)
+	# these are the expected SNP file outputs
+	normal_snps = output_path / f'{args.ind}.snp'
+	damage_restricted_snps = output_path / f'{args.ind}_d.snp'
+	link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
