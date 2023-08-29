@@ -84,7 +84,7 @@ void getpophdr(char **pophdr, char **poplist, int npops) ;
 int getfastalist(char **poplist, int npops, char *dbfile, char **rglist, int *rgpops)  ;
 int getrg(char **poplist, int npops, char *dbfile, char **rglist, int *rgpops)  ;
 int getrgj(char **rawpoplist, int npops, char *dbfile, char **rglist, int *rgpops) ;
-void printrghit()  ;
+void printrghit(int *cnt)  ;
 int mkfullpoplist(char **fullpoplist, int *f2pops, char **rawpoplist, int npops) ;
 int countg(char *uu, int nuu, int snpref, int snpvar)  ;
 int countc(char *uu, int nuu, char var, char ref)  ;

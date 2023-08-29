@@ -17,7 +17,7 @@
 #include "popsubs.h" 
 
 
-#define WVERSION   "231" 
+#define WVERSION   "232" 
 
 // printcount added
 // meandepth added
@@ -44,7 +44,6 @@
 // killcpg  added  
 // cpgonly  added  
 // minlen, maxlen added
-// rgcount added
 // printread added  (use with maxread) 
 // deaminhistname added (Daniel request)
 // chrom 90 (MT) supported
@@ -65,7 +64,7 @@ int ***LC, ***RC ;
 int pulldownmode = NO ; 
 int pullmode = NO ;
 int printtable = NO ;
-int *rgpops, numrg ;
+int *rgpops ;
 char **iublist = NULL ; 
 int flipstrand = NO ;  // debug/test only
 int printrd = NO ;
@@ -210,7 +209,7 @@ char *threshtable = NULL ;
   int maxmq=0, maxbq = 0 ;
 
 char *rgcatsname = NULL ;
-int numrgcats = 1, numrgc = 0 ;  
+int numrgcats = 1, numrgc = 0, numrg ;  
 char **rgclist ; 
 int *rgcats, *rgcount, rgmiss = 0  ; 
 char *refname = "Href" ;
@@ -427,7 +426,6 @@ int main(int argc, char **argv)
    nbadrg = loadlist(bad, badrgname) ;
   }
 
-   numrg = 0 ;
 
   if (rgsplit) {  
    rgcatsname = mytemp("rggroups") ; 
@@ -442,7 +440,7 @@ int main(int argc, char **argv)
    ZALLOC(rgcount, t, int) ;  
    rgmiss = 0 ;
    xx = initarray_2Ddouble(1, t, -1) ; 
-   numrgc = getxxnames(&rgclist, xx, t, 1, rgcatsname) ;
+   numrg = numrgc = getxxnames(&rgclist, xx, t, 1, rgcatsname) ;
    fixit(rgcats, xx[0], numrgc) ; 
    free2D(&xx, 1) ; 
    ivmaxmin(rgcats, numrgc, &numrgcats, NULL) ;  
@@ -557,9 +555,9 @@ int main(int argc, char **argv)
 
   }
 
- if (numrg>0) {
+ if (numrgc>0) {
   printbadrgs() ;
-  printrghit() ;
+//  printrghit(rgcounts) ;
   if (rgnone>0) printf("*** reads with no RG group: %d\n", rgnone) ; 
  }
 
@@ -1065,7 +1063,7 @@ int countsam(int firstpos, int lastpos)
        ++rgmiss ;
        continue ; 
      }
-     if (numrg < 1) x = 0 ; 
+     if (numrgc < 1) x = 0 ; 
      else { 
       x = indxstring(rgclist, numrgc, readpt -> rgstring) ;
       if (x<0) x = 0 ;

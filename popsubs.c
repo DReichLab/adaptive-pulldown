@@ -23,6 +23,7 @@ extern char *dlist ;
 extern int *threshlo, *threshhi, *quallo ;
 extern int neanpop, xwpop, npops ;
 extern int printtable ;
+extern int rgcounts ;
 
 
 static char ***bonetable ;
@@ -73,13 +74,13 @@ void printbadrgs()
   }
 }
 
-void printrghit() 
+void printrghit(int *rgcounts) 
 {
   int k, t ;
 
   for (k=0; k<numrg; ++k) { 
    t = rgpops[k] ; 
-   printf("rghits: %20s %20s %d\n", rgclist[k], poplist[t], rghits[k]) ;
+   printf("rghits: %20s %20s %d\n", rgclist[k], poplist[t], rgcounts[k]) ;
   }
 
 }
@@ -918,7 +919,6 @@ int whichpop(char *rgs)
     }
     return -2 ;
    }
-   ++rghits[t] ;
    return rgpops[t] ;
 }
 

@@ -18,7 +18,7 @@
 #include "pmdsubs.h" 
 
 
-#define WVERSION   "122" 
+#define WVERSION   "123" 
 
 // printcount added
 // meandepth added
@@ -563,12 +563,6 @@ int main(int argc, char **argv)
 
  closesam(bamname, outbam) ;
 
- if (numrg>0) {
-  printbadrgs() ;
-  printrghit() ;
-  if (rgmiss>0) printf("*** reads with no RG group: %d\n", rgmiss) ; 
- }
-
  printnl() ;
  printpmdhist() ;
 
@@ -951,7 +945,7 @@ int callsam()
    return -1 ;
  }
   
-   sprintf(sss, "%s view %s %s ", samtoolspath, bamname, rrr) ;
+   sprintf(sss, "samtools view %s %s ", bamname, rrr) ;
 
  fflush(stdout) ;
  fprintf(stderr, "%s\n", sss) ;
@@ -2030,7 +2024,7 @@ int getreglist(char **reglist, int maxreg, char *bamname)
   char *outfile ; 
   int nregs, t ;
 
-  sprintf(ss , "%s idxstats %s", samtoolspath, bamname) ; 
+  sprintf(ss , "samtools idxstats %s", bamname) ; 
   outfile = runcmd(ss) ;  
   nregs = numlines(outfile) ; 
   if (nregs > maxreg) fatalx ("(getreglist) too many chromosomes %d\n", nregs) ;

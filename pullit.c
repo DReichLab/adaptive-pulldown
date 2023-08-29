@@ -19,7 +19,7 @@
 #include "pmd.h"  
 #include "popsubs.h" 
 
-#define WVERSION   "220"   
+#define WVERSION   "221"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -816,12 +816,6 @@ int main(int argc, char **argv)
    printf("mean depth: %12.6f coverage: %d\n", meandepth, dcover[j]) ; 
  }
   
- if (numrg>0) {
-  printbadrgs() ;
-  printrghit() ;
-  if (rgmiss>0) printf("*** reads with no RG group: %d\n", rgmiss) ; 
- }
-
 
  if (adaptmode) { 
   printf("surprise: (reads not in adapthist table): %12ld\n", numsurprise) ;
