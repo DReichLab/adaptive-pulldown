@@ -945,7 +945,7 @@ int callsam()
    return -1 ;
  }
   
-   sprintf(sss, "samtools view %s %s ", bamname, rrr) ;
+   sprintf(sss, "%s view %s %s ", samtoolspath, bamname, rrr) ;
 
  fflush(stdout) ;
  fprintf(stderr, "%s\n", sss) ;
@@ -2024,7 +2024,7 @@ int getreglist(char **reglist, int maxreg, char *bamname)
   char *outfile ; 
   int nregs, t ;
 
-  sprintf(ss , "samtools idxstats %s", bamname) ; 
+  sprintf(ss , "%s idxstats %s", samtoolspath, bamname) ; 
   outfile = runcmd(ss) ;  
   nregs = numlines(outfile) ; 
   if (nregs > maxreg) fatalx ("(getreglist) too many chromosomes %d\n", nregs) ;
