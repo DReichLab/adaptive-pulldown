@@ -8,7 +8,7 @@ import os
 from link_identical_files import link_identical_files
 from read_group_categories import read_group_categories
 
-# 
+# put all parameters files in the same location, so include works 
 def copy_parameters_to_working(parameters_directory):
 	for filename in ['parameters_common', 'parameters_histmake', 'parameters_damagescore', 'parameters_pullit_common', 'parameters_pullit_normal', 'parameters_pullit_damagerestricted']:
 		Path(filename).symlink_to(Path(parameters_directory) / filename)
@@ -68,10 +68,10 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('-d', '--damage_bam_dir', default='', type=str, help="path to save damagescore-marked bams to. If not set, bams are not retained.")
 	parser.add_argument('--udg', nargs='+', help="explicit per-RG UDG treatment string -- space delimited and must match number and order of RGs", default=[])
 	parser.add_argument('--exe', help=f"path to directory containing executables", default='../')
-	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/reference/1240kSNP.snp')
+	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/reference/1240kSNP.snp') # TODO
 	parser.add_argument('--base_pars', help="directory containing parameter files", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/parameters')
 	parser.add_argument('-o', '--output', help="output directory for log files and genotype files. Default is to create a new pulldown directory building on bam path with pulldown serial number")
-	parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams")
+	parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
 	parser.add_argument('-t', '--sym_threshold', type=float, default=0.01, help="This the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
 	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is integer index of read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 
