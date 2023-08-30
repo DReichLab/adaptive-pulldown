@@ -112,4 +112,4 @@ output: log files, histogram and geno, ind, snp files go here
 	link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
 
 	# outputs for collation
-	print('\t'.join([args.ind, histmake_log, damagescore_log, pullit_log, pullit_damage_log, normal_snps.stem, damage_restricted_snps.stem]))
+	print('\t'.join([args.ind, histmake_log, damagescore_log, pullit_log, pullit_damage_log, str(normal_snps.stem), str(damage_restricted_snps.stem)]))
