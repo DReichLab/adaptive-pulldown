@@ -98,7 +98,7 @@ output: log files, histogram and geno, ind, snp files go here
 	# damage restricted
 	create_individual_file(f'{args.ind}_d.ind', args.ind + '_d', args.sex, args.group_id)
 
-	copy_parameters_to_working(args.base_pars)
+	copy_parameters_to_working(args.parameters)
 	histmake_log = run_external('histmake', args.exe, args.ind, 'parameters_histmake', pulldown_output_dir)
 	damagescore_log = run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
 	pullit_log = run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
