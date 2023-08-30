@@ -49,6 +49,7 @@ def run_external(executable_name, executable_directory, identifier, parameter_fi
 	log_path = Path(directory) / (f'{identifier}.{executable_name}.log')
 	with open(str(log_path), 'w') as log:
 		subprocess.run([executable, '-p', parameter_file], check=True, stdout=log)
+	return log_path
 
 def run_merge(pars):
 	pass
@@ -65,14 +66,12 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('-s', '--sex', default='U', choices=['M', 'F', 'U'], type=str)
 	parser.add_argument('-g', '--group_id', type=str)
 	parser.add_argument('-b', '--bam', required=True, type=str)
-	parser.add_argument('-d', '--damage_bam_dir', default='', type=str, help="path to save damagescore-marked bams to. If not set, bams are not retained.")
-	parser.add_argument('--udg', nargs='+', help="explicit per-RG UDG treatment string -- space delimited and must match number and order of RGs", default=[])
 	parser.add_argument('--exe', help=f"path to directory containing executables", default='../')
 	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/reference/1240kSNP.snp') # TODO
-	parser.add_argument('--base_pars', help="directory containing parameter files", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/parameters')
+	parser.add_argument('-p', '--parameters', help="directory containing parameter files", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/parameters')
 	parser.add_argument('-o', '--output', help="output directory for log files and genotype files. Default is to create a new pulldown directory building on bam path with pulldown serial number")
-	parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
-	parser.add_argument('-t', '--sym_threshold', type=float, default=0.01, help="This the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
+	#parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
+	parser.add_argument('-t', '--sym_threshold', type=float, default=0.01, help="This is the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
 	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is integer index of read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 
 	args = parser.parse_args()
@@ -100,10 +99,10 @@ output: log files, histogram and geno, ind, snp files go here
 	create_individual_file(f'{args.ind}_d.ind', args.ind + '_d', args.sex, args.group_id)
 
 	copy_parameters_to_working(args.base_pars)
-	run_external('histmake', args.exe, args.ind, 'parameters_histmake', pulldown_output_dir)
-	run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
-	run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
-	run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
+	histmake_log = run_external('histmake', args.exe, args.ind, 'parameters_histmake', pulldown_output_dir)
+	damagescore_log = run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
+	pullit_log = run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
+	pullit_damage_log = run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
 
 	# reduce space for duplicate SNP files
 	output_path = Path(pulldown_output_dir)
@@ -111,3 +110,6 @@ output: log files, histogram and geno, ind, snp files go here
 	normal_snps = output_path / f'{args.ind}.snp'
 	damage_restricted_snps = output_path / f'{args.ind}_d.snp'
 	link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
+
+	# outputs for collation
+	print('\t'.join([args.ind, histmake_log, damagescore_log, pullit_log, pullit_damage_log, normal_snps.stem, damage_restricted_snps.stem]))
