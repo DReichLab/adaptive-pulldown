@@ -15,7 +15,7 @@ def link_identical_files(reference, to_compare):
 	for f in to_compare:
 		comparison_hash = hash_program(f)
 		if reference_hash == comparison_hash:
-			print(f'symlinking {f}')
+			print(f'symlinking {f}', file=sys.stderr)
 			path = Path(f)
 			path.unlink()
 			path.symlink_to(reference_path)

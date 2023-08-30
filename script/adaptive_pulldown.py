@@ -22,7 +22,7 @@ def create_pulldown_directory(bam_path):
 		if pulldown_output_dir.exists():
 			continue
 		else:
-			print(f'Creating {str(pulldown_output_dir)}')
+			print(f'Creating {str(pulldown_output_dir)}', file=sys.stderr)
 			pulldown_output_dir.mkdir(mode=0o755, parents=False, exist_ok=True)
 			return str(pulldown_output_dir)
 	raise ValueError('Failed to create pulldown directory!')
@@ -112,4 +112,5 @@ output: log files, histogram and geno, ind, snp files go here
 	link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
 
 	# outputs for collation
-	print('\t'.join([args.ind, histmake_log, damagescore_log, pullit_log, pullit_damage_log, str(normal_snps.stem), str(damage_restricted_snps.stem)]))
+	anno_file_values = [str(x) for x in [args.ind, histmake_log, damagescore_log, pullit_log, pullit_damage_log, normal_snps.stem, damage_restricted_snps.stem]]
+	print('\t'.join(anno_file_values))
