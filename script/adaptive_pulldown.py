@@ -78,11 +78,14 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('--exe', help=f"path to directory containing executables", default='../')
 	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/reference/1240kSNP.snp') # TODO
 	parser.add_argument('-p', '--parameters', help="directory containing parameter files", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/parameters')
-	parser.add_argument('-o', '--output', help="output directory for log files and genotype files. Default is to create a new pulldown directory building on bam path with pulldown serial number")
 	#parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
 	parser.add_argument('-t', '--sym_threshold', type=float, default=0.01, help="This is the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
 	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is integer index of read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 	parser.add_argument('--samtools', default='samtools', help="path to samtools executable for indexing bams")
+
+	output_group = parser.add_mutually_exclusive_group()
+	output_group.add_argument('--bam_pulldown_dir', action='store_true', help="Create a new pulldown directory building on bam path with pulldown serial number")
+	output_group.add_argument('-o', '--output', default='./pulldown', help="output directory for log files and genotype files.")
 
 	args = parser.parse_args()
 
@@ -90,11 +93,12 @@ output: log files, histogram and geno, ind, snp files go here
 		raise FileNotFoundError(f"source bam, {args.bam}, not found!")
 	index_bam(args.samtools, args.bam)
 
-	if args.output:
-		pulldown_output_dir = args.output
-	else:
+	if args.bam_pulldown_dir:
 		# create a directory in the same directory as the bam file for saving pulldown outputs
 		pulldown_output_dir = create_pulldown_directory(args.bam)
+	else:
+		pulldown_output_dir = args.output
+		Path(args.output).mkdir(mode=0o755, parents=False, exist_ok=True)
 
 	# read group categories
 	if args.read_groups: # user input
