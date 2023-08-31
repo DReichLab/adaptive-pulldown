@@ -8,6 +8,15 @@ import os
 from link_identical_files import link_identical_files
 from read_group_categories import read_group_categories
 
+def index_bam(samtools, bam_path):
+	# if there is an existing bam index, use it
+	index_path = Path(bam_path) / '.bai'
+	if index_path.exists():
+		return
+	# otherwise index the bam
+	else:
+		subprocess.run([samtools, 'index', bam_path], check=True)
+
 # put all parameters files in the same location, so include works 
 def copy_parameters_to_working(parameters_directory):
 	for filename in ['parameters_common', 'parameters_histmake', 'parameters_damagescore', 'parameters_pullit_common', 'parameters_pullit_normal', 'parameters_pullit_damagerestricted']:
@@ -18,7 +27,7 @@ def create_pulldown_directory(bam_path):
 	count = 0
 	while count < 1000:
 		count += 1
-		pulldown_output_dir = Path(args.bam + f'.pulldown{count:03}')
+		pulldown_output_dir = Path(bam_path + f'.pulldown{count:03}')
 		if pulldown_output_dir.exists():
 			continue
 		else:
@@ -44,7 +53,7 @@ def create_individual_file(output_filename, individual_name, sex, group_id):
 		print('\t'.join([individual_name, sex, group_id]), file=f)
 
 def run_external(executable_name, executable_directory, identifier, parameter_file, directory):
-	executable = str(Path(args.exe) / executable_name)
+	executable = str(Path(executable_directory) / executable_name)
 
 	log_path = Path(directory) / (f'{identifier}.{executable_name}.log')
 	with open(str(log_path), 'w') as log:
@@ -73,11 +82,13 @@ output: log files, histogram and geno, ind, snp files go here
 	#parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
 	parser.add_argument('-t', '--sym_threshold', type=float, default=0.01, help="This is the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
 	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is integer index of read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
+	parser.add_argument('--samtools', default='samtools', help="path to samtools executable for indexing bams")
 
 	args = parser.parse_args()
 
 	if not os.path.isfile(args.bam):
 		raise FileNotFoundError(f"source bam, {args.bam}, not found!")
+	index_bam(args.samtools, args.bam)
 
 	if args.output:
 		pulldown_output_dir = args.output
