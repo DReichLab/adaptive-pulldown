@@ -127,5 +127,5 @@ output: log files, histogram and geno, ind, snp files go here
 	link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
 
 	# outputs for collation
-	anno_file_values = [str(x) for x in [args.ind, histmake_log, damagescore_log, pullit_log, pullit_damage_log, normal_snps.stem, damage_restricted_snps.stem]]
+	anno_file_values = [str(x) for x in [args.ind, pulldown_output_dir, histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem]]
 	print('\t'.join(anno_file_values))
