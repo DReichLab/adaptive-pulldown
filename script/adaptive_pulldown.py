@@ -20,7 +20,10 @@ def index_bam(samtools, bam_path):
 # put all parameters files in the same location, so include works 
 def copy_parameters_to_working(parameters_directory):
 	for filename in ['parameters_common', 'parameters_histmake', 'parameters_damagescore', 'parameters_pullit_common', 'parameters_pullit_normal', 'parameters_pullit_damagerestricted']:
-		Path(filename).symlink_to(Path(parameters_directory) / filename)
+		try:
+			Path(filename).symlink_to(Path(parameters_directory) / filename)
+		except FileExistsError:
+			pass
 
 # create a new directory with new serial number
 def create_pulldown_directory(bam_path):
@@ -76,7 +79,7 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('-g', '--group_id', type=str)
 	parser.add_argument('-b', '--bam', required=True, type=str)
 	parser.add_argument('--exe', help=f"path to directory containing executables", default='../')
-	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/reference/1240kSNP.snp') # TODO
+	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/array_snp_lists/twist_plus/v6/twist_plus.v6.snp')
 	parser.add_argument('-p', '--parameters', help="directory containing parameter files", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/parameters')
 	#parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
 	parser.add_argument('-t', '--sym_threshold', type=float, default=0.01, help="This is the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
@@ -127,5 +130,5 @@ output: log files, histogram and geno, ind, snp files go here
 	link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
 
 	# outputs for collation
-	anno_file_values = [str(x) for x in [args.ind, pulldown_output_dir, histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem]]
+	anno_file_values = [str(x) for x in [args.ind, output_path.resolve(), histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem]]
 	print('\t'.join(anno_file_values))
