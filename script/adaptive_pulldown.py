@@ -25,20 +25,6 @@ def copy_parameters_to_working(parameters_directory):
 		except FileExistsError:
 			pass
 
-# create a new directory with new serial number
-def create_pulldown_directory(bam_path):
-	count = 0
-	while count < 1000:
-		count += 1
-		pulldown_output_dir = Path(bam_path + f'.pulldown{count:03}')
-		if pulldown_output_dir.exists():
-			continue
-		else:
-			print(f'Creating {str(pulldown_output_dir)}', file=sys.stderr)
-			pulldown_output_dir.mkdir(mode=0o755, parents=False, exist_ok=True)
-			return str(pulldown_output_dir)
-	raise ValueError('Failed to create pulldown directory!')
-
 PARAMETERS_UNIQUE = 'parameters_unique'
 def create_parameters_unique(identifier, output_directory, bam_str, snp_file, sym_threshold, read_groups_file):
 	bam_path = Path(bam_str)
@@ -86,9 +72,8 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is integer index of read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 	parser.add_argument('--samtools', default='samtools', help="path to samtools executable for indexing bams")
 
-	output_group = parser.add_mutually_exclusive_group()
-	output_group.add_argument('--bam_pulldown_dir', action='store_true', help="Create a new pulldown directory building on bam path with pulldown serial number")
-	output_group.add_argument('-o', '--output', default='./pulldown', help="output directory for log files and genotype files.")
+	parser.add_argument('-o', '--output', default='./pulldown', help="output directory for log files and genotype files.")
+	parser.add_argument('--bam_pulldown_dir', action='store_true', help="Create a new pulldown directory in same directory as bam, with bam.pulldown_<output>")
 
 	args = parser.parse_args()
 
@@ -98,10 +83,11 @@ output: log files, histogram and geno, ind, snp files go here
 
 	if args.bam_pulldown_dir:
 		# create a directory in the same directory as the bam file for saving pulldown outputs
-		pulldown_output_dir = create_pulldown_directory(args.bam)
+		pulldown_output_dir = args.bam + f'.pulldown_{args.output}'
 	else:
 		pulldown_output_dir = args.output
-		Path(args.output).mkdir(mode=0o755, parents=False, exist_ok=True)
+	print(f'Creating {str(pulldown_output_dir)}', file=sys.stderr)
+	Path(pulldown_output_dir).mkdir(mode=0o755, parents=False, exist_ok=True)
 
 	# read group categories
 	if args.read_groups: # user input
