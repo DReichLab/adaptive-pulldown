@@ -25,8 +25,9 @@ ANCESTRYMAP,
 EIGENSTRAT, 
 PED, 
 PACKEDPED,
-PACKEDANCESTRYMAP  }  ;  
-
+PACKEDANCESTRYMAP,
+TRANSPOSE_PACKED
+}  ;
 
 typedef struct {
   char ID[IDSIZE];
@@ -97,6 +98,7 @@ int getblocks (char *fname, SNP ** snpm, int numsnps) ;
 int getweights(char *fname, SNP **snpm, int numsnps)   ;
 int getindvals (char *fname, Indiv ** indivmarkers, int numindivs) ;
 void outpack(char *genooutfilename, SNP **snpm, Indiv **indiv, int numsnps, int numind)  ;
+void outpack_transpose(char *genooutfilename, SNP **snpm, Indiv **indiv, int numsnps, int numind);
 int ispack(char *gname) ;
 int iseigenstrat(char *gname) ;
 void inpack(char *genooutfilename, SNP **snpm, Indiv **indiv, int numsnps, int numind)  ;
