@@ -2535,7 +2535,7 @@ outpack (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
 	 int numind)
 {
   int num, ihash, shash, i, g, j, k;
-  int nind, nsnp, irec;
+  int irec;
   Indiv *indx;
   SNP *cupt;
   double y;
@@ -2549,12 +2549,12 @@ outpack (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
   // printf("ihash:  %x   shash: %x\n", ihash, shash) ; 
 
   // rlen is number of bytes each SNP will occupy in packed format
-  y = (double) (nind * 2) / (8 * (double) sizeof (char));
+  y = (double) (numind * 2) / (8 * (double) sizeof (char));
   rlen = nnint (ceil (y));
   rlen = MAX (rlen, 48);
-  // printf("nind: %d  rlen:  %d\n", nind, rlen) ;
+  // printf("numind: %d  rlen:  %d\n", numind, rlen) ;
   ZALLOC (buff, rlen, unsigned char);
-  sprintf ((char *) buff, "GENO %7d %7d %x %x", nind, nsnp, ihash, shash);
+  sprintf ((char *) buff, "GENO %7d %7d %x %x", numind, numsnps, ihash, shash);
 
   ridfile (genooutfilename);
   fdes = open (genooutfilename, O_CREAT | O_TRUNC | O_RDWR, 0666);
@@ -2621,7 +2621,6 @@ outpack_transpose (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsn
 	 int numind)
 {
   int num, g;
-  int nind, nsnp, irec;
   Indiv *indx;
   SNP *cupt;
   double y;
@@ -2640,7 +2639,7 @@ outpack_transpose (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsn
   int buffer_size = MAX(header_size, bytes_per_row);
   ZALLOC (buff, buffer_size, unsigned char);
   memset(buff, 0, buffer_size);
-  sprintf ((char *) buff, "TGENO %7d %7d %x %x", nind, nsnp, ihash, shash);
+  sprintf ((char *) buff, "TGENO %7d %7d %x %x", numind, numsnps, ihash, shash);
 
   fdes = open (genooutfilename, O_CREAT | O_TRUNC | O_RDWR, 0666);
 
