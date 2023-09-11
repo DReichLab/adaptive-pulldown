@@ -4,5 +4,7 @@ damagescore
 histmake
 multimerge
 pullit
+merge_transpose
+tranpose
 .vscode/settings.json
 *.swp

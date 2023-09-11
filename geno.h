@@ -38,6 +38,7 @@ void genotype_matrix_initialize(genotype_matrix *this);
 void genotype_matrix_allocate(genotype_matrix *this, int num_samples, int num_snps, bool transpose);
 void genotype_matrix_destructor(genotype_matrix *this);
 
+void genotype_matrix_header(const genotype_matrix *this, bool transpose, char *dest);
 int genotype_matrix_write_packed_file(const genotype_matrix *this, const char *filename, bool transpose);
 
 //

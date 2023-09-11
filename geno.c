@@ -84,6 +84,10 @@ int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype
 	int num_samples, num_snps;
 
 	int fd = open(genotype_filename, O_RDONLY);
+	if(this->memory_map_start == MAP_FAILED){
+		return -1;
+	}
+
 	char header[GENO_HEADER_SIZE+1];
 	header[GENO_HEADER_SIZE] = 0;
 	char matrix_type[GENO_HEADER_SIZE+1];
@@ -91,21 +95,25 @@ int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype
 	fstat(fd, &sb);
 	this->memory_map_length = sb.st_size;
 	this->memory_map_start = mmap(NULL, this->memory_map_length, PROT_READ, MAP_PRIVATE, fd, 0);
+	if(this->memory_map_start == MAP_FAILED){
+		return -2;
+	}
 	close(fd);
 	// read header
 	strncpy(header, this->memory_map_start, GENO_HEADER_SIZE);
-	printf("%s\n", header);
-	printf("%d\n", strlen(header));
+	//printf("%s\n", header);
+	//printf("%d\n", strlen(header));
 
 	sscanf(header, "%s %d %d %x %x", matrix_type, &num_samples, &num_snps, &(this->individual_file_hash), &(this->snp_file_hash));
-	printf("matrix type is %s\n", matrix_type);
+	//printf("matrix type is %s\n", matrix_type);
 	bool transpose;
 	if(strncmp(matrix_type, "GENO", 4) == 0){
 		transpose = false;
 	} else if (strncmp(matrix_type, "TGENO", 5) == 0){
 		transpose = true;
 	} else{
-		return -1;
+		fprintf(stderr, "Unhandled file type");
+		return -3;
 	}
 	genotype_matrix_setup_dimensions(this, num_samples, num_snps, transpose);
 	// set genotype pointer
@@ -118,17 +126,17 @@ int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype
 	long expected_size = header_size + genotype_matrix_byte_size(this);
 	if (this->memory_map_length != expected_size){
 		fprintf(stderr, "Unexpected %s size. Expected %d was %d\n", matrix_type, expected_size, this->memory_map_length);
-		return -2;
+		return -4;
 	}
 
 	// verify hashes
 	if(individual_file_hash && (*individual_file_hash != this->individual_file_hash)){
 		fprintf(stderr, "individual file hash mismatch %x %x", *individual_file_hash, this->individual_file_hash);
-		return -3;
+		return -5;
 	}
 	if(snp_file_hash && (*snp_file_hash != this->snp_file_hash)){
 		fprintf(stderr, "snp file hash mismatch %x %x", *snp_file_hash, this->snp_file_hash);
-		return -4;
+		return -6;
 	}
 
 	return 0;
@@ -152,7 +160,7 @@ int genotype_matrix_write_packed_file(const genotype_matrix *this, const char *f
 			header_size = output_row_size;
 		}
 	}
-	printf("header_size %d\n", header_size);
+	//printf("header_size %d\n", header_size);
 	char *buffer = malloc(header_size);
 	memset(buffer, 0, header_size);
 	genotype_matrix_header(this, transpose, buffer);
@@ -172,7 +180,7 @@ int genotype_matrix_write_packed_file(const genotype_matrix *this, const char *f
 		if(!transpose && output_row_size < GENO_HEADER_SIZE){
 			output_row_size = GENO_HEADER_SIZE;
 		}
-		printf("output row size %d\n", output_row_size);
+		//printf("output row size %d\n", output_row_size);
 		buffer = malloc(output_row_size);
 		for (int column=0; column < this->num_columns; column++){
 			//memset(buffer, 0xFF, output_row_size);
