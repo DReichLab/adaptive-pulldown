@@ -572,7 +572,7 @@ makedfn (char *dirname, char *fname, char *outname, int maxstr)
   char *ss;
   int len;
 
-  if ((dirname == NULL) || (fname[0] == '/')) {
+  if ((dirname == NULL) || (fname[0] == '/') || (fname[0] == '.'))  {
 
 /* if fname starts with / we assume absolute pathname */
     len = strlen (fname);
