@@ -2658,7 +2658,7 @@ outpack_transpose (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsn
 
   //
   int header_size = GENO_HEADER_SIZE;
-  int bytes_per_row = (int) ceil(numsnps / 4);
+  int bytes_per_row = (int) ceil(numsnps / 4.0);
   int buffer_size = MAX(header_size, bytes_per_row);
   ZALLOC (buff, buffer_size, unsigned char);
   memset(buff, 0, buffer_size);

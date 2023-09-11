@@ -64,7 +64,8 @@ static struct argp argp = { options, parse_opt, 0, usage_documentation };
 bool file_exists(const char filename[]){
 	FILE *fp = fopen(filename, "r");
 	bool exists = (fp != NULL);
-	fclose(fp);
+	if(fp)
+		fclose(fp);
 	return exists;
 }
 
