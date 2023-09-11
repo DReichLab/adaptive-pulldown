@@ -4427,6 +4427,8 @@ setomode (enum outputmodetype *outmode, char *omode)
     *outmode = PACKEDANCESTRYMAP;
   if (strcmp (ss, "ancestrymap") == 0)
     *outmode = ANCESTRYMAP;
+  if (strcmp (ss, "transpose_packed") == 0)
+    *outmode = TRANSPOSE_PACKED;
 
   free (ss);
 }

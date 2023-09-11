@@ -1,7 +1,7 @@
 +++	parameters_common
 maxchrom:		24
 snpname:		SNPSET
-outputformat:	eigenstrat
+outputformat:	transpose_packed
 printsymscore:	NO
 printahist:		NO
 majmode:		NO
