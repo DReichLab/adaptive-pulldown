@@ -9,11 +9,15 @@ def hash_program(f):
 	hash_value, filename = result.stdout.strip().split()
 	return hash_value
 
-def link_identical_files(reference, to_compare):
+def link_identical_files(reference, to_compare, verbose=False):
 	reference_hash = hash_program(reference)
 	reference_path = Path(reference)
+	if verbose:
+		print(f'reference hash{reference_hash}', file=sys.stderr)
 	for f in to_compare:
 		comparison_hash = hash_program(f)
+		if verbose:
+			print(f'comparison hash{reference_hash}', file=sys.stderr)
 		if reference_hash == comparison_hash:
 			print(f'symlinking {f}', file=sys.stderr)
 			path = Path(f)
