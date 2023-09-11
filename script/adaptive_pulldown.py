@@ -10,7 +10,7 @@ from read_group_categories import read_group_categories
 
 def index_bam(samtools, bam_path):
 	# if there is an existing bam index, use it
-	index_path = Path(bam_path) / '.bai'
+	index_path = Path(str(bam_path) + '.bai')
 	if index_path.exists():
 		return
 	# otherwise index the bam
