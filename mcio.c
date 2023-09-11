@@ -46,6 +46,7 @@ static int *snpord = NULL;	//!< snpord[i] == j if and only if  snpm[j] is ith SN
 static int numsnpord = 0;	//!< current size of array snpord
 static int *snporda[3];		//!< Copies of snpord for various data sets (used by mergeit)
 static int numsnporda[3];	//!< Number of elements of snporda in use
+static int dupcheck = YES ;
 
 static int badpedignore = NO;	//!< flag - ignore bad allele symbols in PED file 
 
@@ -292,8 +293,6 @@ getsnps (char *snpfname, SNP *** snpmarkpt, double spacing,
       ("*** warning: first snp %s is number.  perhaps you are using .map format\n",
        cupt->ID);
 
-  cksnpdup(snpmarkers, numsnps) ; 
-
   return numsnps;
 }
 void cksnpdup(SNP **snpmarkers, int numsnps) 
@@ -302,6 +301,8 @@ void cksnpdup(SNP **snpmarkers, int numsnps)
  int *inda, k, j1, j2, k1, k2, t ;
  SNP *cupt1, *cupt2 ;
  int numc = 0 ;
+
+ if (dupcheck == NO) return ;
 
  ZALLOC(hasha, numsnps, int) ; 
  ZALLOC(inda, numsnps, int) ; 
@@ -331,7 +332,6 @@ void cksnpdup(SNP **snpmarkers, int numsnps)
  free(hasha) ; 
  free(inda) ; 
 
- printf("cksnpdup :: %d %d\n", numsnps, numc) ;
 
 }
 
@@ -347,6 +347,23 @@ void freesnps(SNP ***psnpmarkers, int numsnps)
  }
  free(snpm) ; 
  *psnpmarkers = NULL ; 
+ clearsnpord() ;
+} 
+
+
+
+void freeinds(Indiv ***pindivmarkers, int numind)  
+{ 
+ Indiv **indm = *pindivmarkers ; 
+ Indiv *indx ; 
+ int k ; 
+
+ for (k=0; k<numind; ++k) { 
+  indx = indm[k] ; 
+  free(indx) ; 
+ }
+ free(indm) ; 
+ *pindivmarkers = NULL ; 
 } 
 
 
@@ -1966,6 +1983,12 @@ checkfake (char *ss)
 
 }
 
+void setdupcheck(int mode) { 
+
+ dupcheck = mode ;
+
+}
+
 void
 mkchrom (char *ss, int chrom, double *ppos, int fudge, int chrmode)
 {
@@ -2814,12 +2837,16 @@ ineigenstrat (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps,
     if (rownum >= numsnps)
       fatalx ("(ineigenstrat) too many lines in file %d %d\n", rownum,
 	      numsnps);
-    num = snpord[rownum];
+
+    num = rownum ;
+    if (snpordered == NO) {
+     num = snpord[rownum];
+    } 
     cupt = snpm[num];
     ++rownum;
 
     t = rownum % 100000 ; 
-    if (t==0) { 
+    if (t==-1) { 
       ytime2 = cputime(1) - ytime1 ; 
       yend = ytime2 * (double) (numsnps - rownum) / (double) rownum ; 
       yend *= 1.0e-6 ; 
@@ -3089,7 +3116,7 @@ inpack (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
     fatalx ("(inpack) bad data read (length mismatch) %ld %ld\n", t, packlen);
   }
   else
-    printf ("packed geno read OK\n");
+    printf ("packed genofile %s  read OK\n", gname);
 
   // now set up pointers into packed data 
   pbuff = packgenos;
@@ -3126,7 +3153,7 @@ inpack (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
   free (buff);
   close (fdes);
 
-  printf ("end of inpack\n");
+//  printf ("end of inpack\n");
   fflush (stdout);
 }
 
@@ -6029,7 +6056,7 @@ ckdup (char **eglist, int n)
 {
   if (checkdup (eglist, n)) {
     printdups (eglist, n);
-    fatalx ("dup population found!\n");
+    fatalx ("dup label found!\n");
   }
 }
 
