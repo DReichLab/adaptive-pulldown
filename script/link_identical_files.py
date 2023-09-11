@@ -28,8 +28,9 @@ if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="Compare file(s) to a reference, and if the same, then symbolic link compared files. This is originally designed for snp files, which are output upon every pulldown")
 
 	parser.add_argument('-r', '--ref', required=True, help="Reference file")
+	parser.add_argument('-v', '--verbose', action='store_true', help="verbose: print hashes")
 	parser.add_argument('files', nargs='*', help='Files to compare to reference')
 
 	args = parser.parse_args()
 
-	link_identical_files(args.ref, args.files)
+	link_identical_files(args.ref, args.files, args.verbose)
