@@ -5,6 +5,6 @@ histmake
 multimerge
 pullit
 merge_transpose
-tranpose
+transpose
 .vscode/settings.json
 *.swp
