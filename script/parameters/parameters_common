@@ -1,7 +1,6 @@
 +++	parameters_unique
 defstring:			adaptive
 threshtable:		/n/groups/reich/matt/pipeline/static/reference/defaultthresh
-bamname:			BAMDIRECTORY/BAM
 histfilename:		OUTPUT/GENETICID.hist
 usechimp:			NO
 polymask:			YES

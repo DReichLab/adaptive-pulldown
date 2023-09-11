@@ -5,3 +5,4 @@ outputformat:	eigenstrat
 printsymscore:	NO
 printahist:		NO
 majmode:		NO
+bamname:		GENETICID.bam
