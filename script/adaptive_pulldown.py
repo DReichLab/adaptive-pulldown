@@ -65,7 +65,7 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('-g', '--group_id', type=str)
 	parser.add_argument('-b', '--bam', required=True, type=str)
 	parser.add_argument('--exe', help=f"path to directory containing executables", default='../')
-	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/array_snp_lists/twist_plus/v6/twist_plus.v6.snp')
+	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/twist_plus.v6.snp')
 	parser.add_argument('-p', '--parameters', help="directory containing parameter files", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/parameters')
 	#parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
 	parser.add_argument('-t', '--sym_threshold', type=float, default=0.01, help="This is the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
