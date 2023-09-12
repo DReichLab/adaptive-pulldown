@@ -135,8 +135,8 @@ int main(int argc, char **argv){
 	fwrite(header_buffer, sizeof(char), GENO_HEADER_SIZE, merged);
 
 	FILE *list_file;
-	char *filename;
-	size_t len = 0;
+	size_t len = 2048;
+	char *filename = malloc(len);
 	ssize_t read;
 	list_file = fopen(arguments.input_file_list, "r");
 	if(!merged){
@@ -148,8 +148,9 @@ int main(int argc, char **argv){
 		int samples_added = add_geno(filename, merged, &combined);
 		combined.num_rows += samples_added;
 	}
+	free(filename);
 
-	// go back to header and rewrite header
+	// go back and rewrite header
 	fseek(merged, 0, SEEK_SET);
 	genotype_matrix_header(&combined, true, header_buffer);
 	fwrite(header_buffer, sizeof(char), GENO_HEADER_SIZE, merged);
