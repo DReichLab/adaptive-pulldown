@@ -7,7 +7,7 @@ if __name__ == "__main__":
 
 	parser.add_argument('geno', help='Genotype file to have its header overwritten. File should be in packed ancestry map or transpose packed format.')
 	parser.add_argument('-i', '--individual_hash', help="hex string to replace Nick's 32 bit hash of the individuals from the ind file")
-	parser.add_argument('-s', '--snp_hash', help="hex string to replace Nick's 32 bit hash of the individuals from the ind file")
+	parser.add_argument('-s', '--snp_hash', help="hex string to replace Nick's 32 bit hash of the snp file")
 	parser.add_argument('-n', '--header_size', type=int, default=48, help="size of header to overwrite")
 
 	args = parser.parse_args()
