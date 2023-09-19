@@ -825,6 +825,12 @@ int main(int argc, char **argv)
  getnumreads(&lr, &tr) ;  
  printf("## total reads: %ld  long reads: %ld\n", tr, lr) ;
   
+/** 
+
+  numsnps = rmsnps (snpmarkers, numsnps, NULL);
+  numindivs = rmindivs (snpmarkers, numsnps, indivmarkers, numindivs);
+
+*/
 
   outfiles(snpoutfilename, indoutfilename, genooutfilename, 
    snpmarkers, indivmarkers, numsnps, numindivs, -1, NO) ;

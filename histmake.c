@@ -17,7 +17,7 @@
 #include "popsubs.h" 
 
 
-#define WVERSION   "232" 
+#define WVERSION   "233" 
 
 // printcount added
 // meandepth added
@@ -1010,7 +1010,8 @@ int countsam(int firstpos, int lastpos)
 {
   char line[MAXSSS+1] ;
   static int n=0 ;
-  int nn=0, nprint = 0, ret, nraw = 0  ;
+  long nn, nraw ;
+  int nprint = 0, ret  ;
   int maxprint = 100 ;
   int ipop, refmatch, k, pp, t, tt, s, rr, x ;
   int pos, ntri = 0, nread = 0   ;
@@ -1020,6 +1021,8 @@ int countsam(int firstpos, int lastpos)
   SNP *cupt ;
   static long nxread = 0, nrgood = 0  ; 
   double ypmd ; 
+
+    nn = nraw = 0 ;
 
     for (;;) {
 

@@ -20,9 +20,11 @@ int maxsnpnum = 1000 ;
 int maxindnum = 500 ; 
 
 
-#define WVERSION   "300"
+#define WVERSION   "400"
 
 
+char *target = "rs3094315" ;
+int debug ; 
 
 #define MAXFL  50
 #define MAXSTR  512
@@ -35,7 +37,7 @@ int qtmode = NO;
 extern enum outputmodetype outputmode;
 
 Indiv **indivmarkers, **ind1;
-SNP **snpmarkers, **snp1 = NULL, **snp2;
+SNP **snpmarkers, **snp1 = NULL, **snp1x = NULL;
 int numsnps, numindivs;
 int singlesnpname = NO ; 
 char *dirname = NULL ;
@@ -71,6 +73,7 @@ char unknowngender = 'U';
 void readcommands (int argc, char **argv);
 void dophyscheck (SNP ** snpm, int numsnps);
 int loadxlist(char *fname, char **names, int *plen, int xtype) ;  
+void copysnpx(SNP **snpa, SNP **snpb, int numsnp) ;
 
 Indiv **bigindivs = NULL ; 
 SNP **bigsnps = NULL ; 
@@ -88,15 +91,15 @@ int
 main (int argc, char **argv)
 {
 
-  int i, j, k, g, x;
-  SNP *cupt, *cupt2;
+  int i, j, k, g, x, t;
+  SNP *cupt, *cupt2, *cuptt = NULL;
   Indiv *indx, *indx2 ;
   char **inames, **snames, **stemnames, **gnames ; 
   int numstem ; 
   char ss[MAXSTR], ss2[MAXSTR], *sx ; 
   int rlen ;
   double y ;
-  int nums1, numi1, nignore ;
+  int nums1, numi1, nignore, nums1x = -1 ;
   int numrisks = 1 ; 
   int aind, asnp ;
   int a, b, xa, xb, g1, g2 ;
@@ -208,9 +211,26 @@ main (int argc, char **argv)
    indivname = inames[j] ;
    genotypename = gnames[j] ;
 
-   if ((snp1 == NULL) || (singlesnpname ==  NO)) {
+   if (snp1x == NULL)  {
     nums1 = getsnps (snpname, &snp1, 0.0, NULL, &nignore, numrisks);
    }
+
+   if (snp1x != NULL) { 
+    for (k=0; k<nums1x; ++k) { 
+     snp1[k] = snp1x[k] ; // just pointer
+    }
+    nums1 = nums1x ;
+   }
+
+
+   if ((snp1x == NULL) && (singlesnpname == YES))  {   
+    ZALLOC(snp1x, nums1,  SNP *) ;
+    copysnpx(snp1, snp1x, nums1) ;
+    nums1x = nums1 ;
+   }
+ 
+
+
    numi1 = getindivs (indivname, &ind1);
    getgenos (genotypename, snp1, ind1, nums1, numi1, nignore);
 
@@ -225,18 +245,24 @@ main (int argc, char **argv)
    }
 
    for (a = 0; a< nums1; ++a) { 
+    debug = NO ;
     cupt2 = snp1[a] ;
     sx  = cupt2 -> ID ; 
+    t = strcmp(sx, target) ; 
+    t = -1 ;
+    if (t==0) debug = YES ;
     xa = xfindit(sx) ;
     if (xa<0) fatalx("bad search %s\n", sx) ;
     cupt = bigsnps[xa] ;
+    if (debug) cuptt = cupt ;
     if (cupt -> ngtypes == 0) { // SNP unset
      *cupt = *cupt2 ;
-//   printf ("allocating %s\n", cupt ->  ID) ;
+ //  printf ("allocating %s\n", cupt ->  ID) ;
      cupt -> ngtypes = numindivs ;
      ZALLOC(cupt -> pbuff, rlen, unsigned char) ; 
      cclear(cupt -> pbuff, 0XFF, rlen) ; 
     } 
+    if (debug) printf("zzx %d %x %x %x %x\n", cupt, cupt2, cupt -> pbuff, cupt2 -> pbuff) ;
     
    for (b = 0; b< numi1; ++b) { 
     indx2 = ind1[b] ;  
@@ -253,43 +279,35 @@ main (int argc, char **argv)
      putgtypes(cupt2, b, -1) ;
     if (g1>=0) continue ;
      putgtypes(cupt, xb, g2) ;
- //  printf("zz2 %s %d %d %d %d %d %d %d\n", cupt -> ID, j, a, b, xa, xb, g1, g2) ;
+     if (debug) printf("zz2 %s %d %d %d %d %d %d %d\n", cupt -> ID, j, a, b, xa, xb, g1, g2) ;
     }
    }
 
-   freepackgenos() ;
-   if (singlesnpname == NO) { 
-    freesnps(&snp1, nums1) ; 
-   }
+    freepackgenos() ;
+     
+    for (a = 0; a< nums1; ++a) { 
+     cupt = snp1[a] ; 
+     cupt -> ngtypes = 0 ; 
+     if (cupt -> gtypes != NULL) { 
+      free(cupt -> gtypes) ; 
+      cupt -> gtypes = NULL ;
+     }
+    }
+   
+   
+   if (singlesnpname == NO)  freesnps(&snp1, nums1) ; 
    freeinds(&ind1, numi1) ; 
 
    printf("stem %d processed -- topheap: %x\n", j, topheap()) ;
 
-  for (a=0; a<numsnps; ++a) {
+  if (cuptt != NULL) { 
    for (b=0; b<numindivs; ++b) {
-   break ;
-
-   cupt = bigsnps[a] ;  
-   g1 = getgtypes(cupt, b) ; 
-   printf("yy1 %20s %d %d\n", cupt -> ID, b, g1) ;
-
-
-  }}
-
+    g1 = getgtypes(cuptt, b) ; 
+//  printf("yy2 %20s %d %d\n", cuptt -> ID, b, g1) ;
+   }
+  }
 
  }
-
-  for (a=0; a<numsnps; ++a) {
-   for (b=0; b<numindivs; ++b) {
-
-    break ;
-
-   cupt = bigsnps[a] ;  
-   g1 = getgtypes(cupt, b) ; 
-   printf("zzz %20s %d %d\n", cupt -> ID, b, g1) ;
-
-
-  }}
 
   settersemode(YES) ; 
 
@@ -474,3 +492,23 @@ dophyscheck (SNP ** snpm, int numsnps)
     cuptold = cupt;
   }
 }
+void copysnpx(SNP **snpa, SNP **snpb, int numsnp) 
+{
+    int k ;  
+    SNP *cupt ;
+
+    for (k=0; k<numsnp; ++k) { 
+     cupt = snpb[k] ; 
+     if (cupt != NULL) freecupt(&cupt) ; 
+     ZALLOC(snpb[k], 1, SNP) ;  
+     cupt = snpb[k] ; 
+     clearsnp(cupt) ; 
+     *cupt = *snpa[k] ;  
+     cupt -> pbuff = NULL ; 
+     cupt -> ngtypes = 0 ; 
+    }
+}
+     
+
+
+

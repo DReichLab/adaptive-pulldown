@@ -1854,6 +1854,7 @@ freecupt (SNP ** cuppt)
   if (cupt->totmodelscores != NULL) {
     free (cupt->totmodelscores);
   }
+  if (cupt -> gtypes != NULL) free(cupt -> gtypes) ;
   free (cupt);
   cupt = NULL;
 }
@@ -6163,5 +6164,41 @@ void setpack(int rlen, int numsnps)
   packmode = YES ;
   ZALLOC (packgenos, packlen, char);
   clearepath (packgenos);
+} 
+
+// new frpm NJP
+
+
+void freesnpsx(SNP ***psnpmarkers, int numsnps) 
+{ 
+ SNP **snpm = *psnpmarkers ; 
+ SNP *cupt ; 
+ int k ; 
+
+ for (k=0; k<numsnps; ++k) { 
+  cupt = snpm[k] ; 
+  if (cupt -> gtypes != NULL) free(cupt -> gtypes) ;
+  cupt -> gtypes = NULL ;
+ }
+ free(snpm) ; 
+ *psnpmarkers = NULL ; 
+
+void freesnpsx(SNP ***psnpmarkers, int numsnps) 
+{ 
+ SNP **snpm = *psnpmarkers ; 
+ SNP *cupt ; 
+ int k ; 
+
+ for (k=0; k<numsnps; ++k) { 
+  cupt = snpm[k] ; 
+  if (cupt -> gtypes != NULL) free(cupt -> gtypes) ;
+  cupt -> gtypes = NULL ;
+ }
+ free(snpm) ; 
+ *psnpmarkers = NULL ; 
+ clearsnpord() ;
+} 
+
+ clearsnpord() ;
 } 
 

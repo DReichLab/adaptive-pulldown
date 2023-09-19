@@ -167,6 +167,7 @@ int killhir2(SNP **snpm, int numsnps, int numind, double physlim, double genlim,
 void freecupt(SNP **cupt) ;
 void freeped() ;
 void freesnps(SNP ***psnpmarkers, int numsnps) ;
+void freesnpsx(SNP ***psnpmarkers, int numsnps) ;
 void freeinds(Indiv ***pindivmarkers, int numinds) ;
 void cntpops(int *count, Indiv **indm, int numindivs, char **eglist, int numeg) ;
 void printalleles(SNP  *cupt, FILE *fff) ;

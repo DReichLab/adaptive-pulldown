@@ -18,7 +18,7 @@
 #include "pmdsubs.h" 
 
 
-#define WVERSION   "123" 
+#define WVERSION   "124" 
 
 // printcount added
 // meandepth added
@@ -979,7 +979,8 @@ int countsam(int firstpos, int lastpos)
 {
   char line[MAXSSS+1] ;
   static int n=0 ;
-  int nn=0, nprint = 0, ret, nraw = 0  ;
+  long nn, nraw ;
+  int  nprint = 0, ret ;
   int maxprint = 100 ;
   int ipop, refmatch, k, pp, t, tt, s, rr ;
   int pos, ntri = 0, nread = 0   ;
@@ -991,6 +992,7 @@ int countsam(int firstpos, int lastpos)
   double ypmd, qpmd ; 
   int rgcat, skippmd ; 
 
+   nn = nraw = 0 ;
 
    if (lastpos < firstpos) return nn ; 
 
@@ -2024,7 +2026,7 @@ int getreglist(char **reglist, int maxreg, char *bamname)
   char *outfile ; 
   int nregs, t ;
 
-  sprintf(ss , "%s idxstats %s", samtoolspath, bamname) ; 
+  sprintf(ss , "%s idxstats %s", samtoolspath, bamname) ;
   outfile = runcmd(ss) ;  
   nregs = numlines(outfile) ; 
   if (nregs > maxreg) fatalx ("(getreglist) too many chromosomes %d\n", nregs) ;
