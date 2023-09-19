@@ -7,7 +7,7 @@ ND = nicksrc
 NLIB = $(ND)/libnick.a
 
 
-override LDLIBS +=  -lm -lgsl -lblas  -lncurses -lz $(NLIB)  
+override LDLIBS +=  -lm -lgsl -lblas  -lncurses -lz $(NLIB)
 override CFLAGS += -c -g -p  -Wimplicit  $(IDIR)  
 
 ## Harvard O2 
@@ -19,19 +19,19 @@ override CFLAGS += -g -pg -DHAVE_CONFIG_H -Wimplicit-int -g -pg -D_IOLIB=2
 
 PROGS = histmake damagescore pullit multimerge merge_transpose transpose
 
-all: $(NLIB) $(PROGS)                
+all: $(ND) $(PROGS)
 
-.PHONY: clean clobber $(NLIB)
+.PHONY: clean clobber $(ND)
 
-$(NLIB): 
+$(ND):
 	$(MAKE) -C $(ND) 
 
 TOP = ../bin 
 
-histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o $(NLIB) geno.o
-damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o  pmdsubs.o $(NLIB) geno.o
-pullit:  pullit.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o $(NLIB) geno.o
-multimerge: multimerge.o mcio.o admutils.o egsubs.o $(NLIB) geno.o
+histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o $(NLIB)
+damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o pmdsubs.o $(NLIB)
+pullit:  pullit.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o geno.o $(NLIB)
+multimerge: multimerge.o mcio.o admutils.o egsubs.o geno.o $(NLIB)
 merge_transpose: merge_transpose.o geno.o
 transpose: transpose.o geno.o
 ## h2d.o exclude.o
