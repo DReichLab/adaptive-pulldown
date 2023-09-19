@@ -17,7 +17,7 @@ override LDFLAGS += -g -L/n/app/openblas/0.2.19/lib -L/n/app/gsl/2.3/lib/
 
 override CFLAGS += -g -pg -DHAVE_CONFIG_H -Wimplicit-int -g -pg -D_IOLIB=2
 
-PROGS = histmake damagescore pullit multimerge merge_transpose transpose
+PROGS = histmake damagescore pullit multimerge merge_transpose transpose convertf mergeit
 
 all: $(ND) $(PROGS)
 
@@ -36,7 +36,7 @@ merge_transpose: merge_transpose.o geno.o
 transpose: transpose.o geno.o
 ## h2d.o exclude.o
 
-convertf: convertf.o mcio.o admutils.o egsubs.o h2d.o exclude.o
+convertf: convertf.o mcio.o admutils.o egsubs.o h2d.o exclude.o geno.o
 qdam:  qdam.o popsubs.o admutils.o faidx.o razf.o  pmdsubs.o 
 qpull:  qpull.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o
 xhist1: xhist1.o  
@@ -53,7 +53,7 @@ testfit:   testfit.o gslopt.o
 
 mergeprob: mergeprob.o mcio.o admutils.o egsubs.o h2d.o exclude.o
 
-mergeit: mergeit.o mcio.o admutils.o egsubs.o h2d.o exclude.o
+mergeit: mergeit.o mcio.o admutils.o egsubs.o h2d.o exclude.o geno.o
 cpulldown: cpulldown.o mcio.o admutils.o $(sam_OBJ) 
 cpoly: cpoly.o mcio.o admutils.o $(sam_OBJ) 
 cascertain: cascertain.o mcio.o admutils.o $(sam_OBJ) 
