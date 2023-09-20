@@ -1,7 +1,9 @@
 *.o
 *.a
+convertf
 damagescore
 histmake
+mergeit
 multimerge
 pullit
 merge_transpose
