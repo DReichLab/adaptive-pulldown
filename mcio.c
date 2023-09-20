@@ -38,6 +38,8 @@ extern int outputall;
 extern int sevencolumnped;
 static int dofreeped = YES;
 static int hiresgendis = NO ; 
+static int memorymap = NO ; 
+static int transout = NO ; 
 
 int tempnum = 0;
 int tempfake = 0;
@@ -6201,4 +6203,17 @@ void freesnpsx(SNP ***psnpmarkers, int numsnps)
 
  clearsnpord() ;
 } 
+
+
+void settrans(int mode) 
+{
+  transout = mode ; 
+}
+
+void setmemorymap(int mode) 
+{
+  memorymap = YES ; 
+  printf("memorymap set!\n") ; 
+}
+
 

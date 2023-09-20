@@ -15,7 +15,7 @@
 #include "mcio.h"
 #include "nicksam.h"
 
-#define WVERSION   "2990"
+#define WVERSION   "3100"
 #define MAXFL  50
 #define MAXSTR  512
 

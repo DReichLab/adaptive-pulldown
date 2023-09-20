@@ -17,7 +17,7 @@
 #include "exclude.h"
 #include "h2d.h"
 
-#define WVERSION   "8180"
+#define WVERSION   "8200"
 /** 
  reformats files.             
  pedfile junk (6, 7 cols, ACGT added)
@@ -752,10 +752,12 @@ main (int argc, char **argv)
   numout = outfiles (snpoutfilename, indoutfilename, genooutfilename,
 	    snpmarkers, indivmarkers, numsnps, numindivs, packout, ogmode);
 
+/**
   if (tgenooutfilename != NULL) { 
     settrans(YES) ;
     outpack (tgenooutfilename, snpmarkers, indivmarkers, numsnps, numindivs);
   }
+*/
 
 
 //   printf("clock 4: %9.3f\n", cputimes(1, 4)) ;

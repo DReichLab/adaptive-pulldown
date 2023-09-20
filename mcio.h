@@ -199,4 +199,7 @@ void outprob(char *oname, SNP **snpm, Indiv **indiv, int numsnps) ;
 void outprobx(char *oname, SNP **snpm, Indiv **indiv, int numsnps, int numindivs, char *packprobs) ; 
 void sethiressnp() ;
 
+void settrans(int mode)  ;
+void setmemorymap(int mode)  ;
+
 #endif

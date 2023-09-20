@@ -18,7 +18,7 @@
 #include "pmdsubs.h" 
 
 
-#define WVERSION   "124" 
+#define WVERSION   "300" 
 
 // printcount added
 // meandepth added

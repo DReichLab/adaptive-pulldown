@@ -19,7 +19,7 @@
 #include "pmd.h"  
 #include "popsubs.h" 
 
-#define WVERSION   "221"   
+#define WVERSION   "300"   
 #define MAXL 150 
 #define MINL 8 
 

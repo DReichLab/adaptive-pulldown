@@ -1,6 +1,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <math.h>  
 // #include <openssl/md2.h>
 #include "admutils.h" 
 
@@ -13,7 +14,7 @@ static int snptab = NO ;
 extern int numchrom ;
 
 #define MAXSTR 1024
-#define MAXFF 20
+#define MAXFF   128
 
 int hashit (char *str)  ;
 
@@ -384,15 +385,24 @@ void inddupcheck (Indiv ** indivmarkers, int numindivs)
   int t, k, n;
   char **ss;
 
-  freesnpindex ();
-  n = numindivs;
+  n = numindivs ;
+  if (n==0) fatalx("numdivs zerp!\n") ;
+
   ZALLOC (ss, n, char *);
   for (k = 0; k < n; k++) {
     ss[k] = strdup (indivmarkers[k]->ID);
   }
-  t = finddup (ss, n);
+
+  if (numindivs < 100*1000) { 
+   t = finddupalt (ss, n);
+  }
+  else { 
+   freesnpindex ();
+   t = finddup (ss, n);
+  }
   if (t >= 0)
     fatalx ("duplicate sample: %s\n", ss[t]);
+
   freeup (ss, n);
   free (ss);
 }
@@ -459,7 +469,7 @@ testnan(double *a, int n)
   int i ;
 
   for (i=0; i<n; i++) {
-   if (!finite(a[i])) fatalx("(testnan) fails:  index %d\n",i) ;
+   if (!isfinite(a[i])) fatalx("(testnan) fails:  index %d\n",i) ;
   }
 }
 void getgall(SNP *cupt, int *x, int n) 
@@ -875,7 +885,7 @@ int kcode(int *w, int len, int base)
  return t ;
 }
 
-int 
+void
  grabgtypes(int *gtypes, SNP *cupt, int numindivs) 
 {
 
@@ -1087,7 +1097,7 @@ int setid2pops(char *idpopstring, Indiv **indmarkers, int numindivs)
    sx = spt[k] ;
    t = indindex(indmarkers, numindivs, sx) ; 
    if (t<0) { 
-    printf("(setid2pops): %s not found\n") ;
+    printf("(setid2pops): %s not found\n", sx) ;
     continue ;
    }
    indx = indmarkers[t] ;
@@ -1240,19 +1250,8 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist)
  char *scolon ; 
  char **kword, **val ;
  int nn, nu ; 
- int *ffound ; 
   
-  ZALLOC(ffound, npops, int) ;
-  for (k=0; k<npops; ++k) { 
-   if (file_exists(poplist[k]) == NO) continue ; 
-   iublist[k] = strdup(poplist[k]) ; 
-   ffound[k] = 1 ; 
-   ++nx ;
-  } 
-  if ((dbfile == NULL) || (nx == npops)) {
-   free(ffound) ;
-   return nx ;
-  }
+  if (dbfile == NULL) return 0 ;
   openit(dbfile, &fff, "r") ;
 
   nn = numlines(dbfile) ;
@@ -1261,6 +1260,13 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist)
   ZALLOC(val, nn, char *) ;
 
   nu =  mkmaplist(dbfile, kword, val)  ; 
+/**
+  printf("##zz nu: %d\n", nu) ;
+  printstrings(kword, nu) ;
+  printstrings(val, nu) ;
+  printnl() ;
+*/
+  
 
   while (fgets(line, MAXSTR, fff) != NULL)  {
    nsplit = splitup(line, spt, MAXFF) ; 
@@ -1271,7 +1277,6 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist)
     continue ;
    }
    t = indxstring(poplist, npops, spt[0]) ; 
-   if (ffound[t] == YES) t = -1 ; 
    if (t<0) { 
     freeup(spt, nsplit) ; 
     continue ;
@@ -1289,12 +1294,7 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist)
     ++nx ;
   }
 
-   freeup(kword, nn) ; 
-   freeup(val, nn) ; 
-   
-
    fclose(fff) ;
-   free(ffound) ;
    return nx ;
 
 }
@@ -1338,57 +1338,6 @@ int cmap(SNP **snpmarkers, int numsnps)
    return NO ;
 }
 
-void
-atopchrom (char *ss, int chrom)
-{
-
-  // ancestry chromosome -> map convention  
-
-/**
-  if ( chrom == numchrom+1 )  {
-    strcpy(ss, "X") ;
-    return ;
-  }
-  else if ( chrom == numchrom+2 )  {
-    strcpy(ss, "Y") ;
-    return ;
-  }
-*/
-  sprintf (ss, "%d", chrom);
-}
-
-int
-ptoachrom (char *ss)
-{
-  // map -> ancestry  
-  char c;
-  c = ss[0];
-
-  if (c == 'X')
-    return (numchrom + 1);
-  if (c == 'Y')
-    return (numchrom + 2);
-  return atoi (ss);
-}
-
-
-int strcmpreg(char *a, char *b) 
-// deal with X 23, Y 24 ambiguity
-{
-  int sa, sb, t ; 
-    
-  t = strcmp(a, b) ; 
-  if (t==0) return t ; 
-
-  sa = ptoachrom(a) ; 
-  sb = ptoachrom(b) ; 
-  if (sa==sb) return 0 ; 
-
-  return t ; 
-
-}
-
-
 void setinfiles(char **pind, char **psnp, char **pgeno, char *stem) 
 {
   char ss[MAXSTR] ; 
@@ -1409,3 +1358,172 @@ void setinfiles(char **pind, char **psnp, char **pgeno, char *stem)
   printf("input files set from %s\n", stem) ; 
 
 }
+
+
+int loaddiplike (double *dip, unsigned char *sp) 
+{
+  int rl2 = 4, sval ;  
+  unsigned short bb[2] ; 
+  
+  sval = (1 << 16) - 1 ;
+  memcpy(bb, sp, rl2) ;
+
+  vclear(dip, -1, 3) ;
+  if ((bb[0] == sval) && (bb[1] == sval)) return -1 ;
+
+  dip[0] = bb[0] ; 
+  dip[2] = bb[1] ; 
+  dip[1] = sval - (bb[0] + bb[1]) ; 
+  if (dip[1] < 0) fatalx("(loaddiplike) bad bb\n") ;
+  bal1(dip, 3) ;
+  return 1 ;
+
+}
+
+
+int geteg(char *name, char **list)
+// modified from getlist 
+{
+  FILE *fff ;
+  char line[MAXSTR] ;
+  char *spt[MAXFF] ;
+  char *sx ;
+  int nsplit, num=0, t, k ;
+
+  num = 0;
+  if (name == NULL) fatalx("(geteg)  no name")  ;
+  openit(name, &fff, "r") ;
+  while (fgets(line, MAXSTR, fff) != NULL)  {
+   nsplit = splitup(line, spt, MAXFF) ;
+   if (nsplit==0) continue ;
+   sx = spt[0] ;
+   if (sx[0] == '#') {
+    freeup(spt, nsplit) ;
+    continue ;
+   }
+   for (k=0; k<nsplit ; ++k) { 
+    sx = spt[k] ;
+    t = indxstring(list, num, sx) ;
+    if (t>=0) continue ;
+    list[num] = strdup(sx) ;
+    ++num ;
+   }
+   freeup(spt, nsplit) ;
+  }
+  fclose(fff) ;
+  return num ;
+}
+
+
+int setgk(Indiv **indm, int numindivs, char *pname, char ***peglist, int *pnumeg) 
+{
+ int k, numeg, t ; 
+
+ char **eglist ;
+ static char **egl ; 
+ Indiv *indx ; 
+ int ncol ; 
+
+ for (k=0 ; k<numindivs; ++k) { 
+  indm[k] -> gkode = -1 ;
+ }
+ if (pname == NULL) { 
+   if (pnumeg == NULL) return 0 ;
+   *pnumeg = 0 ; 
+   *peglist = NULL  ; 
+   return 0 ; 
+  }
+ t = numlines(pname) ; 
+ ncol = numcols(pname) ; 
+ t *= MAX(ncol, 4) ;
+ ZALLOC(eglist, t, char *) ; 
+ numeg = geteg(pname, eglist) ;
+ for (k=0 ; k<numindivs; ++k) { 
+  indx = indm[k] ;
+  t = indxstring(eglist, numeg, indx -> egroup) ;
+  indx -> gkode = t ; // correct when t < 0  
+ }
+
+ if (pnumeg != NULL) { 
+  *pnumeg = numeg ; 
+  ZALLOC(egl, numeg, char *) ; 
+  copystrings(eglist, egl, numeg) ; 
+  *peglist = egl ;
+
+ }
+ 
+}
+
+void setpopsize(int *popsize, char **poplist, int numeg, Indiv **indivmarkers, int numindivs) 
+{
+
+   int k, d ; 
+   char *sx ;
+   Indiv *indx ; 
+
+ 
+   if (indivmarkers == NULL) { 
+    ivclear(popsize, -1, numeg) ; 
+    return ;
+   }
+   ivzero(popsize, numeg) ; 
+
+   for (k=0; k<numindivs; ++k) { 
+    indx = indivmarkers[k] ;
+    if (indx -> ignore) continue ;
+    sx = indx -> egroup ;
+    d = indxstring(poplist, numeg, sx) ; 
+    if (d >= 0) ++popsize[d] ;  
+  }
+
+}
+
+
+void atopchrom (char *ss, int chrom)
+{
+
+  // ancestry chromosome -> map convention  
+
+/**
+  if ( chrom == numchrom+1 )  {
+    strcpy(ss, "X") ;
+    return ;
+  }
+  else if ( chrom == numchrom+2 )  {
+    strcpy(ss, "Y") ;
+    return ;
+  }
+*/
+  sprintf (ss, "%d", chrom);
+}
+
+
+int ptoachrom (char *ss)
+{
+  // map -> ancestry  
+  char c;
+  c = ss[0];
+
+  if (c == 'X')
+    return (numchrom + 1);
+  if (c == 'Y')
+    return (numchrom + 2);
+  return atoi (ss);
+}
+
+int strcmpreg(char *a, char *b) 
+// deal with X 23, Y 24 ambiguity
+{
+  int sa, sb, t ; 
+    
+  t = strcmp(a, b) ; 
+  if (t==0) return t ; 
+
+  sa = ptoachrom(a) ; 
+  sb = ptoachrom(b) ; 
+  if (sa==sb) return 0 ; 
+
+  return t ; 
+
+}
+

@@ -17,7 +17,7 @@
 #include "popsubs.h" 
 
 
-#define WVERSION   "233" 
+#define WVERSION   "300" 
 
 // printcount added
 // meandepth added

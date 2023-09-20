@@ -1417,6 +1417,18 @@ printimat2D (int **a, int m, int n)
   }
 }
 
+void
+printimatl2D (int **a, int m, int n)
+{
+
+  int k;
+
+  for (k = 0; k < m; ++k) {
+    printimatl (a[k], 1, n);
+  }
+}
+
+
 
 void
 printimat1x (int *a, int m, int n)
@@ -3256,6 +3268,31 @@ int nips2bytes(int nips)
  y = (double) (nips * 2) / (8 * (double) sizeof (char));
 
  return nnint (ceil (y));
+
+}
+
+void splitlong(unsigned long x, int *pa, int *pb) 
+// split into high and low 32 bits
+{
+
+  long mask = 0XFFFFFFFF ; 
+  unsigned long la, lb, lx ; 
+  unsigned int u, v ; 
+
+  *pa = u = x >> 32 ; 
+  *pb = v = x & mask ;  
+
+  return ; 
+
+  la = u  ; 
+  lb = v  ;
+
+  lx = (la << 32) | lb ; 
+  if (lx != x) { 
+   printf("%016lX  %016lX %08X %08X\n", x, lx, la, lb) ;
+   fatalx("bad split\n") ;
+  }
+
 
 }
 

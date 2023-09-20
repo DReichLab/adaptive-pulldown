@@ -27,6 +27,8 @@ typedef struct {
   double rawqval ;
   double qval ;
   int ishaploid ;  
+  int hasxhets ; 
+  int gkode ;   /* codes for groups used ; gkode < 0 => ignore  */
 } Indiv; 
 
 typedef struct {
@@ -69,9 +71,10 @@ typedef struct {
   void *pcupt ;
   int tagnumber ;
   char alleles[2] ;
+  double cf[4] ; 
+  int bcount[3] ;  
   int chimpfudge ;
   char cbest ;
-  char ctemp ;
   int scount ; 
   double *dwork ;  
   double dipscore[3] ;  
@@ -177,7 +180,7 @@ void setfastdupnum(int num) ;
 void setfastdupthresh(double thresh, double kill) ;
 void killxhets(SNP **snpmarkers, Indiv **indivmarkers, int numsnps, int numindivs) ;
 void fastdupcheck(SNP **snpmarkers, Indiv **indivmarkers, int numsnps, int numindivs) ;
-int grabgtypes(int *gtypes, SNP *cupt, int numindivs) ;
+void grabgtypes(int *gtypes, SNP *cupt, int numindivs) ;
 int kcode(int *w, int len, int base) ;
 // void cdup(SNP **snpm, Indiv **indm, int nsnp, int *buff, int lbuff, int iter) ;
 // void printdup(SNP **snpm, int nsnp, Indiv *inda, Indiv *indb, int nmatch, int nnomatch, int iter); 
@@ -194,9 +197,6 @@ int numvalidgtind(SNP **snpm, int numsnps, int ind)  ;
 int numvalidgt(Indiv **indivmarkers, SNP *cupt)   ;
 int numvalidgtx(Indiv **indivmarkers, SNP *cupt, int affst)  ;
 int isxmale(SNP *cupt, Indiv *indx) ;
-int ptoachrom(char *ss) ;
-void atopchrom (char *ss, int chrom) ;
-int strcmpreg(char *a, char *b) ;  
 
 void printmatz(double *ww, char **eglist, int n) ;
 void printmatz5(double *ww, char **eglist, int n) ;
@@ -211,7 +211,13 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist) ;
 int cmap(SNP **snpmarkers, int numsnps)  ;
 void setinfiles(char **pind, char **psnp, char **pgeno, char *stem) ;
 int getdbname(char *dbase, char *name, char **pfqname) ;
-
+int loaddiplike (double *dip, unsigned char *sp)  ;
+int geteg(char *name, char **list) ;
+int setgk(Indiv **indm, int numindivs, char *pname, char ***peglist, int *pnumeg) ;
+void setpopsize(int *popsize, char **poplist, int numeg, Indiv **indivmarkers, int numindivs)  ;
+void atopchrom (char *ss, int chrom) ;
+int ptoachrom (char *ss) ;
+int strcmpreg(char *a, char *b)  ;
 
 #undef max 
 #define max(A,B)  ((A) > (B) ? (A) : (B))
