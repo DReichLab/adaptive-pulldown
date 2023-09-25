@@ -12,5 +12,5 @@ doprinth:			NO
 seed:				20230816
 fadatabase:			/n/groups/reich/matt/pipeline/static/reference/hetfap.minimal.dblist
 samtools:			samtools
-readbam:			/home/mym11/dev/adaptive/pullsource/readbam
+readbam:			/n/groups/reich/matt/pipeline/code/adaptive-pulldown/readbam
 rgonly:				NO
