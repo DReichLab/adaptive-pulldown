@@ -23,3 +23,5 @@ int subst(char *outstr, char *instr, char *ins, char *outs)  ;
 void dostrsub(phandle *pp)  ; 
 int upstring (char *ss)  ;
 void subcolon(char *ss)  ;
+
+#define MAXFIELD 1000

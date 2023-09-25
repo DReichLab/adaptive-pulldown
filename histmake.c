@@ -17,7 +17,7 @@
 #include "popsubs.h" 
 
 
-#define WVERSION   "300" 
+#define WVERSION   "320" 
 
 // printcount added
 // meandepth added
@@ -176,7 +176,7 @@ char **rawpoplist ;
 char **fullpoplist ;
 
 char *badrgname = NULL ; 
-char **bad ; 
+char **badrglist ; 
 int nbadrg = 0 ;
 
 int npops=0, nfpops = 0, ret ; 
@@ -421,9 +421,10 @@ int main(int argc, char **argv)
 
   nbadrg = 0 ;
   if (badrgname != NULL) { 
+     if (t>=0)  t = indxstring(badrglist, nbadrg, readpt -> rgstring) ; 
    nbadrg = numlines(badrgname) ; 
-   ZALLOC(bad, nbadrg, char *) ; 
-   nbadrg = loadlist(bad, badrgname) ;
+   ZALLOC(badrglist, nbadrg, char *) ; 
+   nbadrg = loadlist(badrglist, badrgname) ;
   }
 
 
@@ -1115,7 +1116,7 @@ int checkread(READ *readpt)
   if (t>4) return -1 ;
   if (t<2) return -1 ;
 
-  t = indxstring(bad, nbadrg, readpt -> rgstring) ; 
+  t = indxstring(badrglist, nbadrg, readpt -> rgstring) ; 
   if (t>=0) return -11 ;
 
 

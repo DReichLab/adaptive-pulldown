@@ -19,7 +19,7 @@
 #include "pmd.h"  
 #include "popsubs.h" 
 
-#define WVERSION   "300"   
+#define WVERSION   "370"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -68,6 +68,7 @@
 // mustcover added
 // updated nicksrc;  cksnpdup added 
 // cadj processing 
+// error prob calculated (mean error of base + read chosen) ; printed in readdepthname
 
 #define MAXFL  50   
 #define MAXSSS  8192
@@ -146,6 +147,8 @@ int  polylen ;
 int polymask = NO ;   // not needed here
 int ***zcount= NULL ; 
 int **rvcount= NULL ;  // rvcount by MQ
+int badstacklist[MAXFIELD], nbadstacklist = 0  ;
+
 
 char *parname = NULL ;
 char *outparname = NULL ;
@@ -203,6 +206,8 @@ Indiv **indivmarkers;
 SNP **snpmarkers ;
 int numsnps, numindivs ; 
 int rgmiss = 0 ;
+
+double errsum = 0, errnum = 1.0e-8 ; 
 
 char  *genotypename = NULL ;
 char  *snpname = NULL ;
@@ -287,7 +292,7 @@ char *myfai_fetch(faidx_t *fai, char *reg, int  *plen) ;
 int  mksamplist(char **samplist, Indiv **indivmarkers, int numindivs) ;
 void loadreg(char *reg) ;   
 void mkpop (char **rawpops, char **pops, int n) ;
-void calccount(int ***countarr, int firstsnp, int lastsnp) ;
+void calccount(int ***countarr, double ***errstack, int firstsnp, int lastsnp) ;
 void fixreg(int lo, int hi) ;
 void  readthresh(char *threshtable, int npops) ;
 void  cleanthresh(THRESH *pthresh)  ;
@@ -351,6 +356,7 @@ int main(int argc, char **argv)
   int firstsnp, rlen, mlen  ;
   int lastsnp, lensnp, oldlensnp  ; 
   int ***countarr, depth ;
+  double ***errstack ;  
   char ss[MAXSTR] ;
   int numreads = 1 ;
   int *dsum, *dnum, *dcover ;
@@ -399,8 +405,6 @@ int main(int argc, char **argv)
   if (doprintc == YES) { 
    doprintc = NO ;
    printf("*** printc not implemented yet\n") ; 
-
-
   } 
 
   if (usedamage == YES) { 
@@ -408,6 +412,12 @@ int main(int argc, char **argv)
   } 
   setomode(&outputmode, omode) ;
   if (cpgonly) killcpg = NO ;
+
+  if (nbadstacklist>0) { 
+   printnl() ;
+   printf("badstacklist: ") ; printimat(badstacklist, 1, nbadstacklist) ; 
+  }
+
 
   ZALLOC(khlist, 1000, KINFO *) ; 
   for (i=0; i<1000; ++i) { 
@@ -488,6 +498,7 @@ int main(int argc, char **argv)
    cupt -> weight = 1000 ;
    cupt -> esum = 0 ;
    cupt -> cbest = 'N' ;
+   cupt -> aftrue = -1 ;
    chrom = cupt -> chrom ;
    cupt -> tagnumber = 1000*1000*1000 ;  // used for pcovhist
    ccheck = YES ;
@@ -624,6 +635,7 @@ int main(int argc, char **argv)
    nbadrg = numlines(badrgname) ; 
    ZALLOC(badrglist, nbadrg, char *) ; 
    nbadrg = loadlist(badrglist, badrgname) ;
+   printf("bad rg loaded ,,, numbadrg %d\n", nbadrg) ;
   }
 
     if (adaptbest) printf("adaptbest set!\n") ;
@@ -696,7 +708,7 @@ int main(int argc, char **argv)
    return 0 ;
   }
 
-  countarr = NULL; lensnp = -1 ;
+  countarr = NULL; lensnp = -1 ; errstack = NULL ;
   numreads = 1 ;
   ZALLOC(readlist, numreads, READ *) ; 
   ZALLOC(readlist[0], 1, READ) ; 
@@ -735,8 +747,10 @@ int main(int argc, char **argv)
     if (countarr != NULL) { 
      for (k=0; k<lensnp; ++k) { 
       free2Dint(&countarr[k], numindivs) ;
+      free2D(&errstack[k], numindivs) ;
      }
      free(countarr) ;
+     free(errstack) ;
     }
     if (ppost != NULL) {  
      free2D(&ppost, lensnp) ;  
@@ -746,8 +760,10 @@ int main(int argc, char **argv)
     fixreg(firstsnp, lastsnp) ;  // lower case except on target/calcc
 
     ZALLOC(countarr, lensnp, int **) ; 
+    ZALLOC(errstack, lensnp, double **) ; 
     for (k=0; k<lensnp; ++k) { 
      countarr[k] = initarray_2Dint(numindivs, 2, 0) ;
+     errstack[k] = initarray_2Ddouble(numindivs, 2, 0) ;
     }
 
     if (adaptmode) { 
@@ -760,28 +776,7 @@ int main(int argc, char **argv)
       }
     }
 
-    calccount(countarr, firstsnp, lastsnp) ; // important work here 
-
-
-    for (k=0; k<lensnp; ++k) { 
-     if (readdepthname == NULL) break ;
-     cupt = snpmarkers[firstsnp+k] ;
-     for (j=0; j<numindivs; ++j) {
-       indx = indivmarkers[j] ; 
-       fprintf(readdfff, "%s ", cupt -> ID) ;
-       fprintf(readdfff, "%d ", cupt -> chrom) ;
-       fprintf(readdfff, "%12.0f ", cupt -> physpos) ;
-       fprintf(readdfff, "%c ", cupt -> alleles[0]) ;
-       fprintf(readdfff, "%c ", cupt -> alleles[1]) ;
-       fprintf(readdfff, ":: ") ; 
-       fprintf(readdfff, "%s ", indx -> ID) ; 
-       fprintf(readdfff, "%2d ", countarr[k][j][0]) ;
-       fprintf(readdfff, "%2d", countarr[k][j][1]) ;
-       fprintf(readdfff, "\n") ;
-     }
-     fflush(readdfff) ;
-    }
-
+    calccount(countarr, errstack, firstsnp, lastsnp) ; // important work here 
     for (k=0; k<lensnp; ++k) { 
      if (adaptbest == YES) break ; 
      cupt = snpmarkers[firstsnp+k] ;
@@ -791,12 +786,45 @@ int main(int argc, char **argv)
       dsum[j] += MIN(d, 100) ;
       dnum[j] += 1 ;
       if (d>0) dcover[j] += 1 ; 
+      x = -1 ;
       g = getgt(countarr[k][j]) ; 
+      if (g == 2) x = 0 ;  // count allrte 
+      if (g == 0) x = 1 ;  // alt allrte 
+      cupt -> aftrue = -1 ;
+      if (x >= 0) { 
+       cupt -> aftrue = errstack[k][j][x]  ;
+       errsum += cupt -> aftrue ;
+       errnum += 1 ;
+      }
+      
       putgtypes(cupt, j, g) ;
       if (g<0) ++badg ; 
       else ++goodg ; 
      }
     }
+
+    for (k=0; k<lensnp; ++k) { 
+     if (readdepthname == NULL) break ;
+     cupt = snpmarkers[firstsnp+k] ;
+     sprintf(ss, "%4s", "-") ; 
+     if (cupt -> aftrue >=0) sprintf(ss, "%10.4f", cupt -> aftrue) ;
+     for (j=0; j<numindivs; ++j) {
+       indx = indivmarkers[j] ; 
+       fprintf(readdfff, "%20s ", cupt -> ID) ;
+       fprintf(readdfff, "%2d ", cupt -> chrom) ;
+       fprintf(readdfff, "%12.0f ", cupt -> physpos) ;
+       fprintf(readdfff, "%c ", cupt -> alleles[0]) ;
+       fprintf(readdfff, "%c ", cupt -> alleles[1]) ;
+       fprintf(readdfff, ":: ") ; 
+       fprintf(readdfff, "%10s ", indx -> ID) ; 
+       fprintf(readdfff, "%2d ", countarr[k][j][0]) ;
+       fprintf(readdfff, "%2d", countarr[k][j][1]) ;
+       fprintf(readdfff, "%4s", ss) ;
+       fprintf(readdfff, "\n") ;
+     }
+     fflush(readdfff) ;
+    }
+
     printf("chrom %d processed\n", chrom) ;
     fflush(stdout) ;
   }
@@ -872,12 +900,15 @@ int main(int argc, char **argv)
    calccest("overall: ", cest) ; 
   }
 
- printrkh() ; 
 
  if (prahist) printahist(snpmarkers, numsnps) ; 
  printzcount()  ; 
 
-  printf("valid genotypes %d invalids %d\n", goodg, badg) ;
+ printrkh() ; 
+
+//  printf("zzeee %12.6f  %12.6f\n", errsum, errnum) ;  
+ printf("valid genotypes %d invalids %d , mean error probability %10.4f\n", goodg, badg, errsum/errnum) ;
+
 //  printf("tcount: %d\n", tcount) ;
   printnl() ;
   ymem = calcmem(1)/1.0e6 ; 
@@ -1203,7 +1234,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "killcpg:", &killcpg) ;
    getint(ph, "cpgonly:", &cpgonly) ;
    getdbl(ph, "adaptthresh:", &adaptthresh) ;
-
+   getintss(ph, "badstacklist:", badstacklist, &nbadstacklist) ; 
 
    writepars(ph) ;
    closepars(ph) ;
@@ -1618,7 +1649,9 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
  double yadjust, y, y1, y2 ; 
  double wscore[4], wtemp[4]  ;  
  int c, r, r1, r2 ; 
+ int balt ;
  int ncopy = 1 ;
+ double errprob ;  
  
  rcat =  readpt -> rgcat ;     
  if (rcat < 0) {    
@@ -1628,12 +1661,17 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
  }
 
  c = base2num(cseq) ; 
- if (c<0) {
+ r1 = base2num(cupt -> alleles[0]) ;
+ r2 = base2num(cupt -> alleles[1]) ;
+
+ balt = -1 ;  
+ if (c==r1) balt = r2 ;
+ if (c==r2) balt = r1 ;
+
+ if ((c<0) || (balt<0)) { 
   bkode = -1 ; 
   return 0 ; 
  }
- r1 = base2num(cupt -> alleles[0]) ;
- r2 = base2num(cupt -> alleles[1]) ;
 
  hinfo = histinfo[rcat] ; 
 
@@ -1681,6 +1719,9 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
  for (r = 0; r<4; ++r) {  
   wscore[r] = hpt -> bcprob[4*r+c] ; 
  } 
+ y1 = wscore[balt] ; 
+ y2 = wscore[c] ; 
+ cupt -> aftrue = errprob = y1/(y1+y2) ;           
 
  y = wscore[r1] ;  cupt -> dipscore[2] += log(y) ; 
  y = wscore[r2] ;  cupt -> dipscore[0] += log(y) ; 
@@ -1700,16 +1741,6 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
   bal1(ww, 3) ;
   printmatl(ww, 1, 3) ;
  }
-
- 
-// from old pulldown
-/**
- eprob = hpt  -> erate[kktype] ;
- kquant = nnint(eprob/ypquant) ;
- kquant = MIN(kquant, pquant-1) ;
- ++perrhist[kquant] ;
-*/
-
 
  hpt -> flag[kktype] = 1 ;
 
@@ -1807,13 +1838,13 @@ int cctype(char ca, char cb)
 
 }
 
-int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)   
+int countsam(int ***countarr, double ***errstack, int *postable, int firstsnp, int lastsnp)   
 {
   char ss[MAXSTR] ;
   static int n=0 ;
   int nn=0, nprint = 0, ret, lensnp, nraw = 0  ;
   int maxprint = 100 ;
-  int ipop, refmatch, k, pp, t, tt, qq, tsnp ;
+  int ipop, refmatch, k, pp, t, tt, qq, x, tsnp ;
   int lastpos, pos, ntri = 0, nread = 0   ;
   char cseq, ca, cb ;
   SNP *cupt ;
@@ -1875,10 +1906,28 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
      if (pos > lastpos) ret = -66 ; 
 
      rgcat = t = readpt -> rgcat = getrgcat(rgcats, rgclist, numrgc, readpt -> rgstring) ;
+     x = ranmod(100000) ; 
+     if (x == -1) printf("zzx: %d %s\n", t, readpt -> rgstring) ;
      if (t<0) {
-      if (badrg < 100) printf("zzwarn: %s\n", readpt -> rgstring) ; 
-      continue ; 
+//    if (badrg < 100) printf("zzwarn: %s\n", readpt -> rgstring) ; 
+      ++badrg ;
+      ret = -8 ; 
      }
+     if (ret>=0) { 
+      t = indxstring(badrglist, nbadrg, readpt -> rgstring) ; 
+      if (x == -1) printf("zzx2: %d %d %50ss %d\n", t, nbadrg, readpt -> rgstring, rgcat) ;
+      if (t>=0) {
+//    if (badrg < 100) printf("zzwarn2: %s\n", readpt -> rgstring) ; 
+      ++badrg ;
+      ret = -11 ; 
+     }} 
+     if ((ret>=0) && (nbadstacklist>0)) {
+      t = findfirst(badstacklist, nbadstacklist, rgcat) ;
+      if (t>=0) {
+//     if (badrg < 100) printf("zzwarn2: %s\n", readpt -> rgstring) ; 
+       ++badrg ;
+       ret = -11 ; 
+     }} 
 
      if (ret > 0) { 
       rckode = readpt -> rckode ; 
@@ -1888,10 +1937,6 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
      }
          
      if (ret<0) { 
-      if (ret == -8) { 
-       ++nbug ; 
-//     if (nbug < 10) printread(readpt) ;
-      }
        writerc(readpt -> readbuff, ret, -999) ;
        continue ;
      } 
@@ -1969,13 +2014,20 @@ int countsam(int ***countarr, int *postable, int firstsnp, int lastsnp)
 
       bkode = 1 ; 
       tt = isgoodhist(readpt, k,  cupt, cseq, kktype) ;
+// side effect set aftrue
       if (tt>=1) ++nghgood ; else ++nghbad ; 
       addkbhist(bkode, 1) ;
 
       verbose = NO ;  
       if (tt<=0) continue ;
 
-      countarr[tsnp][ipop][refmatch] += tt; //  
+      x = countarr[tsnp][ipop][refmatch]   ;
+      if (x==0) errstack[tsnp][ipop][refmatch] = cupt -> aftrue ;  // defensive programming
+      countarr[tsnp][ipop][refmatch] += tt;   
+      x = countarr[tsnp][ipop][refmatch]   ;
+      t2 = ranmod(x) ; 
+      if (t2==0) errstack[tsnp][ipop][refmatch] = cupt -> aftrue ; 
+// srandard trick to randomlu pick item in list 
       ++rvcount[mq][refmatch] ; 
      }
     }
@@ -2034,7 +2086,7 @@ void outbhdr(char *inbam, char *outbam)
 
 }
 
-void calccount(int ***countarr, int firstsnp, int lastsnp) 
+void calccount(int ***countarr, double *** errstack, int firstsnp, int lastsnp) 
 {
   int lensnp, k, n, x ; 
   int *postable  ; 
@@ -2054,7 +2106,7 @@ void calccount(int ***countarr, int firstsnp, int lastsnp)
    postable[k] = nnint(cupt -> physpos) ;
   }
   callsam() ;
-  n = countsam(countarr, postable, firstsnp, lastsnp) ; 
+  n = countsam(countarr, errstack, postable, firstsnp, lastsnp) ; 
   printf("reg: %s  reads: %d\n", regname, n) ;
 
   for (k=0; k < lensnp; ++k) { 
@@ -3122,7 +3174,7 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -66,"Read past last position in SNP array") ; ++x ; 
    loadkh(khlist, index, x, -55, "excessively long read") ;  ++x ;
    loadkh(khlist, index, x, -12, "Paired read set but not pair") ;  ++x ; 
-   loadkh(khlist, index, x, -11, "rgstring in badrglist") ; ++x ; 
+   loadkh(khlist, index, x, -11, "rgstring in badrglist or badstacklist") ; ++x ; 
    loadkh(khlist, index, x, -9,  "Read length too short" ) ; ++x ; 
    loadkh(khlist, index, x, -10, "Read length too long" ) ; ++x ; 
    loadkh(khlist, index, x, -8,  "RG group not in list") ; ++x ; 
