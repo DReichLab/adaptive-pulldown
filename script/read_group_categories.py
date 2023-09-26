@@ -38,6 +38,7 @@ def read_group_categories(bam, output_filename):
 			if library not in libraries:
 				libraries[library] = len(libraries)
 			print(f'{read_group_id} {libraries[library]}', file=f)
+	return len(libraries)
 
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="""Divide the readgroups for a bam into separate categories by library for treatment by histmake.

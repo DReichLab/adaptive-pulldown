@@ -36,7 +36,8 @@ def create_parameters_unique(identifier, output_directory, bam_str, snp_file, sy
 		print(f'BAM:\t{bam_path.name}', file=f)
 		print(f'SNPSET:\t{snp_file}', file=f)
 		print(f'adaptthresh:\t{sym_threshold}', file=f)
-		print(f'rgcats:\t{read_groups_file}', file=f)
+		if read_groups_file is not None:
+			print(f'rgcats:\t{read_groups_file}', file=f)
 
 def create_individual_file(output_filename, individual_name, sex, group_id):
 	with open(output_filename, 'w') as f:
@@ -95,7 +96,9 @@ output: log files, histogram and geno, ind, snp files go here
 		read_groups_file = args.read_groups
 	else: # from bam file
 		read_groups_file = f'{args.ind}.read_group_categories'
-		read_group_categories(args.bam, read_groups_file)
+		# if there are no read groups, then adaptive pulldown will simply use all reads
+		if read_group_categories(args.bam, read_groups_file) == 0:
+			read_groups_file = None
 
 	create_parameters_unique(args.ind, pulldown_output_dir, args.bam, args.snp, args.sym_threshold, read_groups_file)
 	# normal
