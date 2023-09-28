@@ -1,6 +1,7 @@
 import argparse
 import re
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import os
@@ -21,7 +22,7 @@ def index_bam(samtools, bam_path):
 def copy_parameters_to_working(parameters_directory):
 	for filename in ['parameters_common', 'parameters_histmake', 'parameters_damagescore', 'parameters_pullit_common', 'parameters_pullit_normal', 'parameters_pullit_damagerestricted']:
 		try:
-			Path(filename).symlink_to(Path(parameters_directory) / filename)
+			shutil.copyfile(str(Path(parameters_directory) / filename), filename) 
 		except FileExistsError:
 			pass
 
