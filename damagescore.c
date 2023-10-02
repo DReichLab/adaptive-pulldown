@@ -1,4 +1,3 @@
-#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <math.h>
@@ -46,6 +45,7 @@
 // cpgonly  added  
 // minlen, maxlen added
 // pmd_nick  -- new damage routine
+// pmd histogram cleaned up
 
 
 
@@ -211,6 +211,8 @@ int maxmq, maxbq, nump, readedge = 10  ;
 int hd1, hd2, hd3, hd4 ;
 int *bglen ; 
 
+double *pmdf, *pmdh, *pmdwork ; 
+
 char *adapthist = NULL ;
 
 
@@ -261,6 +263,7 @@ void hists2long(HISTS *hpt, long *a)  ;
 int rgnum(long *dd, int n) ;
 void writerc(char *buff, int ret, double pmdscore)  ;
 int getreglist(char **reglist, int maxreg, char *bamname)  ;
+void printpmd() ;
  
 FILE *samstream, *samout ;
 
@@ -313,7 +316,10 @@ int main(int argc, char **argv)
 
    udgtype = setudgtype(udgmode) ;
    printf("udgtype: %d\n", udgtype) ;
-   clearpmdhist(1) ;
+
+   ZALLOC(pmdwork, 100, double) ; 
+   pmdh = pmdwork + 20 ;
+   pmdf = pmdwork + 20 + 50 ;
 
   readdepthname = NULL ;
 
@@ -564,7 +570,7 @@ int main(int argc, char **argv)
  closesam(bamname, outbam) ;
 
  printnl() ;
- printpmdhist() ;
+ printpmd() ;
 
  printnl() ;
  printnl() ;
@@ -989,8 +995,9 @@ int countsam(int firstpos, int lastpos)
   char cseq ;
   SNP *cupt ;
   static long nxread = 0, nrgood = 0  ; 
-  double ypmd, qpmd ; 
+  double ypmd, qpmd, y ; 
   int rgcat, skippmd ; 
+  
 
    nn = nraw = 0 ;
 
@@ -1071,20 +1078,11 @@ int countsam(int firstpos, int lastpos)
      readpt -> pmdscore  = ypmd ;
 
 
-     if (ret>0) addpmdhist(0, readpt -> pmdscore) ;
-
-//   if (ret == -4) printread(readpt) ;
-
-/**
-     if ((ret == -1) && (pubcigar)) { 
-      ++pcigar ;  
-      if (pcigar < 1000) printf("cigar indel: %s mq: %3d length: %3d\n", readpt -> cigar, readpt -> mapq, readpt -> readlen) ;
-     }
-*/
+     y = clip(readpt -> pmdscore, -20, 20) ;
+     t = nnint(y) ;
+     if (ret>0) ++pmdh[t]  ;
 
      writerc(readpt -> readbuff, ret, ypmd) ;
-
-
 
      if (ret<0) continue ; 
      if (ret==1) { 
@@ -1461,7 +1459,7 @@ void writerc(char *buff, int ret, double pmdscore)
 */
 
      addkhist(ret, 1) ;
-// unitialized pmdscores not output
+// uninitialized pmdscores not output
 
      if (outbam == NULL) return ; 
      if (onlygoodout && (ret < 0)) return ; 
@@ -2038,4 +2036,21 @@ int getreglist(char **reglist, int maxreg, char *bamname)
   return nregs ; 
   
 
+}
+void printpmd() 
+{
+  double y ; 
+  int k ;  
+  y = asum(pmdh-20, 41) ; 
+  if (y<0.1) {         
+   printf("no pmd return codes!\n") ;
+   return ;
+  }
+  vst(pmdf-20, pmdh-20, 1.0/y, 41) ; 
+  printf("Histogram of damage scores: (score, number, frequency)\n") ;
+  for (k=-20; k <= 20 ; ++k) { 
+   y = pmdh[k] ;
+   if (y < 0.1) continue ; 
+   printf("pmdscore: %3d %10.0f %9.3f\n", k, y, pmdf[k]) ; 
+  }
 }
