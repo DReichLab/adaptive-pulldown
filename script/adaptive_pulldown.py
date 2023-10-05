@@ -64,7 +64,7 @@ output: log files, histogram and geno, ind, snp files go here
 
 	parser.add_argument('-i', '--ind', required=True, help="individual name, probably the genetic ID", type=str)
 	parser.add_argument('-s', '--sex', default='U', choices=['M', 'F', 'U'], type=str)
-	parser.add_argument('-g', '--group_id', type=str)
+	parser.add_argument('-g', '--group_id', default='default', type=str)
 	parser.add_argument('-b', '--bam', required=True, type=str)
 	parser.add_argument('--exe', help=f"path to directory containing executables", default='../')
 	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/twist_plus.v6.snp')
@@ -74,6 +74,7 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is integer index of read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 	parser.add_argument('--samtools', default='samtools', help="path to samtools executable for indexing bams")
 
+	parser.add_argument('--skip_pullit', action='store_true', help='run histmake and damagescore only and skip pullit')
 	parser.add_argument('-o', '--output', default='./pulldown', help="output directory for log files and genotype files.")
 	parser.add_argument('--bam_pulldown_dir', action='store_true', help="Create a new pulldown directory in same directory as bam, with bam.pulldown_<output>")
 
@@ -109,16 +110,18 @@ output: log files, histogram and geno, ind, snp files go here
 	copy_parameters_to_working(args.parameters)
 	histmake_log = run_external('histmake', args.exe, args.ind, 'parameters_histmake', pulldown_output_dir)
 	damagescore_log = run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
-	pullit_log = run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
-	pullit_damage_log = run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
 
-	# reduce space for duplicate SNP files
-	output_path = Path(pulldown_output_dir)
-	# these are the expected SNP file outputs
-	normal_snps = output_path / f'{args.ind}.snp'
-	damage_restricted_snps = output_path / f'{args.ind}_d.snp'
-	link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
+	if not args.skip_pullit:
+		pullit_log = run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
+		pullit_damage_log = run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
 
-	# outputs for collation
-	anno_file_values = [str(x) for x in [args.ind, output_path.resolve(), histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem]]
-	print('\t'.join(anno_file_values))
+		# reduce space for duplicate SNP files
+		output_path = Path(pulldown_output_dir)
+		# these are the expected SNP file outputs
+		normal_snps = output_path / f'{args.ind}.snp'
+		damage_restricted_snps = output_path / f'{args.ind}_d.snp'
+		link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
+
+		# outputs for collation
+		anno_file_values = [str(x) for x in [args.ind, output_path.resolve(), histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem]]
+		print('\t'.join(anno_file_values))
