@@ -7,3 +7,4 @@ bamname:					BAMDIRECTORY/BAM
 outbam:						GENETICID.bam
 udgmode:					nick22
 writeall:					YES
+tempfilename:				temp_damagescore
