@@ -32,6 +32,14 @@ def samtools_read_group_ids_and_libraries(bam_file):
 	return [parse_id_and_library(line) for line in samtools_read_group_header(bam_file)]
 
 def read_group_categories(bam, output_filename):
+	count = 0
+	with open(output_filename, 'w') as f:
+		for read_group_id, library in samtools_read_group_ids_and_libraries(bam):
+			print(f'{read_group_id} {count}', file=f)
+			count += 1
+	return count
+
+def read_group_categories_by_library(bam, output_filename):
 	libraries = {}
 	with open(output_filename, 'w') as f:
 		for read_group_id, library in samtools_read_group_ids_and_libraries(bam):
@@ -41,7 +49,7 @@ def read_group_categories(bam, output_filename):
 	return len(libraries)
 
 if __name__ == "__main__":
-	parser = argparse.ArgumentParser(description="""Divide the readgroups for a bam into separate categories by library for treatment by histmake.
+	parser = argparse.ArgumentParser(description="""Divide the readgroups for a bam into separate categories for treatment by histmake.
 	This requires samtools.
 """)
 
