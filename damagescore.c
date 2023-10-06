@@ -17,7 +17,7 @@
 #include "pmdsubs.h" 
 
 
-#define WVERSION   "300" 
+#define WVERSION   "310" 
 
 // printcount added
 // meandepth added
@@ -46,6 +46,7 @@
 // minlen, maxlen added
 // pmd_nick  -- new damage routine
 // pmd histogram cleaned up
+// parametric tempname
 
 
 
@@ -89,6 +90,8 @@ char xregname[10], yregname[10], mtregname[10] ;
 char **reglist ; 
 int nreglist = 0, *regprocessed ; 
 int maxreglist = 200 ;  
+char *tempfilename = NULL ;
+int deletetemp = YES ; 
 
 char *parname = NULL ;
 char *outparname = NULL ;
@@ -694,6 +697,8 @@ void readcommands(int argc, char **argv)
 // getdbl(ph, "pmdlo:", &pmdlo) ;
 // getdbl(ph, "pmdhi:", &pmdhi) ;
 
+   getint(ph, "deletetemp:", &deletetemp) ;
+   getstring(ph, "tempfilename:", &tempfilename) ;
    getstring(ph, "histfilename:", &adapthist) ;
    getstring(ph, "fadatabase:", &iubfile) ;
    getstring(ph, "readbam:", &readbam) ;
@@ -1399,7 +1404,10 @@ void closesam(char *inbam, char *outbam)
 
 
   if (outbam == NULL) return ; 
-  tmpname = mytemp("tmpbam") ; 
+  if (tempfilename == NULL) {
+   tmpname = mytemp("tmpbam") ; 
+  }   
+  else tmpname = tempfilename ; 
 
   if (writeall) { 
    for (rnum = 0; rnum < nreglist ; ++rnum) { 
@@ -1418,7 +1426,7 @@ void closesam(char *inbam, char *outbam)
   sprintf(ss, "%s index %s\n", samtoolspath, outbam) ; 
   system(ss) ; 
 
-  ridfile(tmpname) ;
+  if (deletetemp) ridfile(tmpname) ;
 
 }
 void outbhdr(char *inbam, char *outbam) 
@@ -1428,11 +1436,16 @@ void outbhdr(char *inbam, char *outbam)
 
  sprintf(ss2, "%s view - -b  -o %s", samtoolspath, outbam) ;
  samout = popen(ss2, "w") ;
- tmpname = mytemp("bamhdr") ; 
+  if (tempfilename == NULL) {
+   tmpname = mytemp("bamhdr") ; 
+  }   
+  else tmpname = tempfilename ; 
+
  sprintf(ss0, "%s view -H %s >%s", samtoolspath, inbam, tmpname) ;
  system(ss0) ; 
  copyfs(tmpname, samout) ; 
- freestring(&tmpname) ;  
+ if (deletetemp) ridfile(tmpname) ;
+// freestring(&tmpname) ;  
 
 }
 
