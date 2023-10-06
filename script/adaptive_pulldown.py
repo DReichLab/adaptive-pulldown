@@ -74,6 +74,7 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is integer index of read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 	parser.add_argument('--samtools', default='samtools', help="path to samtools executable for indexing bams")
 
+	parser.add_argument('--damage_score_bam_available', action='store_true', help='Damage score bam and histogram are available, so skip histmake and damagescore')
 	parser.add_argument('--skip_pullit', action='store_true', help='run histmake and damagescore only and skip pullit')
 	parser.add_argument('-o', '--output', default='./pulldown', help="output directory for log files and genotype files.")
 	parser.add_argument('--bam_pulldown_dir', action='store_true', help="Create a new pulldown directory in same directory as bam, with bam.pulldown_<output>")
@@ -108,8 +109,10 @@ output: log files, histogram and geno, ind, snp files go here
 	create_individual_file(f'{args.ind}_d.ind', args.ind + '_d', args.sex, args.group_id)
 
 	copy_parameters_to_working(args.parameters)
-	histmake_log = run_external('histmake', args.exe, args.ind, 'parameters_histmake', pulldown_output_dir)
-	damagescore_log = run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
+
+	if not args.damage_score_bam_available:
+		histmake_log = run_external('histmake', args.exe, args.ind, 'parameters_histmake', pulldown_output_dir)
+		damagescore_log = run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
 
 	if not args.skip_pullit:
 		output_path = Path(pulldown_output_dir)
