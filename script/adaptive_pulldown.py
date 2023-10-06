@@ -112,14 +112,20 @@ output: log files, histogram and geno, ind, snp files go here
 	damagescore_log = run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
 
 	if not args.skip_pullit:
-		pullit_log = run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
-		pullit_damage_log = run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
-
-		# reduce space for duplicate SNP files
 		output_path = Path(pulldown_output_dir)
 		# these are the expected SNP file outputs
 		normal_snps = output_path / f'{args.ind}.snp'
 		damage_restricted_snps = output_path / f'{args.ind}_d.snp'
+		# if the snp files have already been replaced by symlinks, remove them to prevent overwriting input file
+		if normal_snps.is_symlink():
+			normal_snps.unlink()
+		if damage_restricted_snps.is_symlink():
+			damage_restricted_snps.unlink()
+
+		pullit_log = run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
+		pullit_damage_log = run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
+
+		# reduce space for duplicate SNP files
 		link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
 
 		# outputs for collation
