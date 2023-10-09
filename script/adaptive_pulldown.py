@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from time import sleep
 import os
 
 from link_identical_files import link_identical_files
@@ -128,6 +129,10 @@ output: log files, histogram and geno, ind, snp files go here
 		pullit_log = run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
 		pullit_damage_log = run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
 
+		# pullit can complain about not being able to write to the snp file
+		# which is unusual because the SNP file should have completed writing before we try to replace with symlink
+		# sleep for a short time to try to prevent this out-of-order behavior
+		sleep(10)
 		# reduce space for duplicate SNP files
 		link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
 
