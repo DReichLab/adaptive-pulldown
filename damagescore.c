@@ -17,7 +17,7 @@
 #include "pmdsubs.h" 
 
 
-#define WVERSION   "310" 
+#define WVERSION   "312" 
 
 // printcount added
 // meandepth added
@@ -47,6 +47,7 @@
 // pmd_nick  -- new damage routine
 // pmd histogram cleaned up
 // parametric tempname
+// max chromosomes now 1000
 
 
 
@@ -89,7 +90,7 @@ int maxread = -1 ; // debug
 char xregname[10], yregname[10], mtregname[10] ;
 char **reglist ; 
 int nreglist = 0, *regprocessed ; 
-int maxreglist = 200 ;  
+int maxreglist = 1000 ;  
 char *tempfilename = NULL ;
 int deletetemp = YES ; 
 
