@@ -19,7 +19,7 @@
 #include "pmd.h"  
 #include "popsubs.h" 
 
-#define WVERSION   "370"   
+#define WVERSION   "389"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -3173,6 +3173,7 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -97, "rgstring unknown") ;  ++x ; 
    loadkh(khlist, index, x, -66,"Read past last position in SNP array") ; ++x ; 
    loadkh(khlist, index, x, -55, "excessively long read") ;  ++x ;
+   loadkh(khlist, index, x, -23, "RG category had empty histogram") ;  ++x ; 
    loadkh(khlist, index, x, -12, "Paired read set but not pair") ;  ++x ; 
    loadkh(khlist, index, x, -11, "rgstring in badrglist or badstacklist") ; ++x ; 
    loadkh(khlist, index, x, -9,  "Read length too short" ) ; ++x ; 
