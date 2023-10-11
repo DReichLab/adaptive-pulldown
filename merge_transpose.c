@@ -120,8 +120,6 @@ int main(int argc, char **argv){
 	if (arguments.snp_hash)
 		combined.snp_file_hash = arguments.snp_hash;
 
-	int num_snps = -1;
-	int num_samples = 0;
 	FILE *merged;
 	merged = fopen(arguments.output_file, "w+");
 	if(!merged){
