@@ -17,7 +17,7 @@
 #include "pmdsubs.h" 
 
 
-#define WVERSION   "312" 
+#define WVERSION   "330" 
 
 // printcount added
 // meandepth added
@@ -1003,6 +1003,7 @@ int countsam(int firstpos, int lastpos)
   static long nxread = 0, nrgood = 0  ; 
   double ypmd, qpmd, y ; 
   int rgcat, skippmd ; 
+  HISTINFO *hinfo ;
   
 
    nn = nraw = 0 ;
@@ -1045,6 +1046,11 @@ int countsam(int firstpos, int lastpos)
      if (ret == -8) skippmd = YES ;
      if (ret == -1) skippmd = YES ; // no damagescore for indels
      if (ret == -3) skippmd = YES ; // mq out of range 
+
+     hinfo = histinfo[rgcat] ; 
+     if (hinfo -> maxmq < 0) ret =  -23 ;
+     if (ret == -23) skippmd = YES ; // missing histogram 
+
 
       
      ypmd = readpt -> pmdscore ; 
@@ -1558,6 +1564,7 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -109, "Can't determine population from RG string") ; ++x ; 
    loadkh(khlist, index, x, -77, "qm mode check fails") ;  ++x ; 
    loadkh(khlist, index, x, -166,"read past last position in SNP array") ; ++x ; 
+   loadkh(khlist, index, x, -23, "RG category had empty histogram") ;  ++x ; 
    loadkh(khlist, index, x, -12, "Paired read set but not pair") ;  ++x ; 
    loadkh(khlist, index, x, -11, "rgstring in badrglist") ; ++x ; 
    loadkh(khlist, index, x, -10, "Read length too long" ) ; ++x ; 
