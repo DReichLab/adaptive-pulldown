@@ -52,9 +52,6 @@ def run_external(executable_name, executable_directory, identifier, parameter_fi
 		subprocess.run([executable, '-p', parameter_file], check=True, stdout=log)
 	return log_path
 
-def run_merge(pars):
-	pass
-
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="""Run histmake, damagescore, and pullit for a bam file. 
 This uses 3 directories
@@ -63,16 +60,19 @@ working: Temporary files are created here: parameters, initial ind. Each pulldow
 output: log files, histogram and geno, ind, snp files go here
  """)
 
-	parser.add_argument('-i', '--ind', required=True, help="individual name, probably the genetic ID", type=str)
-	parser.add_argument('-s', '--sex', default='U', choices=['M', 'F', 'U'], type=str)
-	parser.add_argument('-g', '--group_id', default='default', type=str)
-	parser.add_argument('-b', '--bam', required=True, type=str)
+	ind_group = parser.add_mutually_exclusive_group(required=True)
+	ind_group.add_argument('--ind_file', help='Individual file for pulldown. Other option is to specify ind, sex, group_id contents separately.')
+	ind_group.add_argument('-i', '--ind', help="individual name, probably the genetic ID")
+	parser.add_argument('-s', '--sex', default='U', choices=['M', 'F', 'U'], help='Relevant for pulldown on sex chromosome. Ignored if using ind file. ')
+	parser.add_argument('-g', '--group_id', default='default', help='Ignored if using ind file')
+
+	parser.add_argument('-b', '--bam', required=True)
 	parser.add_argument('--exe', help=f"path to directory containing executables", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown')
 	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/twist_plus.v6.snp')
 	parser.add_argument('-p', '--parameters', help="directory containing parameter files", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/parameters')
 	#parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
 	parser.add_argument('-t', '--sym_threshold', type=float, default=0.01, help="This is the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
-	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is integer index of read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
+	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is 0-indexed integer for read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 	parser.add_argument('--samtools', default='samtools', help="path to samtools executable for indexing bams")
 
 	parser.add_argument('--damage_score_bam_available', action='store_true', help='Damage score bam and histogram are available, so skip histmake and damagescore')
@@ -81,6 +81,15 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('--bam_pulldown_dir', action='store_true', help="Create a new pulldown directory in same directory as bam, with bam.pulldown_<output>")
 
 	args = parser.parse_args()
+
+	# individual info comes either from command line inputs, or file
+	if args.ind:
+		ind = args.ind
+		sex = args.sex
+		group_id = args.group_id
+	else: # from file
+		with open(args.ind_file) as f:
+			ind, sex, group_id = f.readline().strip().split(maxsplit=2)
 
 	if not os.path.isfile(args.bam):
 		raise FileNotFoundError(f"source bam, {args.bam}, not found!")
@@ -98,36 +107,36 @@ output: log files, histogram and geno, ind, snp files go here
 	if args.read_groups: # user input
 		read_groups_file = args.read_groups
 	else: # from bam file
-		read_groups_file = f'{args.ind}.read_group_categories'
+		read_groups_file = f'{ind}.read_group_categories'
 		# if there are no read groups, then adaptive pulldown will simply use all reads
 		if read_group_categories(args.bam, read_groups_file) == 0:
 			read_groups_file = None
 
-	create_parameters_unique(args.ind, pulldown_output_dir, args.bam, args.snp, args.sym_threshold, read_groups_file)
+	create_parameters_unique(ind, pulldown_output_dir, args.bam, args.snp, args.sym_threshold, read_groups_file)
 	# normal
-	create_individual_file(f'{args.ind}.ind', args.ind, args.sex, args.group_id)
+	create_individual_file(f'{ind}.ind', ind, sex, group_id)
 	# damage restricted
-	create_individual_file(f'{args.ind}_d.ind', args.ind + '_d', args.sex, args.group_id)
+	create_individual_file(f'{ind}_d.ind', ind + '_d', sex, group_id)
 
 	copy_parameters_to_working(args.parameters)
 
 	if not args.damage_score_bam_available:
-		histmake_log = run_external('histmake', args.exe, args.ind, 'parameters_histmake', pulldown_output_dir)
-		damagescore_log = run_external('damagescore', args.exe, args.ind, 'parameters_damagescore', pulldown_output_dir)
+		histmake_log = run_external('histmake', args.exe, ind, 'parameters_histmake', pulldown_output_dir)
+		damagescore_log = run_external('damagescore', args.exe, ind, 'parameters_damagescore', pulldown_output_dir)
 
 	if not args.skip_pullit:
 		output_path = Path(pulldown_output_dir)
 		# these are the expected SNP file outputs
-		normal_snps = output_path / f'{args.ind}.snp'
-		damage_restricted_snps = output_path / f'{args.ind}_d.snp'
+		normal_snps = output_path / f'{ind}.snp'
+		damage_restricted_snps = output_path / f'{ind}_d.snp'
 		# if the snp files have already been replaced by symlinks, remove them to prevent overwriting input file
 		if normal_snps.is_symlink():
 			normal_snps.unlink()
 		if damage_restricted_snps.is_symlink():
 			damage_restricted_snps.unlink()
 
-		pullit_log = run_external('pullit', args.exe, args.ind, 'parameters_pullit_normal', pulldown_output_dir)
-		pullit_damage_log = run_external('pullit', args.exe, args.ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
+		pullit_log = run_external('pullit', args.exe, ind, 'parameters_pullit_normal', pulldown_output_dir)
+		pullit_damage_log = run_external('pullit', args.exe, ind + '_d', 'parameters_pullit_damagerestricted', pulldown_output_dir)
 
 		# pullit can complain about not being able to write to the snp file
 		# which is unusual because the SNP file should have completed writing before we try to replace with symlink
@@ -137,5 +146,5 @@ output: log files, histogram and geno, ind, snp files go here
 		link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
 
 		# outputs for collation
-		anno_file_values = [str(x) for x in [args.ind, output_path.resolve(), histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem]]
+		anno_file_values = [str(x) for x in [ind, output_path.resolve(), histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem]]
 		print('\t'.join(anno_file_values))
