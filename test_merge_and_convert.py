@@ -1,9 +1,12 @@
 """
-File: transpose_test.py
 Author: Greg Soos (grs495)
-Last modified: 10.11.2023
 
-A testing suite to ensure the transposepacked format converts properly as expected.
+Testing suite for:
+1. convertf between eigenstrat and packed ancestry map formats
+2. convertf to transpose packed format
+3. merges with mergeit, multimerge, and merge_transpose
+4. transpose (separate program) between transpose packed format and packed ancestry map
+
 Geno/ind/snp triplets should exist in test directory.
 Implicitly assumed that each test file within a triplet shares the same prefix (e.g. test1.geno, 
 test1.snp, test1.ind), has the geno/ind/snp suffixes, and is stored in eigenstrat format.
@@ -15,27 +18,17 @@ import tempfile
 import os.path
 import subprocess
 
-def buildParFile(fileName, _input, _output, _format, hashCheck = 'YES'):
+def buildParFile(fileName, _input, _output, _format, hashCheck = False):
 	"""Builds parameter file for convertf"""
-	if hashCheck == 'YES':
-		parFileText = f'''genotypename:    {_input}.geno 
+	parFileText = f'''genotypename:    {_input}.geno
 		              snpname:         {_input}.snp
 		              indivname:       {_input}.ind
 		              outputformat:    {_format}
 		              genotypeoutname: {_output}.geno
 		              snpoutname:      {_output}.snp
 		              indivoutname:    {_output}.ind'''
-	elif hashCheck == 'NO':
-		parFileText = f'''genotypename:    {_input}.geno 
-		              snpname:         {_input}.snp
-		              indivname:       {_input}.ind
-		              outputformat:    {_format}
-		              hashcheck:       {hashCheck}
-		              genotypeoutname: {_output}.geno
-		              snpoutname:      {_output}.snp
-		              indivoutname:    {_output}.ind'''
-	else:
-		raise ValueError('hashCheck must be YES or NO.')
+	if not hashCheck:
+		parFileText += f'\nhashcheck:       NO'
 
 	with open(fileName, 'w') as f:
 		f.write(parFileText)
@@ -314,7 +307,7 @@ class TestTranspose(unittest.TestCase):
 				for inputGeno in tpack1:
 					f.write(f'{inputGeno}\n') # okay to end with newline for last line?
 			parFile2 = os.path.join(temp_directory, 'pack2eig1.par')
-			buildParFile(parFile2, pack1, eig2, 'EIGENSTRAT', hashCheck = 'NO')
+			buildParFile(parFile2, pack1, eig2, 'EIGENSTRAT', hashCheck = False)
 
 			# Run conversions, merge, and transpose
 			for i in range(len(TestTranspose.test_geno_filenames)):
