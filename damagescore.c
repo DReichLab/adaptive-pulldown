@@ -17,7 +17,7 @@
 #include "pmdsubs.h" 
 
 
-#define WVERSION   "330" 
+#define WVERSION   "335" 
 
 // printcount added
 // meandepth added
@@ -1047,9 +1047,15 @@ int countsam(int firstpos, int lastpos)
      if (ret == -1) skippmd = YES ; // no damagescore for indels
      if (ret == -3) skippmd = YES ; // mq out of range 
 
-     hinfo = histinfo[rgcat] ; 
-     if (hinfo -> maxmq < 0) ret =  -23 ;
-     if (ret == -23) skippmd = YES ; // missing histogram 
+     if (rgcat >= 0) {
+      hinfo = histinfo[rgcat] ; 
+      if (hinfo -> maxmq < 0) ret =  -23 ;
+      if (ret == -23) skippmd = YES ; // missing histogram 
+     }
+     else {
+      ret = -8 ;
+      skippmd = YES ; 
+     }
 
 
       
