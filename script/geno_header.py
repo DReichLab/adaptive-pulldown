@@ -5,14 +5,17 @@ import re
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="Inspect a genotype header file. Optionally replace the individual or SNP file hashes in place.")
 
-	parser.add_argument('geno', help='Genotype file to have its header overwritten. File should be in packed ancestry map or transpose packed format.')
+	parser.add_argument('geno', help='Genotype file to have its header inspected or overwritten. File should be in packed ancestry map or transpose packed format.')
 	parser.add_argument('-i', '--individual_hash', help="hex string to replace Nick's 32 bit hash of the individuals from the ind file")
 	parser.add_argument('-s', '--snp_hash', help="hex string to replace Nick's 32 bit hash of the snp file")
 	parser.add_argument('-n', '--header_size', type=int, default=48, help="size of header to overwrite")
 
 	args = parser.parse_args()
 
-	with open(args.geno, 'rb+') as f:
+	mode = 'rb'
+	if args.individual_hash or args.snp_hash:
+		mode = 'rb+'
+	with open(args.geno, mode) as f:
 		original_header = f.read(args.header_size)
 
 		truncated_header = original_header.decode('utf-8').strip('\x00')
