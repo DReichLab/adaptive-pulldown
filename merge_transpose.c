@@ -120,12 +120,10 @@ int main(int argc, char **argv){
 	if (arguments.snp_hash)
 		combined.snp_file_hash = arguments.snp_hash;
 
-	int num_snps = -1;
-	int num_samples = 0;
 	FILE *merged;
 	merged = fopen(arguments.output_file, "w+");
 	if(!merged){
-		fprintf(stderr, "failed to open %s", arguments.output_file);
+		fprintf(stderr, "failed to open %s\n", arguments.output_file);
 		return -1;
 	}
 	// write header
@@ -140,7 +138,7 @@ int main(int argc, char **argv){
 	ssize_t read;
 	list_file = fopen(arguments.input_file_list, "r");
 	if(!merged){
-		fprintf(stderr, "failed to open %s", arguments.input_file_list);
+		fprintf(stderr, "failed to open %s\n", arguments.input_file_list);
 		return -1;
 	}
 	// combine each component genotype file

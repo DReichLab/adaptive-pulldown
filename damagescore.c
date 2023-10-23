@@ -1,4 +1,3 @@
-#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <math.h>
@@ -18,7 +17,7 @@
 #include "pmdsubs.h" 
 
 
-#define WVERSION   "300" 
+#define WVERSION   "335" 
 
 // printcount added
 // meandepth added
@@ -46,6 +45,9 @@
 // cpgonly  added  
 // minlen, maxlen added
 // pmd_nick  -- new damage routine
+// pmd histogram cleaned up
+// parametric tempname
+// max chromosomes now 1000
 
 
 
@@ -88,7 +90,9 @@ int maxread = -1 ; // debug
 char xregname[10], yregname[10], mtregname[10] ;
 char **reglist ; 
 int nreglist = 0, *regprocessed ; 
-int maxreglist = 200 ;  
+int maxreglist = 1000 ;  
+char *tempfilename = NULL ;
+int deletetemp = YES ; 
 
 char *parname = NULL ;
 char *outparname = NULL ;
@@ -211,6 +215,8 @@ int maxmq, maxbq, nump, readedge = 10  ;
 int hd1, hd2, hd3, hd4 ;
 int *bglen ; 
 
+double *pmdf, *pmdh, *pmdwork ; 
+
 char *adapthist = NULL ;
 
 
@@ -261,6 +267,7 @@ void hists2long(HISTS *hpt, long *a)  ;
 int rgnum(long *dd, int n) ;
 void writerc(char *buff, int ret, double pmdscore)  ;
 int getreglist(char **reglist, int maxreg, char *bamname)  ;
+void printpmd() ;
  
 FILE *samstream, *samout ;
 
@@ -313,7 +320,10 @@ int main(int argc, char **argv)
 
    udgtype = setudgtype(udgmode) ;
    printf("udgtype: %d\n", udgtype) ;
-   clearpmdhist(1) ;
+
+   ZALLOC(pmdwork, 100, double) ; 
+   pmdh = pmdwork + 20 ;
+   pmdf = pmdwork + 20 + 50 ;
 
   readdepthname = NULL ;
 
@@ -564,7 +574,7 @@ int main(int argc, char **argv)
  closesam(bamname, outbam) ;
 
  printnl() ;
- printpmdhist() ;
+ printpmd() ;
 
  printnl() ;
  printnl() ;
@@ -688,6 +698,8 @@ void readcommands(int argc, char **argv)
 // getdbl(ph, "pmdlo:", &pmdlo) ;
 // getdbl(ph, "pmdhi:", &pmdhi) ;
 
+   getint(ph, "deletetemp:", &deletetemp) ;
+   getstring(ph, "tempfilename:", &tempfilename) ;
    getstring(ph, "histfilename:", &adapthist) ;
    getstring(ph, "fadatabase:", &iubfile) ;
    getstring(ph, "readbam:", &readbam) ;
@@ -989,8 +1001,10 @@ int countsam(int firstpos, int lastpos)
   char cseq ;
   SNP *cupt ;
   static long nxread = 0, nrgood = 0  ; 
-  double ypmd, qpmd ; 
+  double ypmd, qpmd, y ; 
   int rgcat, skippmd ; 
+  HISTINFO *hinfo ;
+  
 
    nn = nraw = 0 ;
 
@@ -1033,6 +1047,17 @@ int countsam(int firstpos, int lastpos)
      if (ret == -1) skippmd = YES ; // no damagescore for indels
      if (ret == -3) skippmd = YES ; // mq out of range 
 
+     if (rgcat >= 0) {
+      hinfo = histinfo[rgcat] ; 
+      if (hinfo -> maxmq < 0) ret =  -23 ;
+      if (ret == -23) skippmd = YES ; // missing histogram 
+     }
+     else {
+      ret = -8 ;
+      skippmd = YES ; 
+     }
+
+
       
      ypmd = readpt -> pmdscore ; 
 
@@ -1071,20 +1096,11 @@ int countsam(int firstpos, int lastpos)
      readpt -> pmdscore  = ypmd ;
 
 
-     if (ret>0) addpmdhist(0, readpt -> pmdscore) ;
-
-//   if (ret == -4) printread(readpt) ;
-
-/**
-     if ((ret == -1) && (pubcigar)) { 
-      ++pcigar ;  
-      if (pcigar < 1000) printf("cigar indel: %s mq: %3d length: %3d\n", readpt -> cigar, readpt -> mapq, readpt -> readlen) ;
-     }
-*/
+     y = clip(readpt -> pmdscore, -20, 20) ;
+     t = nnint(y) ;
+     if (ret>0) ++pmdh[t]  ;
 
      writerc(readpt -> readbuff, ret, ypmd) ;
-
-
 
      if (ret<0) continue ; 
      if (ret==1) { 
@@ -1401,7 +1417,10 @@ void closesam(char *inbam, char *outbam)
 
 
   if (outbam == NULL) return ; 
-  tmpname = mytemp("tmpbam") ; 
+  if (tempfilename == NULL) {
+   tmpname = mytemp("tmpbam") ; 
+  }   
+  else tmpname = tempfilename ; 
 
   if (writeall) { 
    for (rnum = 0; rnum < nreglist ; ++rnum) { 
@@ -1420,7 +1439,7 @@ void closesam(char *inbam, char *outbam)
   sprintf(ss, "%s index %s\n", samtoolspath, outbam) ; 
   system(ss) ; 
 
-  ridfile(tmpname) ;
+  if (deletetemp) ridfile(tmpname) ;
 
 }
 void outbhdr(char *inbam, char *outbam) 
@@ -1430,11 +1449,16 @@ void outbhdr(char *inbam, char *outbam)
 
  sprintf(ss2, "%s view - -b  -o %s", samtoolspath, outbam) ;
  samout = popen(ss2, "w") ;
- tmpname = mytemp("bamhdr") ; 
+  if (tempfilename == NULL) {
+   tmpname = mytemp("bamhdr") ; 
+  }   
+  else tmpname = tempfilename ; 
+
  sprintf(ss0, "%s view -H %s >%s", samtoolspath, inbam, tmpname) ;
  system(ss0) ; 
  copyfs(tmpname, samout) ; 
- freestring(&tmpname) ;  
+ if (deletetemp) ridfile(tmpname) ;
+// freestring(&tmpname) ;  
 
 }
 
@@ -1461,7 +1485,7 @@ void writerc(char *buff, int ret, double pmdscore)
 */
 
      addkhist(ret, 1) ;
-// unitialized pmdscores not output
+// uninitialized pmdscores not output
 
      if (outbam == NULL) return ; 
      if (onlygoodout && (ret < 0)) return ; 
@@ -1546,6 +1570,7 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -109, "Can't determine population from RG string") ; ++x ; 
    loadkh(khlist, index, x, -77, "qm mode check fails") ;  ++x ; 
    loadkh(khlist, index, x, -166,"read past last position in SNP array") ; ++x ; 
+   loadkh(khlist, index, x, -23, "RG category had empty histogram") ;  ++x ; 
    loadkh(khlist, index, x, -12, "Paired read set but not pair") ;  ++x ; 
    loadkh(khlist, index, x, -11, "rgstring in badrglist") ; ++x ; 
    loadkh(khlist, index, x, -10, "Read length too long" ) ; ++x ; 
@@ -2038,4 +2063,21 @@ int getreglist(char **reglist, int maxreg, char *bamname)
   return nregs ; 
   
 
+}
+void printpmd() 
+{
+  double y ; 
+  int k ;  
+  y = asum(pmdh-20, 41) ; 
+  if (y<0.1) {         
+   printf("no pmd return codes!\n") ;
+   return ;
+  }
+  vst(pmdf-20, pmdh-20, 1.0/y, 41) ; 
+  printf("Histogram of damage scores: (score, number, frequency)\n") ;
+  for (k=-20; k <= 20 ; ++k) { 
+   y = pmdh[k] ;
+   if (y < 0.1) continue ; 
+   printf("pmdscore: %3d %10.0f %9.3f\n", k, y, pmdf[k]) ; 
+  }
 }
