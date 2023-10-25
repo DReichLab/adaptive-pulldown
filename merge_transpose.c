@@ -36,10 +36,10 @@ parse_opt (int key, char *arg, struct argp_state *state)
 			arguments->output_file = arg;
 			break;
 		case 'i':
-			arguments->individual_hash = atoi(arg);
+			arguments->individual_hash = strtoul(arg, NULL, 16);
 			break;
 		case 's':
-			arguments->snp_hash = atoi(arg);
+			arguments->snp_hash = strtoul(arg, NULL, 16);
 			break;
 
 		case ARGP_KEY_ARG:

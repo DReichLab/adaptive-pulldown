@@ -1,6 +1,6 @@
 import cython
 
-# Cython implementation of Nick's custom hash functions
+# Cython implementation of Nick's custom hash functions (hasharr, hashit in admutils)
 # These are used for packed geno headers
 
 # in application ordering matters so we hash order dependent
@@ -13,7 +13,7 @@ def nick_hasharr(strings):
 		thash = nick_hashit(s)
 		hash_value *= 17
 		hash_value ^= thash
-	return f'{hash_value:x}'
+	return f'{(hash_value & 0xffffffff):x}' # Nick outputs the unsigned cast of the signed hash value
 
 # simple and unimpressive hash function NJP
 def nick_hashit (s):
@@ -21,6 +21,5 @@ def nick_hashit (s):
 
 	for char in s:
 		hash_value *= 23
-		hash_value += int(char)
-	hash_value *= 23 # C strings are null terminated, so python needs to replicate
-	return f'{hash_value:x}'
+		hash_value += ord(char) # ascii int value
+	return hash_value

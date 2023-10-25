@@ -1,0 +1,145 @@
+"""
+Testing suite for:
+1. convertf between eigenstrat and packed ancestry map formats
+2. convertf to transpose packed format
+3. merges with mergeit, multimerge, and merge_transpose
+4. transpose (separate program) between transpose packed format and packed ancestry map
+
+Geno/ind/snp triplets should exist in test directory.
+Implicitly assumed that each test file within a triplet shares the same prefix (e.g. test1.geno, 
+test1.snp, test1.ind), has the geno/ind/snp suffixes, and is stored in eigenstrat format.
+Also assumed that every triplet shares the same snp set.
+"""
+
+import filecmp
+import unittest
+import tempfile
+import os.path
+import shutil
+import subprocess
+from pathlib import Path
+
+from convertf import convertf
+from geno_header import geno_header
+import nick_hash_file
+from merge_adaptive_pulldown import merge_geno_snp_ind
+
+class TestHashMerge(unittest.TestCase):
+	# all test cases use the same SNP file
+	snp_hash = 'f888b349'
+	num_snps = 17
+
+	num_samples =  {
+		'test1': 5,
+		'test2': 7,
+		'test3': 4
+	}
+
+	ind_hash = {
+		'test1':	'4de9c1',
+		'test2':	'69676cfd',
+		'test3':	'607dc',
+		'test12':	'c0b7c94c',
+		'test13':	'4b6fd81d',
+		'test123':	'f904a810'
+	}
+
+	GENO = 'GENO'
+	TGENO = 'TGENO'
+	EIGENSTRAT = 'eigenstrat'
+	PACKEDANCESTRYMAP = 'packedancestrymap'
+	TRANSPOSE_PACKED = 'transpose_packed'
+	header_format_map = {
+		PACKEDANCESTRYMAP: GENO,
+		TRANSPOSE_PACKED: TGENO
+	}
+
+	executable_dir = '../'
+	test_file_directory = '../test/'
+
+	def genotype_file_check(self, geno_stem, expected_file_format, expected_num_samples, expected_num_snps, expected_ind_hash, expected_snp_hash):
+		file_format, num_samples, num_snps, ind_hash, snp_hash = geno_header(geno_stem + '.geno')
+		self.assertEqual(expected_file_format, file_format)
+		self.assertEqual(expected_num_samples, num_samples)
+		self.assertEqual(expected_num_snps, num_snps)
+		self.assertEqual(expected_ind_hash, ind_hash)
+		self.assertEqual(expected_snp_hash, snp_hash)
+
+	# convertf cannot currently take a transpose_packed file as input
+	# when this is supported, switch to two-way for transpose tests
+	def convertf_checks(self, test_key, geno_format, two_way=False):
+		with tempfile.TemporaryDirectory() as temp_directory:
+			input_stem = str(Path(self.test_file_directory) / test_key)
+			forward_stem = str(Path(temp_directory) / 'first')
+			convertf(self.executable_dir, input_stem, forward_stem, geno_format)
+			expected_header = self.header_format_map[geno_format]
+			self.genotype_file_check(forward_stem, expected_header, self.num_samples[test_key], self.num_snps, self.ind_hash[test_key], self.snp_hash)
+			if two_way:
+				reverse_stem = str(Path(temp_directory) / 'second')
+				convertf(self.executable_dir, forward_stem, reverse_stem, self.EIGENSTRAT)
+
+				for extension in ['.geno', '.snp']:
+					self.assertTrue(filecmp.cmp(input_stem + extension, reverse_stem + extension, shallow=False))
+
+	def test_hash_test1_packedancestrymap(self):
+		self.convertf_checks('test1', self.PACKEDANCESTRYMAP, True)
+
+	def test_hash_test1_transpose(self):
+		self.convertf_checks('test1', self.TRANSPOSE_PACKED)
+
+	def test_hash_test2_packedancestrymap(self):
+		self.convertf_checks('test2', self.PACKEDANCESTRYMAP, True)
+
+	def test_hash_test2_transpose(self):
+		self.convertf_checks('test2', self.TRANSPOSE_PACKED)
+
+	def test_hash_test3_packedancestrymap(self):
+		self.convertf_checks('test3', self.PACKEDANCESTRYMAP, True)
+
+	def test_hash_test3_transpose(self):
+		self.convertf_checks('test3', self.TRANSPOSE_PACKED)
+
+	def _merge_transpose_base(self, input_stem_names, expected_stem_name):
+		expected_stem = str(Path(self.test_file_directory) / expected_stem_name)
+
+		with tempfile.TemporaryDirectory() as temp_directory:
+			# convert input eigenstrat to transpose_packed format
+			transposed_stems = []
+			num_samples = 0
+			for input_stem_name in input_stem_names:
+				input_stem_path = str(Path(self.test_file_directory) / input_stem_name)
+				transpose_stem = str(Path(temp_directory) / input_stem_name)
+				convertf(self.executable_dir, input_stem_path, transpose_stem, self.TRANSPOSE_PACKED)
+				transposed_stems.append(transpose_stem)
+				num_samples += self.num_samples[input_stem_name]
+
+			# merge
+			merged_transpose_stem = str(Path(temp_directory) / 'merged_transpose')
+			merge_geno_snp_ind(self.executable_dir + 'merge_transpose', transposed_stems, merged_transpose_stem)
+			self.genotype_file_check(merged_transpose_stem, self.TGENO, num_samples, self.num_snps, self.ind_hash[expected_stem_name], self.snp_hash)
+
+			# convert back to eigenstrat, first to packedancestrymap
+			merged_packedancestrymap_stem = str(Path(temp_directory) / 'merged_packedancestrymap')
+			subprocess.run([self.executable_dir + 'transpose', merged_transpose_stem + '.geno', merged_packedancestrymap_stem + '.geno'], check=True)
+			for extension in ['.ind', '.snp']:
+				shutil.copy(merged_transpose_stem + extension, merged_packedancestrymap_stem + extension)
+
+			merged_eigenstrat_stem = str(Path(temp_directory) / 'merged_eigenstrat')
+			convertf(self.executable_dir, merged_packedancestrymap_stem, merged_eigenstrat_stem, self.EIGENSTRAT)
+
+			# verify file contents
+			for extension in ['.geno']:
+				self.assertTrue(filecmp.cmp(expected_stem + extension, merged_eigenstrat_stem + extension, shallow=False))
+
+	def test_merge_transpose_12(self):
+		self._merge_transpose_base(['test1', 'test2'], 'test12')
+
+	def test_merge_transpose_13(self):
+		self._merge_transpose_base(['test1', 'test3'], 'test13')
+
+	def test_merge_transpose_123(self):
+		self._merge_transpose_base(['test1', 'test2', 'test3'], 'test123')
+
+
+if __name__ == '__main__':
+	unittest.main()
