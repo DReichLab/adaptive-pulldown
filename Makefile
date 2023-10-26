@@ -19,12 +19,15 @@ override CFLAGS += -g -pg -DHAVE_CONFIG_H -Wimplicit-int -g -pg -D_IOLIB=2
 
 PROGS = histmake damagescore pullit multimerge merge_transpose transpose convertf mergeit
 
-all: $(ND) $(PROGS)
+all: $(ND) $(PROGS) script
 
-.PHONY: clean clobber $(ND)
+.PHONY: clean clobber $(ND) script
 
 $(ND):
 	$(MAKE) -C $(ND) 
+
+script:
+	$(MAKE) -C script
 
 TOP = ../bin 
 

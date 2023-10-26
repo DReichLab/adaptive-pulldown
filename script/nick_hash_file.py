@@ -1,5 +1,4 @@
 import argparse
-import pyximport; pyximport.install(language_level=3)
 import nick_hash
 
 def ind_hash(filename):
