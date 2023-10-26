@@ -99,19 +99,24 @@ class TestHashMerge(unittest.TestCase):
 	def test_hash_test3_transpose(self):
 		self.convertf_checks('test3', self.TRANSPOSE_PACKED)
 
+	def _convert_to_transpose_packed(self, input_stem_names, temp_directory):
+		transposed_stems = []
+		num_samples = 0
+		for input_stem_name in input_stem_names:
+			input_stem_path = str(Path(self.test_file_directory) / input_stem_name)
+			transpose_stem = str(Path(temp_directory) / input_stem_name)
+			convertf(self.executable_dir, input_stem_path, transpose_stem, self.TRANSPOSE_PACKED)
+			transposed_stems.append(transpose_stem)
+			num_samples += self.num_samples[input_stem_name]
+		return transposed_stems, num_samples
+
+	# convert input eigenstrat to transpose_packed format
 	def _merge_transpose_base(self, input_stem_names, expected_stem_name):
 		expected_stem = str(Path(self.test_file_directory) / expected_stem_name)
 
 		with tempfile.TemporaryDirectory() as temp_directory:
 			# convert input eigenstrat to transpose_packed format
-			transposed_stems = []
-			num_samples = 0
-			for input_stem_name in input_stem_names:
-				input_stem_path = str(Path(self.test_file_directory) / input_stem_name)
-				transpose_stem = str(Path(temp_directory) / input_stem_name)
-				convertf(self.executable_dir, input_stem_path, transpose_stem, self.TRANSPOSE_PACKED)
-				transposed_stems.append(transpose_stem)
-				num_samples += self.num_samples[input_stem_name]
+			transposed_stems, num_samples = self._convert_to_transpose_packed(input_stem_names, temp_directory)
 
 			# merge
 			merged_transpose_stem = str(Path(temp_directory) / 'merged_transpose')
@@ -128,8 +133,8 @@ class TestHashMerge(unittest.TestCase):
 			convertf(self.executable_dir, merged_packedancestrymap_stem, merged_eigenstrat_stem, self.EIGENSTRAT)
 
 			# verify file contents
-			for extension in ['.geno']:
-				self.assertTrue(filecmp.cmp(expected_stem + extension, merged_eigenstrat_stem + extension, shallow=False))
+			extension = '.geno'
+			self.assertTrue(filecmp.cmp(expected_stem + extension, merged_eigenstrat_stem + extension, shallow=False))
 
 	def test_merge_transpose_12(self):
 		self._merge_transpose_base(['test1', 'test2'], 'test12')
@@ -140,6 +145,22 @@ class TestHashMerge(unittest.TestCase):
 	def test_merge_transpose_123(self):
 		self._merge_transpose_base(['test1', 'test2', 'test3'], 'test123')
 
+	def _hash_ind_failures(self, input_stem_names):
+		with tempfile.TemporaryDirectory() as temp_directory:
+			transposed_stems, num_samples = self._convert_to_transpose_packed(input_stem_names, temp_directory)
+			geno_header(transposed_stems[0] + '.geno', individual_hash='bad123')
+
+			merged_transpose_stem = str(Path(temp_directory) / 'merged_transpose')
+			self.assertRaises(ValueError, merge_geno_snp_ind, self.executable_dir + 'merge_transpose', transposed_stems, merged_transpose_stem)
+
+	def test_merge_transpose_12_hash_fail(self):
+		self._hash_ind_failures(['test1', 'test2'])
+
+	def test_merge_transpose_13_hash_fail(self):
+		self._hash_ind_failures(['test1', 'test3'])
+
+	def test_merge_transpose_123_hash_fail(self):
+		self._hash_ind_failures(['test1', 'test2', 'test3'])
 
 if __name__ == '__main__':
 	unittest.main()
