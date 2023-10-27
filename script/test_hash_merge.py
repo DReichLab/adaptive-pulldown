@@ -81,6 +81,9 @@ class TestHashMerge(unittest.TestCase):
 				for extension in ['.geno', '.snp']:
 					self.assertTrue(filecmp.cmp(input_stem + extension, reverse_stem + extension, shallow=False))
 
+	def _transpose(self, stem1, stem2):
+		subprocess.run([self.executable_dir + 'transpose', stem1 + '.geno', stem2 + '.geno'], check=True)
+
 	def test_hash_test1_packedancestrymap(self):
 		self.convertf_checks('test1', self.PACKEDANCESTRYMAP, True)
 
@@ -110,7 +113,6 @@ class TestHashMerge(unittest.TestCase):
 			num_samples += self.num_samples[input_stem_name]
 		return transposed_stems, num_samples
 
-	# convert input eigenstrat to transpose_packed format
 	def _merge_transpose_base(self, input_stem_names, expected_stem_name):
 		expected_stem = str(Path(self.test_file_directory) / expected_stem_name)
 
@@ -125,7 +127,7 @@ class TestHashMerge(unittest.TestCase):
 
 			# convert back to eigenstrat, first to packedancestrymap
 			merged_packedancestrymap_stem = str(Path(temp_directory) / 'merged_packedancestrymap')
-			subprocess.run([self.executable_dir + 'transpose', merged_transpose_stem + '.geno', merged_packedancestrymap_stem + '.geno'], check=True)
+			self._transpose(merged_transpose_stem, merged_packedancestrymap_stem)
 			for extension in ['.ind', '.snp']:
 				shutil.copy(merged_transpose_stem + extension, merged_packedancestrymap_stem + extension)
 
@@ -161,6 +163,26 @@ class TestHashMerge(unittest.TestCase):
 
 	def test_merge_transpose_123_hash_fail(self):
 		self._hash_ind_failures(['test1', 'test2', 'test3'])
+
+	def _transpose_base(self, input_stem_name):
+		with tempfile.TemporaryDirectory() as temp_directory:
+			# convert input eigenstrat to transpose_packed format
+			transposed_stems, num_samples = self._convert_to_transpose_packed([input_stem_name], temp_directory)
+			transpose_stem = transposed_stems[0]
+			packedancestrymap_stem = str(Path(temp_directory) / 'merged_packedancestrymap')
+			self._transpose(transpose_stem, packedancestrymap_stem)
+			transpose_stem2 = str(Path(temp_directory) / 'transpose_x2')
+			self._transpose(packedancestrymap_stem, transpose_stem2)
+			self.assertTrue(filecmp.cmp(transpose_stem + '.geno', transpose_stem2 + '.geno'))
+
+	def test_transpose_x2_test1(self):
+		self._transpose_base('test1')
+
+	def test_transpose_x2_test2(self):
+		self._transpose_base('test2')
+
+	def test_transpose_x2_test3(self):
+		self._transpose_base('test3')
 
 if __name__ == '__main__':
 	unittest.main()
