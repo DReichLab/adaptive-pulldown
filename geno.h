@@ -69,6 +69,9 @@ void transpose_position(const genotype_matrix *this, size_t sample, size_t snp, 
 // Optionally, check the individual and snp file hashes against the header
 // the current implementation will not write changes in the matrix back out to the file
 int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype_filename, int flags, const int *individual_file_hash, const int *snp_file_hash);
+// Read genotpye file as above in genotype_matrix_read_file, and place contents into memory
+int genotype_matrix_read_file_full(genotype_matrix *this, const char * const genotype_filename, int flags, const int *individual_file_hash, const int *snp_file_hash);
+
 
 // size of the byte-aligned genotype data, not including header
 size_t genotype_matrix_byte_size(const genotype_matrix *this);

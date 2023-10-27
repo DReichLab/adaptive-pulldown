@@ -56,7 +56,7 @@ void genotype_matrix_setup_dimensions(genotype_matrix *this, size_t num_samples,
 void genotype_matrix_allocate(genotype_matrix *this, size_t num_samples, size_t num_snps, bool transpose){
 	genotype_matrix_setup_dimensions(this, num_samples, num_snps, transpose);
 
-	size_t size = this->num_rows * this->row_size_bytes * sizeof(unsigned char);
+	size_t size = genotype_matrix_byte_size(this);
 	this->genotypes = (unsigned char *) malloc(size);
 	// missing data is all 1's
 	memset(this->genotypes, 0xFF, size);
@@ -74,7 +74,7 @@ void genotype_matrix_destructor(genotype_matrix *this){
 }
 
 size_t genotype_matrix_byte_size(const genotype_matrix *this){
-	return (long) this->num_rows * (long) this->row_size_bytes;
+	return this->num_rows * this->row_size_bytes * sizeof(unsigned char);
 }
 
 int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype_filename, int flags, const int  *individual_file_hash, const int *snp_file_hash){
@@ -94,7 +94,7 @@ int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype
 
 	fstat(fd, &sb);
 	this->memory_map_length = sb.st_size;
-	this->memory_map_start = mmap(NULL, this->memory_map_length, PROT_READ, MAP_PRIVATE, fd, 0);
+	this->memory_map_start = mmap(NULL, this->memory_map_length, PROT_READ, MAP_PRIVATE | flags, fd, 0);
 	if(this->memory_map_start == MAP_FAILED){
 		return -2;
 	}
@@ -141,6 +141,17 @@ int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype
 		return -6;
 	}
 
+	return 0;
+}
+
+int genotype_matrix_read_file_full(genotype_matrix *this, const char * const genotype_filename, int flags, const int  *individual_file_hash, const int *snp_file_hash){
+	int result = genotype_matrix_read_file(this, genotype_filename, flags, individual_file_hash, snp_file_hash);
+	size_t genotype_size = genotype_matrix_byte_size(this);
+	unsigned char *in_memory = malloc(genotype_size);
+	memcpy(in_memory, this->genotypes, genotype_size);
+	munmap(this->memory_map_start, this->memory_map_length);
+	this->memory_map_start = NULL;
+	this->genotypes = in_memory;
 	return 0;
 }
 
