@@ -2,7 +2,7 @@
 Testing suite for:
 1. convertf between eigenstrat and packed ancestry map formats
 2. convertf to transpose packed format
-3. merges with mergeit, multimerge, and merge_transpose
+3. merges with merge_transpose
 4. transpose (separate program) between transpose packed format and packed ancestry map
 
 Geno/ind/snp triplets should exist in test directory.
