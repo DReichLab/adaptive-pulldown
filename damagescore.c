@@ -558,7 +558,7 @@ int main(int argc, char **argv)
     printf("calling sam\n") ; fflush(stdout) ; 
     retkode = callsam() ; 
     if (retkode < 0) {
-      printf("*** warning chromosome %s not in bam!\n", chrom) ;
+      printf("*** warning chromosome %d not in bam!\n", chrom) ;
       continue ;
     } 
     printf("called sam\n") ; fflush(stdout) ; 
