@@ -19,7 +19,7 @@
 #include "pmd.h"  
 #include "popsubs.h" 
 
-#define WVERSION   "389"   
+#define WVERSION   "400"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -1304,6 +1304,7 @@ int readfa1(char *faname, char **pfasta, int *flen)
   }
   *pfasta = strdup(ttfasta) ;
   freestring(&ttfasta) ;
+  fai_destroy(fai) ;
   return len ;
 
 }

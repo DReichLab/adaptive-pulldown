@@ -17,7 +17,7 @@
 #include "popsubs.h" 
 
 
-#define WVERSION   "320" 
+#define WVERSION   "400" 
 
 // printcount added
 // meandepth added
@@ -211,7 +211,8 @@ char *threshtable = NULL ;
 char *rgcatsname = NULL ;
 int numrgcats = 1, numrgc = 0, numrg ;  
 char **rgclist ; 
-int *rgcats, *rgcount, rgmiss = 0  ; 
+int *rgcats, *rgcount ;  
+long rgmiss = 0  ; 
 char *refname = "Href" ;
     
 
@@ -302,7 +303,7 @@ int main(int argc, char **argv)
 
   readdepthname = NULL ;
 
-  printf("makehist: version: %s\n", WVERSION) ; 
+  printf("histmake: version: %s\n", WVERSION) ; 
   if (cpgonly) killcpg = NO ;
   if (outputname != NULL) openit(outputname, &ofile, "w") ;
   if (dbbam != NULL) { 
@@ -557,9 +558,10 @@ int main(int argc, char **argv)
   }
 
  if (numrgc>0) {
-  printbadrgs() ;
+//printbadrgs() ;
 //  printrghit(rgcounts) ;
   if (rgnone>0) printf("*** reads with no RG group: %d\n", rgnone) ; 
+  if (rgmiss>0) printf("*** reads with RG group not in rgcats: %ld\n", rgmiss) ; 
  }
 
   countbasepos()  ;
@@ -782,6 +784,7 @@ int readfa1(char *faname, char **pfasta, int *flen)
   }
 
   freestring(&ttfasta) ;
+  fai_destroy(fai) ;
   return len ;
 
 }

@@ -17,7 +17,7 @@
 #include "pmdsubs.h" 
 
 
-#define WVERSION   "335" 
+#define WVERSION   "400" 
 
 // printcount added
 // meandepth added
@@ -565,7 +565,13 @@ int main(int argc, char **argv)
     n = countsam(1, reglen) ; 
     printf("reg: %s  reads: %d\n", regname, n) ; fflush(stdout) ;
 
-    printf("chrom %d processed\n", chrom) ;
+   freestring(&regname) ; 
+   freestring(&regstring) ; 
+   freestring(&chimpstring) ; 
+   freestring(&polystring) ; 
+   freestring(&cpgstring) ; 
+
+    printf("chrom %d processed topheap: %x\n", chrom, topheap()) ;
     regprocessed[retkode] = 1 ;  
     fflush(stdout) ;
 
@@ -778,6 +784,7 @@ int readfa1(char *faname, char **pfasta, int *flen)
    *pfasta = strdup(ttfasta) ;
   }
   freestring(&ttfasta) ;
+  fai_destroy(fai) ;
   return len ;
 }
 
@@ -881,6 +888,8 @@ void loadreg(char *reg)
    freestring(&regname) ; 
    freestring(&regstring) ; 
    freestring(&chimpstring) ; 
+   freestring(&polystring) ; 
+   freestring(&cpgstring) ; 
  
    regname = strdup(rreg) ;
    faname = ref[0] ;
