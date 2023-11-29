@@ -84,7 +84,7 @@ int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype
 	size_t num_samples, num_snps;
 
 	int fd = open(genotype_filename, O_RDONLY);
-	if(this->memory_map_start == MAP_FAILED){
+	if(fd < 0){
 		return -1;
 	}
 
@@ -146,6 +146,9 @@ int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype
 
 int genotype_matrix_read_file_full(genotype_matrix *this, const char * const genotype_filename, int flags, const int  *individual_file_hash, const int *snp_file_hash){
 	int result = genotype_matrix_read_file(this, genotype_filename, flags, individual_file_hash, snp_file_hash);
+	if (result < 0){
+		return result;
+	}	
 	size_t genotype_size = genotype_matrix_byte_size(this);
 	unsigned char *in_memory = malloc(genotype_size);
 	memcpy(in_memory, this->genotypes, genotype_size);
