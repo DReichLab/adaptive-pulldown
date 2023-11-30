@@ -2154,7 +2154,7 @@ int getrgcat(int *rgcats, char **rgclist, int numrgc, char *rggroup)
 {
    int t ; 
 
-// if (numrgc <= 1) return 0 ;
+   if (numrgc <= 0) return 0 ;
    if (rggroup == NULL) return -9999 ; 
    t = strcmp(rggroup, "NONE") ; 
    if (t==0) return -9999 ; 
