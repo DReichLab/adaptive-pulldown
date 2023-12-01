@@ -242,6 +242,23 @@ char genotype_matrix_get_genotype_internal(const genotype_matrix *this, const bi
 	return (genotype_byte >> position->bit_shift) & 0x3;
 }
 
+
+int genotype_matrix_get_snp_hash(const genotype_matrix *this){
+	return this->snp_file_hash;
+}
+
+void genotype_matrix_set_snp_hash(genotype_matrix *this, int hash){
+	this->snp_file_hash = hash;
+}
+
+int genotype_matrix_get_individual_hash(const genotype_matrix *this){
+	return this->individual_file_hash;
+}
+
+void genotype_matrix_set_individual_hash(genotype_matrix *this, int hash){
+	this->individual_file_hash = hash;
+}
+
 size_t genotype_matrix_num_snps(const genotype_matrix *this){
 	return (this->transpose) ? this->num_columns : this->num_rows;
 }

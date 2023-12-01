@@ -72,6 +72,10 @@ int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype
 // Read genotpye file as above in genotype_matrix_read_file, and place contents into memory
 int genotype_matrix_read_file_full(genotype_matrix *this, const char * const genotype_filename, int flags, const int *individual_file_hash, const int *snp_file_hash);
 
+int genotype_matrix_get_snp_hash(const genotype_matrix *this);
+void genotype_matrix_set_snp_hash(genotype_matrix *this, int hash);
+int genotype_matrix_get_individual_hash(const genotype_matrix *this);
+void genotype_matrix_set_individual_hash(genotype_matrix *this, int hash);
 
 // size of the byte-aligned genotype data, not including header
 size_t genotype_matrix_byte_size(const genotype_matrix *this);
