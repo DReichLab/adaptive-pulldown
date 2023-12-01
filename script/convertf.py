@@ -11,17 +11,21 @@ def buildParFile(fileName, _input, _output, _format, hashCheck = False):
 		              outputformat:    {_format}
 		              genotypeoutname: {_output}.geno
 		              snpoutname:      {_output}.snp
-		              indivoutname:    {_output}.ind'''
+		              indivoutname:    {_output}.ind
+		              '''
 	if not hashCheck:
 		parFileText += f'\nhashcheck:       NO'
 
 	with open(fileName, 'w') as f:
 		f.write(parFileText)
 
-def convertf(executable_directory, input_stem, output_stem, geno_format):
+# par_directory gives the option of using a permanent directory instead of a temporary one
+# This is if you want to save the par file.
+def convertf(executable_directory, input_stem, output_stem, geno_format, par_directory=None):
 	executable = Path(executable_directory) / 'convertf'
 	with tempfile.TemporaryDirectory() as temp_directory:
-		temp_par = str(Path(temp_directory) / 'convertf.par')
+		directory = par_directory if par_directory else temp_directory
+		temp_par = str(Path(directory) / 'convertf.par')
 		buildParFile(temp_par, input_stem, output_stem, geno_format, True)
 		subprocess.run([str(executable), '-p', temp_par], check=True)
 
@@ -32,7 +36,8 @@ if __name__ == "__main__":
 	parser.add_argument('-i', '--input_stem', help="Input stem for geno,ind,snp files", required=True)
 	parser.add_argument('-o', '--output_stem', help="Output stem for geno,ind,snp files", required=True)
 	parser.add_argument('-f', '--geno_format', help="Format for output genotype file", choices=['eigenstrat', 'packedancestrymap', 'transpose_packed'], default='transpose_packed')
+	parser.add_argument('-d', '--directory', help="par file working directory", default=None)
 
 	args = parser.parse_args()
 
-	convertf(args.convertf_dir, args.input_stem, args.output_stem, args.geno_format)
+	convertf(args.convertf_dir, args.input_stem, args.output_stem, args.geno_format, args.directory)
