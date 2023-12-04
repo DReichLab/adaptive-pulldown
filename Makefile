@@ -17,7 +17,7 @@ override LDFLAGS += -g -L/n/app/openblas/0.2.19/lib -L/n/app/gsl/2.3/lib/
 
 override CFLAGS += -g -pg -DHAVE_CONFIG_H -Wimplicit-int -g -pg -D_IOLIB=2
 
-PROGS = histmake damagescore pullit multimerge merge_transpose transpose convertf mergeit
+PROGS = histmake damagescore pullit multimerge merge_transpose transpose convertf mergeit geno_single
 
 all: $(ND) $(PROGS) script
 
@@ -37,6 +37,7 @@ pullit:  pullit.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o geno.o $(NLIB
 multimerge: multimerge.o mcio.o admutils.o egsubs.o geno.o $(NLIB)
 merge_transpose: merge_transpose.o geno.o
 transpose: transpose.o geno.o
+geno_single: geno_single.o geno.o
 ## h2d.o exclude.o
 
 convertf: convertf.o mcio.o admutils.o egsubs.o h2d.o exclude.o geno.o

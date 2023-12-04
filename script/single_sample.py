@@ -1,0 +1,40 @@
+import argparse
+import subprocess
+
+from geno_header import geno_header
+from nick_hash_file import ind_hash, snp_hash
+from pathlib import Path
+
+def individual_index(ind_filename, output_filename, single_id):
+	with open(ind_filename) as f:
+		for index, line in enumerate(f):
+			identifier, sex, group = line.split()
+			if single_id == identifier:
+				with open(output_filename, 'w') as out:
+					print(line, end='', file=out)
+				return index
+		raise ValueError(f'{single_id} not found in individuals file')
+
+def extract_single_sample_stem(input_stem, output_stem, single_id, geno_single_exec):
+	input_ind = input_stem + '.ind'
+	input_geno = input_stem + '.geno'
+	output_ind = output_stem + '.ind'
+	output_geno = output_stem + '.geno'
+
+	index = individual_index(input_ind, output_ind, single_id)
+	individuals_hash = ind_hash(output_ind)
+	subprocess.run([geno_single_exec, input_geno, str(index), output_geno], check=True)
+	geno_header(output_geno, individual_hash=individuals_hash)
+
+if __name__ == "__main__":
+	parser = argparse.ArgumentParser(description="Extract a single sample from a genotype file. ")
+
+	parser.add_argument('-s', '--single_id', help='Individual identier from .ind file', required=True)
+	parser.add_argument('-i', '--input_stem', help='Stem of genotype and ind file', required=True)
+	parser.add_argument('-o', '--output_stem', help='Stem of genotype and ind file', required=True)
+	parser.add_argument('-e', '--geno_single_exec', help='geno_single executable', default=Path(__file__).parent.parent.resolve() / 'geno_single') # executable is up one level
+
+	args = parser.parse_args()
+
+	extract_single_sample_stem(args.input_stem, args.output_stem, args.single_id, args.geno_single_exec)
+

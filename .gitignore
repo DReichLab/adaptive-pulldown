@@ -2,6 +2,7 @@
 *.a
 convertf
 damagescore
+geno_single
 histmake
 mergeit
 multimerge

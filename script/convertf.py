@@ -32,7 +32,7 @@ def convertf(executable_directory, input_stem, output_stem, geno_format, par_dir
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="Very basic wrapper of Nick's convertf utility. Not all options are supported.")
 
-	parser.add_argument('--convertf_dir', help="directory containing convertf", default='/n/groups/reich/matt/pipeline/code/adaptive-pulldown')
+	parser.add_argument('--convertf_dir', help="directory containing convertf", default=Path(__file__).parent.parent.resolve()) # executable is up one level
 	parser.add_argument('-i', '--input_stem', help="Input stem for geno,ind,snp files", required=True)
 	parser.add_argument('-o', '--output_stem', help="Output stem for geno,ind,snp files", required=True)
 	parser.add_argument('-f', '--geno_format', help="Format for output genotype file", choices=['eigenstrat', 'packedancestrymap', 'transpose_packed'], default='transpose_packed')
