@@ -1,3 +1,4 @@
+#include <assert.h>
 #include <fcntl.h>
 #include <math.h>
 #include <stddef.h>
@@ -60,6 +61,15 @@ void genotype_matrix_allocate(genotype_matrix *this, size_t num_samples, size_t 
 	this->genotypes = (unsigned char *) malloc(size);
 	// missing data is all 1's
 	memset(this->genotypes, 0xFF, size);
+	// Nick writes unused end-of-row padding to 0. We replicate that here.
+	size_t max = this->row_size_bytes * 4;
+	for (size_t row = 0; row < this->num_rows; row++){
+		unsigned char *row_start = this->genotypes + (row * this->row_size_bytes);
+		assert(max - this->num_columns < 4);
+		for (size_t offset = this->num_columns; offset < max; offset++){
+			array_set_genotype(row_start, offset, 0);
+		}
+	}
 }
 
 void genotype_matrix_destructor(genotype_matrix *this){

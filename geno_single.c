@@ -31,7 +31,7 @@ int main(int argc, char **argv){
 
 	for (size_t snp = 0; snp < num_snps; snp++){
 		char value = genotype_matrix_get_genotype(&geno, ind, snp);
-		genotype_matrix_set_genotype(&selected, 1, snp, value);
+		genotype_matrix_set_genotype(&selected, 0, snp, value);
 	}
 	int snp_hash = genotype_matrix_get_snp_hash(&geno);
 	genotype_matrix_set_snp_hash(&selected, snp_hash);

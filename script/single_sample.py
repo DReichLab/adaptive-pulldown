@@ -8,7 +8,7 @@ from pathlib import Path
 def individual_index(ind_filename, output_filename, single_id):
 	with open(ind_filename) as f:
 		for index, line in enumerate(f):
-			identifier, sex, group = line.split()
+			identifier, sex, group = line.strip().split()
 			if single_id == identifier:
 				with open(output_filename, 'w') as out:
 					print(line, end='', file=out)
@@ -16,14 +16,17 @@ def individual_index(ind_filename, output_filename, single_id):
 		raise ValueError(f'{single_id} not found in individuals file')
 
 def extract_single_sample_stem(input_stem, output_stem, single_id, geno_single_exec):
-	input_ind = input_stem + '.ind'
-	input_geno = input_stem + '.geno'
-	output_ind = output_stem + '.ind'
-	output_geno = output_stem + '.geno'
+	input_stem_str = str(input_stem)
+	output_stem_str = str(output_stem)
+	input_ind = input_stem_str + '.ind'
+	input_geno = input_stem_str + '.geno'
+	output_ind = output_stem_str + '.ind'
+	output_geno = output_stem_str + '.geno'
 
 	index = individual_index(input_ind, output_ind, single_id)
+	print(index)
 	individuals_hash = ind_hash(output_ind)
-	subprocess.run([geno_single_exec, input_geno, str(index), output_geno], check=True)
+	subprocess.run([str(geno_single_exec), input_geno, str(index), output_geno], check=True)
 	geno_header(output_geno, individual_hash=individuals_hash)
 
 if __name__ == "__main__":

@@ -17,12 +17,14 @@ import tempfile
 import os.path
 import shutil
 import subprocess
+from itertools import zip_longest
 from pathlib import Path
 
 from convertf import convertf
 from geno_header import geno_header
 import nick_hash_file
 from merge_adaptive_pulldown import merge_geno_snp_ind
+from single_sample import extract_single_sample_stem
 
 class TestHashMerge(unittest.TestCase):
 	# all test cases use the same SNP file
@@ -64,6 +66,46 @@ class TestHashMerge(unittest.TestCase):
 		self.assertEqual(expected_num_snps, num_snps)
 		self.assertEqual(expected_ind_hash, ind_hash)
 		self.assertEqual(expected_snp_hash, snp_hash)
+
+	def _ind_file_comparison(self, x, y):
+		with open(x) as file1, open(y) as file2:
+			for (line1, line2) in zip_longest(file1.readlines(), file2.readlines()):
+				if line1 and line2:
+					fields1 = line1.strip().split()
+					fields2 = line2.strip().split()
+					for field1, field2 in zip_longest(fields1, fields2):
+						if field1 != field2:
+							return False
+				else:
+					return False
+		return True
+
+	def _ind_comparison(self, stem1, stem2):
+		stem1_path = str(Path(self.test_file_directory) / stem1)
+		ind_file1 = stem1_path + '.ind'
+		stem2_path = str(Path(self.test_file_directory) / stem2)
+		ind_file2 = stem2_path + '.ind'
+		return self._ind_file_comparison(ind_file1, ind_file2)
+
+	def test_ind_1_reflexive(self):
+		self.assertTrue(self._ind_comparison('test1', 'test1'))
+	def test_ind_2_reflexive(self):
+		self.assertTrue(self._ind_comparison('test2', 'test2'))
+	def test_ind_3_reflexive(self):
+		self.assertTrue(self._ind_comparison('test3', 'test3'))
+	def test_ind_12_reflexive(self):
+		self.assertTrue(self._ind_comparison('test12', 'test12'))
+	def test_ind_13_reflexive(self):
+		self.assertTrue(self._ind_comparison('test13', 'test13'))
+	def test_ind_123_reflexive(self):
+		self.assertTrue(self._ind_comparison('test123', 'test123'))
+
+	def test_ind_1_2(self):
+		self.assertFalse(self._ind_comparison('test1', 'test2'))
+	def test_ind_1_123(self):
+		self.assertFalse(self._ind_comparison('test1', 'test123'))
+	def test_ind_2_123(self):
+		self.assertFalse(self._ind_comparison('test2', 'test123'))
 
 	# convertf cannot currently take a transpose_packed file as input
 	# when this is supported, switch to two-way for transpose tests
@@ -183,6 +225,40 @@ class TestHashMerge(unittest.TestCase):
 
 	def test_transpose_x2_test3(self):
 		self._transpose_base('test3')
+
+	def _single_sample_base(self, input_stem_name, expected_stem_name, ind_identifier):
+		expected_stem = str(Path(self.test_file_directory) / expected_stem_name)
+		with tempfile.TemporaryDirectory() as temp_directory:
+			# convert input eigenstrat to transpose_packed format
+			transposed_stems, num_samples = self._convert_to_transpose_packed([input_stem_name], temp_directory)
+			transposed_stem = transposed_stems[0]
+
+			single_stem = Path(temp_directory) / 'single'
+			geno_single_exec = Path(self.executable_dir) / 'geno_single'
+			extract_single_sample_stem(transposed_stem, single_stem, ind_identifier, geno_single_exec)
+			# transpose to packed ancestry map
+			packedancestrymap_stem = str(Path(temp_directory) / 'packedancestrymap_stem')
+			self._transpose(str(single_stem), packedancestrymap_stem)
+			# convertf back to eigenstrat
+			shutil.copy(self.test_file_directory + input_stem_name + '.snp', packedancestrymap_stem + '.snp')
+			shutil.copy(str(single_stem) + '.ind', packedancestrymap_stem + '.ind')
+			final_stem = str(Path(temp_directory) / 'final')
+			convertf(self.executable_dir, packedancestrymap_stem, final_stem, self.EIGENSTRAT)
+
+			self.assertTrue(self._ind_comparison(final_stem, expected_stem))
+			# verify file contents
+			extension = '.geno'
+			self.assertTrue(filecmp.cmp(expected_stem + extension, final_stem + extension, shallow=False))
+
+
+	def test_single_sample_2_H(self):
+		self._single_sample_base('test2', 'H', 'H')
+
+	def test_single_sample_2_J(self):
+		self._single_sample_base('test2', 'J', 'J')
+
+	def test_single_sample_2_K(self):
+		self._single_sample_base('test2', 'K', 'K')
 
 if __name__ == '__main__':
 	unittest.main()
