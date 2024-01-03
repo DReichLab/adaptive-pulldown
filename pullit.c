@@ -18,8 +18,9 @@
 #include "mcio.h"  
 #include "pmd.h"  
 #include "popsubs.h" 
+#include "cigsubs.h"  
 
-#define WVERSION   "400"   
+#define WVERSION   "501"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -44,7 +45,7 @@
 // qmmode 3 bugfix
 // MAXPOPS 5000
 // code cleaned for O2
-// new db format (4 fields) upward compatible
+//imprefnew db format (4 fields) upward compatible
 // massive changes for adaptmode
 // multiple groups supported
 // rgsplit added  
@@ -61,6 +62,7 @@
 // killcpg added
 // adaptthresh  (DR idea) 
 // cpgonly added
+// pubcigar added 
 // rvcount, zcount added   99 => clip -> different place 
 // verbosedip added ; 
 // support for ispair 
@@ -68,7 +70,6 @@
 // mustcover added
 // updated nicksrc;  cksnpdup added 
 // cadj processing 
-// error prob calculated (mean error of base + read chosen) ; printed in readdepthname
 
 #define MAXFL  50   
 #define MAXSSS  8192
@@ -83,8 +84,8 @@ int *rgpops, numrg ;
 
 char *rgcatsname = NULL ;
 int numrgcats = 1, numrgc = 0 ;  
-char **rgclist ; 
-int *rgcats ; 
+char **rgclist = NULL ; 
+int *rgcats = NULL ; 
 int *bglen ;
     
 char **iublist = NULL ; 
@@ -94,7 +95,8 @@ int useeprob = NO ;
 int killcpg = NO ;
 int cpgonly = NO ;
 double adaptthresh = 0.01 ;
-int usedamage = YES ;
+int usedamage = NO ;
+int bqclip = 999 ;  
 
 int *threshlo, *threshhi, *quallo ;
 char *iubpops = NULL ;
@@ -103,8 +105,8 @@ int majmode = NO ;
 int jmode = NO ;
 int qmmode = 0 ;  // 1 => UDG treated, 2 => UDG untreated
 int printcount = NO ;
+int printmemory = NO ;
 int printthreshtable = NO ; 
-int pmddebug = NO ;
 int rgsplit = NO ;
 int contaminationestimate = NO ;
 int doprintc = NO ;
@@ -115,7 +117,9 @@ int pubcigar = NO ;
 int bkode, *bklist  ; 
 int verbosedip = NO ;
 int printsymscore = YES ;
+int indelsonly = NO ;
 void printrkh() ;   
+int basewindow = 0 ;
 
 KINFO **khlist, **kbhlist ; 
 
@@ -125,20 +129,22 @@ int kbhlen = 0 ;
 char *cadjustname = NULL ;
 int undersample = YES ;  // only relevant if cadjname active 
 
+int ultima = NO ;
+
 
 int pullmode = YES ;  // for pmd
 int nghgood , nghbad ; 
 
 char *iubfile = "/home/np29/tables/hetfap.dblist" ;
 char *dbfile = NULL ;
-char *dbbam = NULL ;
+char *samxtra = NULL ;
 char *readbam = NULL ; 
 char *defstring = "default" ; // for threshtable 
 char *bamname = NULL, *sampname = NULL, *newsampname = NULL  ;
 char *readdepthname = NULL ;
 int  singlebam = YES ;
 int sampindex = -1 ;
-int maxread = -1 ; // debug
+int maxread = -1 ; 
 char xregname[10], yregname[10] ;
 
 char *polyref[1] ;  // poly seq name
@@ -147,8 +153,6 @@ int  polylen ;
 int polymask = NO ;   // not needed here
 int ***zcount= NULL ; 
 int **rvcount= NULL ;  // rvcount by MQ
-int badstacklist[MAXFIELD], nbadstacklist = 0  ;
-
 
 char *parname = NULL ;
 char *outparname = NULL ;
@@ -160,17 +164,27 @@ char *samtoolspath="/home/np29/o2bin/samtools" ;
 char *adapthist = NULL ;
 char *rggroupname = NULL ; 
 int  adaptmode = NO ;
-int  adaptbest = NO ;
 double maxeeprob = .001 ; 
 int necat = 6 ;
 int numsnpvalids ; 
 int ismale = NO  ; 
 
-HISTS ***bighistlist ;  
+
+HISTS ***bighistlist  = NULL;  
+HISTS ***bighistlistu  = NULL;  
+HISTS ***bigh  = NULL; 
+
 HISTS **bighist ;  
+
 int  *bghlen, bighistlen ;
-HISTINFO **histinfo ;  
-int *****htable ; 
+
+HISTINFO **histinfo  = NULL;  
+HISTINFO **histinfou  = NULL;  
+HISTINFO **hinfo  = NULL;  
+
+int *****htable  = NULL; 
+int *****htableu  = NULL; 
+int *****htab  = NULL; 
 
 int tcount = 0 ;
 
@@ -184,8 +198,11 @@ double pontus_pi = 0.001 ;
 double pmdlo = -999 ;
 double pmdhi = 999 ;
 
+double errsum = 0, errnum = 1.0e-8 ; 
+
 long numsurprise = 0 ;
 
+char *udgmode = NULL ;
 int udgtype = -1 ;
 int paircheck = NO ;
 int mustcover = YES ; 
@@ -206,8 +223,6 @@ Indiv **indivmarkers;
 SNP **snpmarkers ;
 int numsnps, numindivs ; 
 int rgmiss = 0 ;
-
-double errsum = 0, errnum = 1.0e-8 ; 
 
 char  *genotypename = NULL ;
 char  *snpname = NULL ;
@@ -241,9 +256,7 @@ char **iublist ;
 char *regstring ; 
 char *snpmark = NULL ; 
 int reglen ;
-
 int pmdthresh = NO ;
-int pmdadapt = NO ;
 
 char *poplistname = NULL ;
 char **poplist ;
@@ -261,8 +274,12 @@ int badg = 0, goodg = 0 ;
 
 char *fasta ;
 
+char *histfilename = NULL ;
+char histf2[MAXSTR] ;
 char *ref[1] ;  // ref seq name
-READ  **readlist, *readpt ; 
+
+READ  **readlist, *readpt, *readptx ; 
+
 THRESH *popthresh, *pthresh, *ppthresh ;
 char *threshtable = NULL ;
 
@@ -278,7 +295,6 @@ int **zcontamcat, ***chromcontamcat ;
   int npmdhist ;
 
 char *outbam = NULL ;
-int  nrecout = 0  ; 
 int  onlygoodout = NO ;
 int  writeMT = YES ;
 int cest[4] ; 
@@ -310,6 +326,7 @@ int setrgcat(int *rgcat, char **rglist, int numrg, char *rggroupname) ;
 int getrgcat(int *rgcatlist, char **rglist, int numrg, char *rggroup)  ;
 void makergcats(char *rrr, char *bamname)  ;
 void zalh(int hd1, int hd2, int hd3, int hd4, int ncats)  ;
+void zalhu(int hd1, int hd2, int hd3, int hd4, int ncats)  ;
 int readhist(int maxmq, int maxbq, int nump, char *histname, HISTINFO **hinfos, int ***** htable, int numrgcats) ;
 void clearhists(HISTS *hpt)  ;
 
@@ -319,7 +336,7 @@ void hists2long(HISTS *hpt, long *a)  ;
 void writerc(char *buff, int ret, double pmdscore)  ;
 int getgadapt(SNP *cupt)  ;
 void pxg(SNP *cupt, int *count, int g,int gadapt)  ;
-void printhistx(HISTINFO **histinfo)  ;
+void printhistx(int ultmode) ; 
 
 void closesam(char *inbam, char *outbam)  ;
 void outbhdr(char *inbam, char *outbam)  ;
@@ -329,7 +346,7 @@ double z2x2dev (double *a, double *dev) ;
 void jackcontam(int **chromcontam) ;
 void printahist(SNP **snpm, int nsnps) ;  
 void printzcount() ;
-int  getadaptinfo(HISTINFO ***phist, char *iname)  ;
+int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)  ;
 void alloccadj(int ncat, int nedge)  ;
 void loadcadj(double ****adjfac,  char *cadjname)  ;
 
@@ -341,6 +358,10 @@ void addkhist(int kode, int val)  ;
 void addkbhist(int kode, int val)  ;
 void printkinfo(KINFO **kh, int len)  ; 
 int callsam()  ;
+void printmem(char *str) ;
+
+double maxeprob(HISTS *hpt, int r1, int r2)  ;
+double eprob(HISTS *hpt, int r1, int r2)  ;
 
 int main(int argc, char **argv)
 {
@@ -356,7 +377,7 @@ int main(int argc, char **argv)
   int firstsnp, rlen, mlen  ;
   int lastsnp, lensnp, oldlensnp  ; 
   int ***countarr, depth ;
-  double ***errstack ;  
+  double  ***errstack ;
   char ss[MAXSTR] ;
   int numreads = 1 ;
   int *dsum, *dnum, *dcover ;
@@ -375,7 +396,6 @@ int main(int argc, char **argv)
   double **xx ;  
   char *polyname = "polymask" ;
   double y1, y2 ;
-  double **ppost = NULL ; 
   int gadapt ;  
   int *ahist ;  
 
@@ -396,28 +416,20 @@ int main(int argc, char **argv)
 
   readcommands(argc, argv) ;
 
+  histfilename = adapthist ;
+  if (histfilename == NULL) fatalx("no histfile!\n") ;
+
+  if (fabs(pmdhi) < 100) usedamage = YES ; 
+  if (fabs(pmdlo) < 100) usedamage = YES ; 
+
+
   if (usedamage == NO) { 
    pmdlo = -1000 ;
    pmdhi =  1000 ;
    printf("pmdscore not used!\n") ;
-   pmdadapt = pmdthresh = NO ;
   }
-  if (doprintc == YES) { 
-   doprintc = NO ;
-   printf("*** printc not implemented yet\n") ; 
-  } 
-
-  if (usedamage == YES) { 
-   pmdadapt = pmdthresh = YES ;
-  } 
   setomode(&outputmode, omode) ;
   if (cpgonly) killcpg = NO ;
-
-  if (nbadstacklist>0) { 
-   printnl() ;
-   printf("badstacklist: ") ; printimat(badstacklist, 1, nbadstacklist) ; 
-  }
-
 
   ZALLOC(khlist, 1000, KINFO *) ; 
   for (i=0; i<1000; ++i) { 
@@ -434,6 +446,12 @@ int main(int argc, char **argv)
 
   nghgood = nghbad = 0 ;
   nump = readedge ;
+
+  if (basewindow > 0) { 
+   t = basewindow % 2 ; 
+   if (t==0) ++basewindow ;  // force odd
+  }
+
 
   cputime(0) ;
   calcmem(0) ;
@@ -498,7 +516,6 @@ int main(int argc, char **argv)
    cupt -> weight = 1000 ;
    cupt -> esum = 0 ;
    cupt -> cbest = 'N' ;
-   cupt -> aftrue = -1 ;
    chrom = cupt -> chrom ;
    cupt -> tagnumber = 1000*1000*1000 ;  // used for pcovhist
    ccheck = YES ;
@@ -621,7 +638,6 @@ int main(int argc, char **argv)
 
 
   if (udgtype >= 0) pmdthresh = YES ; 
-  if (pmdadapt) pmdthresh = YES ;
  
   if (pmdthresh) clearpmdhist(npops) ;
 
@@ -635,10 +651,8 @@ int main(int argc, char **argv)
    nbadrg = numlines(badrgname) ; 
    ZALLOC(badrglist, nbadrg, char *) ; 
    nbadrg = loadlist(badrglist, badrgname) ;
-   printf("bad rg loaded ,,, numbadrg %d\n", nbadrg) ;
   }
 
-    if (adaptbest) printf("adaptbest set!\n") ;
     ypquant = 1.0 / (double) pquant ; 
     ZALLOC(perrhist, pquant, int) ; 
     ZALLOC(pcovhist, pquant, int) ; 
@@ -671,17 +685,23 @@ int main(int argc, char **argv)
      printf("%30s %3d\n", rgclist[k], rgcats[k]) ;
    }
    printnl() ; 
-   fflush(stdout) ;
   }
 
-    numrgcats = getadaptinfo(&histinfo, adapthist) ;          
-    printf("numrgcats: %d\n", numrgcats) ; 
+
+
+    numrgcats = getadaptinfo(&histinfo, adapthist, 0) ;          
+
+    if (ultima) { 
+     mkfname2(histf2, histfilename) ;
+     getadaptinfo(&histinfou, histf2, 1) ;          
+ //  enuf("for now!\n") ; 
+   }
+
 
     if (cadjustname != NULL) { 
      alloccadj(numrgcats, readedge) ;
      loadcadj(adjfac, cadjustname) ; 
     }
-    
 
    if (contaminationestimate) { 
     zcontamcat = initarray_2Dint(numrgcats, 4, 0) ;
@@ -698,7 +718,9 @@ int main(int argc, char **argv)
 
    ivzero(cest, 4) ;  
 
-   printhistx(histinfo) ;
+   printhistx(0) ;
+
+   if (ultima) printhistx(1) ;
 
 
   ivzero(bklist, 100) ; 
@@ -708,12 +730,21 @@ int main(int argc, char **argv)
    return 0 ;
   }
 
-  countarr = NULL; lensnp = -1 ; errstack = NULL ;
-  numreads = 1 ;
+  countarr = NULL; lensnp = -1 ;
+  errstack = NULL ;
+
+  numreads = 2 ;
   ZALLOC(readlist, numreads, READ *) ; 
   ZALLOC(readlist[0], 1, READ) ; 
   readpt = readlist[0] ;
   cleanread(readpt) ;
+  ZALLOC(readlist[1], 1, READ) ; 
+  readptx = readlist[1] ;
+  cleanread(readptx) ;
+  readptx -> parent = readpt ;
+
+   if (xchrom > 0) minchrom = maxchrom = xchrom ; 
+
 
   scheck = numsnps ; 
 
@@ -732,12 +763,6 @@ int main(int argc, char **argv)
    lastchrom = chrom ;
     sprintf(ss, "%d", chrom) ;
     loadreg(ss) ;
-
-    majmode = NO ;
-    if ((chrom == (maxchrom+1)) && ismale) majmode = YES  ;
-    if (chrom == (maxchrom+2))  majmode = YES  ;
-    if (majmode) printf("chrom: %d majmode set!\n", chrom) ;
-
     firstsnp = lastsnp = isnp ;
     for (jsnp = isnp; jsnp < numsnps; ++jsnp) { 
      cupt = snpmarkers[jsnp]  ; 
@@ -752,9 +777,6 @@ int main(int argc, char **argv)
      free(countarr) ;
      free(errstack) ;
     }
-    if (ppost != NULL) {  
-     free2D(&ppost, lensnp) ;  
-    }
 
     lensnp = lastsnp - firstsnp + 1 ;  
     fixreg(firstsnp, lastsnp) ;  // lower case except on target/calcc
@@ -766,19 +788,31 @@ int main(int argc, char **argv)
      errstack[k] = initarray_2Ddouble(numindivs, 2, 0) ;
     }
 
-    if (adaptmode) { 
-      ppost = initarray_2Ddouble(lensnp, 4, 0.0) ;  // log posterior  
-      for (k=0; k<lensnp; ++k) { 
-       cupt = snpmarkers[firstsnp+k] ;
-       cupt -> scount = 0 ; 
-       cupt -> dwork = ppost[k] ;  
-       vzero(cupt -> dipscore, 3) ;  
-      }
+    calccount(countarr, errstack, firstsnp, lastsnp) ; // important work here 
+
+    fflush(stdout) ;
+
+
+    for (k=0; k<lensnp; ++k) { 
+     if (readdepthname == NULL) break ;
+     cupt = snpmarkers[firstsnp+k] ;
+     for (j=0; j<numindivs; ++j) {
+       indx = indivmarkers[j] ; 
+       fprintf(readdfff, "%s ", cupt -> ID) ;
+       fprintf(readdfff, "%d ", cupt -> chrom) ;
+       fprintf(readdfff, "%12.0f ", cupt -> physpos) ;
+       fprintf(readdfff, "%c ", cupt -> alleles[0]) ;
+       fprintf(readdfff, "%c ", cupt -> alleles[1]) ;
+       fprintf(readdfff, ":: ") ; 
+       fprintf(readdfff, "%s ", indx -> ID) ; 
+       fprintf(readdfff, "%2d ", countarr[k][j][0]) ;
+       fprintf(readdfff, "%2d", countarr[k][j][1]) ;
+       fprintf(readdfff, "\n") ;
+     }
+     fflush(readdfff) ;
     }
 
-    calccount(countarr, errstack, firstsnp, lastsnp) ; // important work here 
     for (k=0; k<lensnp; ++k) { 
-     if (adaptbest == YES) break ; 
      cupt = snpmarkers[firstsnp+k] ;
      for (j=0; j<numindivs; ++j) {
       d = intsum(countarr[k][j], 2) ;
@@ -788,8 +822,8 @@ int main(int argc, char **argv)
       if (d>0) dcover[j] += 1 ; 
       x = -1 ;
       g = getgt(countarr[k][j]) ; 
-      if (g == 2) x = 0 ;  // count allrte 
-      if (g == 0) x = 1 ;  // alt allrte 
+      if (g == 2) x = 0 ;  // count allele 
+      if (g == 0) x = 1 ;  // alt allele
       cupt -> aftrue = -1 ;
       if (x >= 0) { 
        cupt -> aftrue = errstack[k][j][x]  ;
@@ -803,30 +837,9 @@ int main(int argc, char **argv)
      }
     }
 
-    for (k=0; k<lensnp; ++k) { 
-     if (readdepthname == NULL) break ;
-     cupt = snpmarkers[firstsnp+k] ;
-     sprintf(ss, "%4s", "-") ; 
-     if (cupt -> aftrue >=0) sprintf(ss, "%10.4f", cupt -> aftrue) ;
-     for (j=0; j<numindivs; ++j) {
-       indx = indivmarkers[j] ; 
-       fprintf(readdfff, "%20s ", cupt -> ID) ;
-       fprintf(readdfff, "%2d ", cupt -> chrom) ;
-       fprintf(readdfff, "%12.0f ", cupt -> physpos) ;
-       fprintf(readdfff, "%c ", cupt -> alleles[0]) ;
-       fprintf(readdfff, "%c ", cupt -> alleles[1]) ;
-       fprintf(readdfff, ":: ") ; 
-       fprintf(readdfff, "%10s ", indx -> ID) ; 
-       fprintf(readdfff, "%2d ", countarr[k][j][0]) ;
-       fprintf(readdfff, "%2d", countarr[k][j][1]) ;
-       fprintf(readdfff, "%4s", ss) ;
-       fprintf(readdfff, "\n") ;
-     }
-     fflush(readdfff) ;
-    }
-
     printf("chrom %d processed\n", chrom) ;
     fflush(stdout) ;
+    printmem("chromx") ;
   }
 
   if (pmdthresh) { 
@@ -844,6 +857,12 @@ int main(int argc, char **argv)
    printf("mean depth: %12.6f coverage: %d\n", meandepth, dcover[j]) ; 
  }
   
+ if (numrg>0) {
+  printbadrgs() ;
+  printrghit() ;
+  if (rgmiss>0) printf("*** reads with no RG group: %d\n", rgmiss) ; 
+ }
+
 
  if (adaptmode) { 
   printf("surprise: (reads not in adapthist table): %12ld\n", numsurprise) ;
@@ -853,17 +872,9 @@ int main(int argc, char **argv)
  getnumreads(&lr, &tr) ;  
  printf("## total reads: %ld  long reads: %ld\n", tr, lr) ;
   
-/** 
-
-  numsnps = rmsnps (snpmarkers, numsnps, NULL);
-  numindivs = rmindivs (snpmarkers, numsnps, indivmarkers, numindivs);
-
-*/
 
   outfiles(snpoutfilename, indoutfilename, genooutfilename, 
    snpmarkers, indivmarkers, numsnps, numindivs, -1, NO) ;
-
-//outprob(proboutfilename, snpmarkers, indivmarkers, numsnps) ; 
 
   if (readdepthname != NULL) { 
    fclose(readdfff) ;
@@ -880,11 +891,6 @@ int main(int argc, char **argv)
    ++pcovhist[t] ; 
   }
   printc(perrhist, pcovhist, pquant) ; 
- }
-
- if (outbam != NULL) { 
-   closesam(bamname, outbam) ; 
-   printf("%d reads output\n", nrecout) ; 
  }
 
  if (contaminationestimate) { 
@@ -906,10 +912,8 @@ int main(int argc, char **argv)
 
  printrkh() ; 
 
-//  printf("zzeee %12.6f  %12.6f\n", errsum, errnum) ;  
- printf("valid genotypes %d invalids %d , mean error probability %10.4f\n", goodg, badg, errsum/errnum) ;
+  printf("valid genotypes %d invalids %d , mean error probability %10.4f\n", goodg, badg, errsum/errnum) ;
 
-//  printf("tcount: %d\n", tcount) ;
   printnl() ;
   ymem = calcmem(1)/1.0e6 ; 
   printf("##end of pullit: %12.3f seconds cpu %12.3f Mbytes in use\n", cputime(1), ymem) ;
@@ -960,7 +964,7 @@ void printahist(SNP **snpm, int nsnps)
  int x, hix, k, *ahist, t ; 
  double y ;
  SNP *cupt ;
- int nhist = 10000 ; 
+ int nhist = 1000; 
  double yhist ; 
   
  yhist = (double) nhist ; 
@@ -1168,6 +1172,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "probtypeoutname:", &proboutfilename) ;
    getstring(ph, "outputformat:", &omode) ;  
    getstring(ph, "bamname:", &bamname) ;  
+   getstring(ph, "cramname:", &bamname) ;  
    getstring(ph, "sampname:", &sampname) ;  
    getstring(ph, "newsampname:", &newsampname) ;  
    getstring(ph, "cadjustname:", &cadjustname) ;
@@ -1185,9 +1190,9 @@ void readcommands(int argc, char **argv)
    getint(ph, "seed:", &seed) ;
    getint(ph, "jmode:", &jmode) ;
    getint(ph, "numchrom:", &numchrom) ;
-   getint(ph, "pmddebug:", &pmddebug) ;
-//   getint(ph, "pmdadapt:", &pmdadapt) ; 
    getint(ph, "printc:", &doprintc) ;
+   getint(ph, "printcount:", &doprintc) ;
+   getint(ph, "printmemory:", &printmemory) ;
    getint(ph, "doprintc:", &doprintc) ;
    getint(ph, "minlen:", &minlen) ;
    getint(ph, "maxlen:", &maxlen) ;
@@ -1201,15 +1206,22 @@ void readcommands(int argc, char **argv)
    getint(ph, "keepdup:", &keepdup) ;
    getint(ph, "mustcover:", &mustcover) ; // read must cover some SNP
    getint(ph, "undersample:", &undersample) ; // cadj 
+   getint(ph, "ultima:", &ultima) ; 
+   getint(ph, "indelaware:", &ultima) ;
+   getint(ph, "indelsonly:", &indelsonly) ; // cadj 
+   getint(ph, "bqclip:", &bqclip) ;
+   getint(ph, "basewindow:", &basewindow) ;
 
 
    getdbl(ph, "pmdlo:", &pmdlo) ;
    getdbl(ph, "pmdhi:", &pmdhi) ;
 
+   getstring(ph, "udgmode:", &udgmode) ;  // + 1/2 -
+   getstring(ph, "udgtype:", &udgmode) ;  // + 1/2 -
    getstring(ph, "dbhetfa:", &iubfile) ;
-   getstring(ph, "dbbam:", &dbbam) ;
    getstring(ph, "readbam:", &readbam) ;
    getstring(ph, "samtools:", &samtoolspath) ;
+   getstring(ph, "samtoolspath:", &samtoolspath) ;
    getstring(ph, "badrgname:", &badrgname) ;
    if (threshtable == NULL) getstring(ph, "threshtable:", &threshtable) ;
    getstring(ph, "defstring:", &defstring) ;
@@ -1217,11 +1229,11 @@ void readcommands(int argc, char **argv)
    getstring(ph, "ref:", &reffasta) ;  
 
    getstring(ph, "histfilename:", &adapthist) ; 
-   getint(ph, "adaptbest:", &adaptbest) ;
    getint(ph, "printthreshtable:", &printthreshtable) ;
 
    getstring(ph, "rgcats:", &rgcatsname) ;
    getstring(ph, "rgcatsname:", &rgcatsname) ;
+   getlongstring(ph, "samxtra:", &samxtra) ;
    getint(ph, "readedge:", &readedge) ;
 // getint(ph, "polymask:", &polymask) ;
    getint(ph, "rgsplit:", &rgsplit) ;
@@ -1234,7 +1246,8 @@ void readcommands(int argc, char **argv)
    getint(ph, "killcpg:", &killcpg) ;
    getint(ph, "cpgonly:", &cpgonly) ;
    getdbl(ph, "adaptthresh:", &adaptthresh) ;
-   getintss(ph, "badstacklist:", badstacklist, &nbadstacklist) ; 
+   getint(ph, "pubcigar:", &pubcigar) ;
+
 
    writepars(ph) ;
    closepars(ph) ;
@@ -1293,8 +1306,7 @@ int readfa1(char *faname, char **pfasta, int *flen)
   strcpy(ssreg, regname) ;
 
   t = strcmp(regname, xregname) ; if (t==0) strcpy(ssreg, "X") ;
-  t = strcmp(regname, yregname) ; 
-  if (t==0) strcpy(ssreg, "Y") ;
+  t = strcmp(regname, yregname) ; if (t==0) strcpy(ssreg, "Y") ;
 
   ttfasta = myfai_fetch(fai, ssreg, &len) ;
   *flen = len ;
@@ -1460,30 +1472,17 @@ int callsam()
  t = strcmp(regname, xregname) ; if (t==0) strcpy(rrr, "X") ;
  t = strcmp(regname, yregname) ; if (t==0) strcpy(rrr, "Y") ;
   
- if (bamname != NULL) { 
-   if (ncall == 1) fcheckr(bamname) ;
-   sprintf(sss, "%s view %s %s ", samtoolspath, bamname, rrr) ;
+ if (bamname == NULL) fatalx("no bamname\n") ;
+
+   if (samxtra == NULL) {
+    sprintf(sss, "%s view %s %s ", samtoolspath, bamname, rrr) ;
+   }
+   else { 
+    sprintf(sss, "%s view \"%s\" %s %s ", samtoolspath, samxtra, bamname, rrr) ;
+   }
    n = 1 ;
- }
 
- else  {
-  fff[0] = CNULL ;
-  n = 0 ;
 
-  for (kk=0; kk<nfpops; ++kk) { 
-   if (n>0) strcat(fff, ":") ;
-   strcat(fff, fullpoplist[kk]) ;
-   ++n ;
-  }
-
-  if (n==0) fatalx("(callsam) no pops\n") ;
-
- 
-  ff = fff ; 
-
-  sprintf(sss, "%s %s %s ",  readbam, ff, rrr) ;
-  if (dbbam != NULL) strcat(sss, dbbam) ;
-}
  fflush(stdout) ;
 
  fprintf(stderr, "popen %s\n", sss) ;
@@ -1493,43 +1492,17 @@ int callsam()
  return n ;
 }
 
-int fixsc(SNP *cupt, double score, char cc) 
-{
-  int t, tt, k ; 
-
-/**
-  k = base2num(cupt -> cbest) ; 
-  if (k<0) cupt -> cbest = cc ; 
-*/
-
-  if  (cupt -> score < score) return NO ; 
-
-  if  (cupt -> score == score) { 
-   ++cupt -> esum ; 
-   t = nnint(cupt -> esum) ; 
-   tt == ranmod(t) ;  
-   if (tt != 0) return NO ;  // no write 
-  }
-// now write
-   cupt -> cbest = cc ;
-   if (cupt -> score > score) { 
-    cupt -> score = score ; 
-    cupt -> esum = 1 ;
-   }
-   return YES ;
-}
-
 double eprob(HISTS *hpt, int r1, int r2) 
 {
 // We observe r2;  truth either r1 or r2 with equal prior;  return prob of error 
  double ya, yb ; 
 
- ya = hpt -> bcprob[4*r2+r2] ; 
- yb = hpt -> bcprob[4*r1+r2] ; 
+ ya = hpt -> hist[4*r2+r2] + 1 ; 
+ yb = hpt -> hist[4*r1+r2] + 1 ;
 
  return yb/(ya+yb) ;
 
-}
+};
 
 double maxeprob(HISTS *hpt, int r1, int r2) 
 {
@@ -1543,22 +1516,38 @@ double maxeprob(HISTS *hpt, int r1, int r2)
 
 }
 
-void printhistx(HISTINFO **histinfo) 
+void printhistx(int ultmode)
 {
 
  HISTS **bighist ;  
  HISTS *hpt ; 
  HISTINFO *hinfo ;
+ HISTINFO **hhinfo ;
+ int  *****htab ;
 
  int k, a1, a2, a3, x, r, c, t, b1, b2   ; 
  int maxmq, maxbq, maxx ; 
  int bighistlen ;
  double y ;
 
-   if (printsymscore == NO) return ; 
+  if (printsymscore == NO) return ; 
+  if (ultmode == 0) { 
+   if (indelsonly) return ;
+   hhinfo = histinfo ;
+   bigh = bighistlist ; 
+   htab = htable ;
+  }
+  printf("histx ultmode:: %d\n", ultmode) ;
+
+  if (ultmode == 1) { 
+   hhinfo = histinfou ;
+   bigh = bighistlistu ; 
+   htab = htableu ;
+  }
+
   for (k=0; k<numrgcats; ++k) { 
-   hinfo = histinfo[k] ; 
-   bighist = bighistlist[k] ; 
+   hinfo = hhinfo[k] ; 
+   bighist = bigh[k] ; 
 
    maxmq = hinfo -> maxmq ; 
    maxbq = hinfo -> maxbq ; 
@@ -1577,7 +1566,7 @@ void printhistx(HISTINFO **histinfo)
     for (a2=0; a2<=maxbq; ++a2) { 
      for (a3=0; a3 < 2; ++a3) { 
       for (x=0; x <= maxx; ++x) { 
-      t = htable[a1][a2][a3][x][k]  ; 
+      t = htab[a1][a2][a3][x][k]  ; 
       if (t<0) continue ;
       hpt = bighist[t] ;
       for (r=0; r<4; ++r) { 
@@ -1627,7 +1616,7 @@ int xcopy(double ****adjfac, int rcat, int ss, int aa, int cc)
 
 }
 
-int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype) 
+int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
 /** 
  dangerous bend;  i is base 0 pp base 1;  a (0..2*nump) 
 */  
@@ -1635,12 +1624,14 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
 {
 
  int mq, bq, s, pp, a, rcat, nump, t, j, tt, tsnp ;
- double eprob, escore, basep  ; 
  double ww[3] ; 
  HISTINFO *hinfo ;
 
  HISTS **bighist ;  
  HISTS *hpt ; 
+ int *****htab ;
+
+ int ultmode ;
 
 
  static long surprise = 0 ;
@@ -1650,10 +1641,10 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
  double yadjust, y, y1, y2 ; 
  double wscore[4], wtemp[4]  ;  
  int c, r, r1, r2 ; 
- int balt ;
  int ncopy = 1 ;
- double errprob ;  
+ int balt ;
  
+ ultmode = readpt -> isfix ;  
  rcat =  readpt -> rgcat ;     
  if (rcat < 0) {    
   printf("bad read!\n") ; 
@@ -1662,6 +1653,10 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
  }
 
  c = base2num(cseq) ; 
+ if (c<0) {
+  bkode = -1 ; 
+  return 0 ; 
+ }
  r1 = base2num(cupt -> alleles[0]) ;
  r2 = base2num(cupt -> alleles[1]) ;
 
@@ -1669,12 +1664,18 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
  if (c==r1) balt = r2 ;
  if (c==r2) balt = r1 ;
 
- if ((c<0) || (balt<0)) { 
-  bkode = -1 ; 
-  return 0 ; 
+ if (ultmode == 0) { 
+  hinfo = histinfo[rcat] ; 
+  bighist = bighistlist[rcat] ; 
+  htab = htable ;
  }
 
- hinfo = histinfo[rcat] ; 
+ if (ultmode == 1) { 
+  hinfo = histinfou[rcat] ; 
+  bighist = bighistlistu[rcat] ; 
+  htab = htableu ;
+ }
+
 
  nump = hinfo -> nump ;
 
@@ -1696,13 +1697,11 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
  abspp = abs(pp) ;
  if (abspp > nump) pp = 99 ; 
  a = ptoa(pp, nump) ;
- bighist = bighistlist[rcat] ; 
- 
- t = htable[mq][bq][s][a][rcat] ; 
 
+ t = htab[mq][bq][s][a][rcat] ; 
  if (t<0) {
   ++surprise ;
-//  if (surprise<1000) printf("zzsurprise! %d %d %d %d %d %d\n", mq, bq, s, pp, a, rcat) ;
+  if (surprise<1000) printf("zzsurprise! %d %d %d %d %d %d\n", mq, bq, s, pp, a, rcat) ;
   ++numsurprise ; 
   bkode = -2 ; 
 
@@ -1712,38 +1711,15 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
 
  hpt = bighist[t] ;
 
-   if ((c != r1) && (c != r2)) { 
-    bkode = -3 ; 
-    return 0 ; 
-   }
-
- for (r = 0; r<4; ++r) {  
-  wscore[r] = hpt -> bcprob[4*r+c] ; 
- } 
- y1 = wscore[balt] ; 
- y2 = wscore[c] ; 
- cupt -> aftrue = errprob = y1/(y1+y2) ;           
-
- y = wscore[r1] ;  cupt -> dipscore[2] += log(y) ; 
- y = wscore[r2] ;  cupt -> dipscore[0] += log(y) ; 
-
- y = 0.5 * (wscore[r1] + wscore[r2]) ;  
- cupt -> dipscore[1] += log(y) ; 
- ++cupt -> scount ;
-
- if (verbosedip)  { 
-  printf("vdip: %s ", cupt -> ID) ; 
-  printf(" %d %d %d %d ", mq, bq, s, pp) ; 
-  printf(" %d %d %d ", c, r1, r2) ; 
-  printf(" %12.6f %12.6f ", wscore[r1], wscore[r2]) ; 
-  vmaxmin(cupt->dipscore, 3, &y, NULL) ; 
-  vsp(ww, cupt -> dipscore, -y, 3) ; 
-  vexp(ww, ww, 3) ;
-  bal1(ww, 3) ;
-  printmatl(ww, 1, 3) ;
+ for (r=0; r<4; ++r) { 
+  wscore[r] = hpt -> hist[4*r + c]   + 1 ; 
  }
 
- hpt -> flag[kktype] = 1 ;
+ if (balt < 0)  {
+  bkode = -3 ; 
+  return 0 ; 
+ }
+
 
  if (adaptthresh >= 0)  {  
     y = maxeprob(hpt, r1, r2) ; 
@@ -1760,6 +1736,7 @@ int isgoodhist(READ *readpt, int i, SNP *cupt, char cseq, int kktype)
    } 
  }
 
+ cupt -> aftrue = eprob(hpt, balt, c) ;  
  bkode = 1 ; 
  return ncopy ;  
 
@@ -1839,13 +1816,14 @@ int cctype(char ca, char cb)
 
 }
 
-int countsam(int ***countarr, double ***errstack, int *postable, int firstsnp, int lastsnp)   
+
+int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, int lastsnp)   
 {
   char ss[MAXSTR] ;
   static int n=0 ;
   int nn=0, nprint = 0, ret, lensnp, nraw = 0  ;
   int maxprint = 100 ;
-  int ipop, refmatch, k, pp, t, tt, qq, x, tsnp ;
+  int ipop, refmatch, k, x, pp, t, tt, qq, tsnp ;
   int lastpos, pos, ntri = 0, nread = 0   ;
   char cseq, ca, cb ;
   SNP *cupt ;
@@ -1863,6 +1841,10 @@ int countsam(int ***countarr, double ***errstack, int *postable, int firstsnp, i
   int rcat, rckode ; 
   static long nbug = 0 ; 
   int ppp, aaa, sss ;  
+  static long nxread = 0, nrgood = 0  ; 
+  int isdel = NO ;
+  int xbreak = NO ;
+  int zret ;
 
   ivzero(www, 40) ;
   cestc = www+20 ;
@@ -1878,63 +1860,86 @@ int countsam(int ***countarr, double ***errstack, int *postable, int firstsnp, i
      rvcount = initarray_2Dint(hd1+1, 2, 0) ;
    }
 
+//  printf("zztabs %x %x\n", htable, htableu) ;
     for (;;) {
 
-     ypmd = -999 ; 
-     if ((maxread >0) && (nn >= maxread)) break ;
+     readpt = readlist[0] ;  
+     readptx = readlist[1] ; 
 
+     if (htable == htableu) fatalx("zzquit1!\n") ;
+
+
+     if ((maxread >0) && (nn >= maxread)) {
+      printf("maxread hit!!\n") ;
+      break ;
+     }
      ret = getreadfnorg(readpt, samstream) ;
-
-      mq = MIN(readpt -> mapq, hd1)  ; 
-      if (verbose) {
-       if (readpt -> pos >=0) printread(readpt) ;  
-       printf("ret: %d\n", ret) ;
-       fflush(stdout) ;
-      }
-
+      ++nxread ; 
+      verbose = NO ;
+      ++nn ;
      if (ret == -99) break ;
      if (ret == -98) break ;
-     if (ret == -88) continue ; 
 
-     ++nn ;
+
+     isdel = isindel(readpt -> cigar) ;
+  
+     bigh = bighistlist ; 
+     hinfo = histinfo ;
+     htab  = htable ;
+
+    if ((isdel == NO) && indelsonly) { 
+      ret = readpt -> rckode = -13 ; 
+    } 
+
+
+     if (ultima)  { 
+       zret = fixindels(readpt, readptx) ; 
+       if (zret<0) ret = readpt -> rckode = -14 ;
+       readptx -> parent = readpt ;  // 
+       readpt = readptx ;
+       readpt -> isfix = YES ;
+       if (isdel) {
+        bigh = bighistlistu ;
+        hinfo = histinfou ;
+        htab = htableu ;
+       }
+     } 
+
+    fixbase(readpt, basewindow) ;
+
+    ivclip(readpt -> iqual, readpt -> iqual, -999, bqclip, readpt -> readlen) ;
+    if (bigh == NULL) fatalx("bad bug(bigh)\n")   ;  
+
      ++nraw ;
-
      if (ret == -33) { 
       ++rgmiss ;
      }
 
      pos = readpt -> pos ;
-     if (pos > lastpos) ret = -66 ; 
+     if (pos > lastpos) {
+      ret = -66 ; 
+//    printf("zzpos > lastpos %d %d\n", pos, lastpos) ; 
+//    printread(readpt) ;
+      break ; 
+     }
 
      rgcat = t = readpt -> rgcat = getrgcat(rgcats, rgclist, numrgc, readpt -> rgstring) ;
-     x = ranmod(100000) ; 
-     if (x == -1) printf("zzx: %d %s\n", t, readpt -> rgstring) ;
+     
      if (t<0) {
-//    if (badrg < 100) printf("zzwarn: %s\n", readpt -> rgstring) ; 
-      ++badrg ;
+      if (badrg < 100) printf("zzwarn: %s\n", readpt -> rgstring) ; 
+      ++badrg ; 
       ret = -8 ; 
      }
-     if (ret>=0) { 
-      t = indxstring(badrglist, nbadrg, readpt -> rgstring) ; 
-      if (x == -1) printf("zzx2: %d %d %50ss %d\n", t, nbadrg, readpt -> rgstring, rgcat) ;
-      if (t>=0) {
-//    if (badrg < 100) printf("zzwarn2: %s\n", readpt -> rgstring) ; 
-      ++badrg ;
-      ret = -11 ; 
-     }} 
-     if ((ret>=0) && (nbadstacklist>0)) {
-      t = findfirst(badstacklist, nbadstacklist, rgcat) ;
-      if (t>=0) {
-//     if (badrg < 100) printf("zzwarn2: %s\n", readpt -> rgstring) ; 
-       ++badrg ;
-       ret = -11 ; 
-     }} 
 
      if (ret > 0) { 
       rckode = readpt -> rckode ; 
       if (rckode < -900) readpt -> rckode = rckode = checkread(readpt) ;
       if (rckode < 0) ret = rckode ; 
       if (keepdup && (rckode == -7)) ret = 2 ;
+     }
+
+     if ((ultima == NO) && isdel) {
+      ret = -1 ;
      }
          
      if (ret<0) { 
@@ -1948,8 +1953,6 @@ int countsam(int ***countarr, double ***errstack, int *postable, int firstsnp, i
      if (verbose) printf("zz %d\n", ret) ;
      ipop = readpt -> ipop ;
      ++nread ; 
-//   if (nread>100) fatalx("enough!\n") ;
-
       
      ypmd = readpt -> pmdscore ; 
      if (usedamage) addpmdhist(ipop, readpt -> pmdscore) ;
@@ -1967,9 +1970,10 @@ int countsam(int ***countarr, double ***errstack, int *postable, int firstsnp, i
      writerc(readpt -> readbuff, ret, ypmd) ;
      if (ret < 0) continue ; 
 
+     mq = MIN(readpt -> mapq, hd1)  ; 
      for (k=0; k < readpt -> readlen ; ++k) { 
       pp = readpt -> pos + k ;
-      if (verbose) printf("zzk %d %c %c\n", pp, readpt -> refseq[k], readpt -> seq[k]) ;
+      if (verbose) printf("zzk %d %x \n", pp, readpt -> refseq[k], readpt -> seq[k], topheap()) ;
       if (islower(readpt -> refseq[k])) continue ;
 // not target
       cseq = toupper(readpt -> seq[k]) ;        
@@ -2006,21 +2010,16 @@ int countsam(int ***countarr, double ***errstack, int *postable, int firstsnp, i
 
       verbose = NO ; 
 
-      if (verbose) {
-        printf("%20s  %c %s ", cupt -> ID,  cseq, cupt -> alleles) ; 
-        printf("bq: %d\n", readpt -> iqual[k]) ; 
-        printread(readpt) ; 
-        printnl() ;
-      }
-
       bkode = 1 ; 
+      tt = 1 ;
       tt = isgoodhist(readpt, k,  cupt, cseq, kktype) ;
-// side effect set aftrue
       if (tt>=1) ++nghgood ; else ++nghbad ; 
+      fflush(stdout) ;
       addkbhist(bkode, 1) ;
 
       verbose = NO ;  
       if (tt<=0) continue ;
+
 
       x = countarr[tsnp][ipop][refmatch]   ;
       if (x==0) errstack[tsnp][ipop][refmatch] = cupt -> aftrue ;  // defensive programming
@@ -2028,7 +2027,7 @@ int countsam(int ***countarr, double ***errstack, int *postable, int firstsnp, i
       x = countarr[tsnp][ipop][refmatch]   ;
       t2 = ranmod(x) ; 
       if (t2==0) errstack[tsnp][ipop][refmatch] = cupt -> aftrue ; 
-// srandard trick to randomlu pick item in list 
+// standard trick to randomlu pick item in list 
       ++rvcount[mq][refmatch] ; 
      }
     }
@@ -2036,13 +2035,6 @@ int countsam(int ***countarr, double ***errstack, int *postable, int firstsnp, i
    pclose(samstream) ;
    printf("triallelic: %d\n", ntri) ;
    printf("rawreads: %d\n", nraw) ;
-//   printf("cestg: %ld cestb: %ld\n", numcestg, numcestb) ;
-
-/**
-   for (k=-10; k<=10; ++k) { 
-    printf("zzcest %d %d\n", k, cestc[k]) ; 
-   }
-*/
 
    if (nraw==0) printf("*** no data... database problem? ***\n") ;
    fflush(stdout) ;
@@ -2109,6 +2101,7 @@ void calccount(int ***countarr, double *** errstack, int firstsnp, int lastsnp)
   callsam() ;
   n = countsam(countarr, errstack, postable, firstsnp, lastsnp) ; 
   printf("reg: %s  reads: %d\n", regname, n) ;
+  fflush(stdout) ; 
 
   for (k=0; k < lensnp; ++k) { 
    if (printcount == NO) break ;
@@ -2414,11 +2407,27 @@ void zalh(int hd1, int hd2, int hd3, int hd4, int ncats)
     }
   }
 }
+
+void zalhu(int hd1, int hd2, int hd3, int hd4, int ncats)  
+{
+    int a1, a2, a3 ;  
+    ZALLOC(htableu, hd1, int ****) ;  
+    for (a1=0; a1<hd1; ++a1) { 
+     ZALLOC(htableu[a1], hd2, int ***) ;  
+     for (a2=0; a2<hd2; ++a2)  { 
+      ZALLOC(htableu[a1][a2], hd3, int **) ;  
+      for (a3=0; a3<hd3; ++a3)  { 
+        htableu[a1][a2][a3] = initarray_2Dint(hd4, ncats, -1) ;
+     } 
+    }
+  }
+}
+
+
 void clearhists(HISTS *hpt) 
 {
  hpt -> mq = hpt -> bq = hpt -> strand = -1 ; 
  hpt -> pp = -9999 ;   
- ivclear(hpt -> flag, -1, 6) ;
  hpt -> ignore = NO ;
  hpt -> hitcount = 0 ;
 }
@@ -2443,7 +2452,6 @@ void printc(int *perrhist, int *pcovhist, int n)
   double y1, y2 ; 
 
   if (doprintc == NO) return ; 
-  
   maxn = 0 ;
   for (j = 1; j<n; ++j) { 
    if (perrhist[j] > 0) maxn = j ; 
@@ -2471,33 +2479,34 @@ void printc(int *perrhist, int *pcovhist, int n)
 void long2hists(HISTS *hpt, long *a, int ncols) 
 {
   double ww[6] ;  
+  long *aa ; 
+  int k ;
 
   hpt -> mq = a[0] ; 
   hpt -> bq = a[1] ; 
   hpt -> strand = a[2] ; 
   hpt -> pp = a[3] ; 
 
-  copylarr(a+4, hpt -> hist, 16) ;
+  aa = a+4 ;
+  for (k=0; k<16; ++k) { 
+   hpt -> hist[k] = aa[k] ;   
+  }
 
-  return ;  
-  if (ncols <=20) return ;
-  floatitl(ww,  a+20, 6) ;
-  vst(hpt -> erate, ww, 1.0e-6, 6) ; 
-
-  floatitl(ww,  a+26, 2) ;
-  vst(hpt -> deamin, ww, 1.0e-6, 2) ; 
 }
 
 void hists2long(HISTS *hpt, long *a) 
 {
   double ww[6] ; 
+  int k ;
   a[0] = hpt -> mq  ;
   a[1] = hpt -> bq  ;
   a[2] = hpt -> strand  ;
   a[3] = hpt -> pp  ;
 
-  vst(ww, hpt -> erate, 1.0e6, 6) ;
-  fixitl(a, hpt -> erate, 6) ;
+  for (k=0; k<16; ++k) { 
+   a[k] = hpt -> hist[k]  ;   
+  }
+
 
 }
 void printrkh() 
@@ -2524,30 +2533,37 @@ void printrkh()
 
 void writerc(char *buff, int ret, double pmdscore) 
 {
-/** 
- -197   rgstring unknown   
- -155   excessively long read   
- -133    No RG group but should be 
- -122    read position < 0 
- -109    Can't determine population from RG string
- -77     qmmode check fails 
- -66     read past last position in snp array 
- -11     RG in badrglist 
- -10     paired read set but not pair 
- -8      rggroup not found
- -7      Dup read
- -5      No pulldown SNP covered by read
- -4      pmdscore out of range
- -3      MQ out of range
- -2      bad read length 
-  1      Read OK 
+/**
+      -197, "rgstring unknown"
+      -166,"Read past last position in SNP array"
+      -155, "excessively long read"
+      -133, "No RG group but should be "
+      -97, "rgstring unknown"
+      -66,"Read past last position in SNP array"
+      -55, "excessively long read"
+      -33, "No RG group but should be "
+      -23, "Missing histogram"   
+      -14, "Cigar has unsupported character I/D at end"
+      -13, "No indel (indelonly set)"
+      -12, "Paired read set but not pair"
+      -11, "rgstring in badrglist"
+      -10, "Read length too long" 
+      -9, "Read length too short" 
+      -8, "RG group not in list"
+      -7, "Duplicate read"
+      -6, "No damage score and usedamage: YES"
+      -5, "No pulldown SNP covered by read"
+      -4, "PMD score out of range"
+      -3, "MQ out of range"
+      -1, "Cigar string => indels"
+      -2, "Bad read length" 
+      1, "Read OK" 
+      2, "Duplicate read bui keepdup set" 
 */
 
      if (ret > -400) addkhist(ret, 1) ;
 
-     if (outbam == NULL) return ; 
-     if (onlygoodout && (ret < 0)) return ; 
-     ++nrecout ; 
+     return ; 
 }
 
 void pxg(SNP *cupt, int *count, int g, int gadapt) 
@@ -2851,8 +2867,32 @@ jackcontam(int **chromcontam)
 
 }
 
+//  should probably be in file histinfo.c 
+int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)  
+{
 
-int  getadaptinfo(HISTINFO ***phist, char *iname)  
+  char ss[MAXSTR] ; 
+  int n ; 
+  int nrows, ncols ;    
+  int  a, b, j, k, x, aa, bb, bx, kk, s, t, pp, pp99, px, jj, tnum ; 
+  int a1, a2, a3, a4 ;  
+  int  b0, b1, b2, b3, b4, uu[4] ;  
+  int maxx, len, r, c, bqlen  ; 
+  double y, y1, y2, y3, y4 ; 
+  int mq, bq, kill[4] ; 
+  long j2[2][16],lx, ls[4], ltot, lll ;
+  double xs[4], ydiag ;
+  double ynum, yden ;
+  double *bcqprob ; 
+  double time1, time2 ; 
+  char *bamtemp ;
+
+
+  long **data ; 
+  double **xx ;  
+ 
+  HISTINFO *hipt ;
+int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)  
 {
 
   char ss[MAXSTR] ; 
@@ -2884,7 +2924,10 @@ int  getadaptinfo(HISTINFO ***phist, char *iname)
   
   long *ww, *w1, *w2  ;
   HISTS *histpt, *h1pt, *h2pt, *hpt, *hpx ; 
+  int ***** htab ; 
 
+
+  printmem("getadapt") ;
   if (iname == NULL) return -1 ;
   time1 = cputime(1) ;
   n = getfline(ss, iname, MAXSTR) ; 
@@ -2933,7 +2976,16 @@ int  getadaptinfo(HISTINFO ***phist, char *iname)
   hd2 = maxbq + 1 ;
   hd3 = 2 ;  
   hd4 = maxx+1  ;
-  zalh(hd1, hd2, hd3, hd4, numrgcats) ;  
+  if (ultmode == 0) {
+   printmem("zalh") ;
+   zalh(hd1, hd2, hd3, hd4, numrgcats) ;  
+   printmem("zalhx") ;
+   htab = htable ;
+  }
+  if (ultmode == 1) {
+   zalhu(hd1, hd2, hd3, hd4, numrgcats) ;  
+   htab = htableu ;
+  }
 
   printf("hd dimensions %d %d %d %d\n", hd1, hd2, hd3, hd4) ;
   fflush(stdout) ;
@@ -2945,19 +2997,27 @@ int  getadaptinfo(HISTINFO ***phist, char *iname)
     hipt = histinfo[k] ; 
     hipt -> maxmq = hipt -> maxbq = -1 ;
     hipt -> nump = nump ;
-    hipt -> rgcat = k ;  
     hipt -> sampname = strdup(sampname) ; 
     hipt -> bamname = strdup(bamname) ; 
     hipt -> bighistlen = 0 ;
+    hipt -> rgcat = k ; 
+    hipt -> isfix = ultmode ;
    }
 
 
 
     bighistlen = nrows ;
-    ZALLOC(bighistlist, numrgcats, HISTS **) ;
+    if (ultmode == 0) {
+     ZALLOC(bighistlist, numrgcats, HISTS **) ;
+     bigh = bighistlist ;
+    } 
+    if (ultmode == 1) {
+     ZALLOC(bighistlistu, numrgcats, HISTS **) ;
+     bigh = bighistlistu ;
+    } 
     for (j=0; j<numrgcats; ++j) { 
-     ZALLOC(bighistlist[j], bighistlen, HISTS *) ;
-     bighist = bighistlist[j] ; 
+     ZALLOC(bigh[j], bighistlen, HISTS *) ;
+     bighist = bigh[j] ; 
      for (k = 0; k< bighistlen; ++k) { 
       ZALLOC(bighist[k], 1, HISTS) ; 
       histpt = bighist[k] ; 
@@ -2970,12 +3030,13 @@ int  getadaptinfo(HISTINFO ***phist, char *iname)
     ZALLOC(bglen, numrgcats, int) ;  
 
     ltot = 0 ; 
+    
     for (k=0; k<nrows; ++k) { 
      j = rgnum(data[k], ncols) ;
      if (j>=numrgcats) fatalx("rgnum overflow\n") ; 
      
      hipt = histinfo[j] ; 
-     bighist = bighistlist[j] ;   
+     bighist = bigh[j] ;   
      t = bglen[j] ;
      ++bglen[j] ; 
      hipt -> bighistlen = bglen[j] ; 
@@ -2994,15 +3055,18 @@ int  getadaptinfo(HISTINFO ***phist, char *iname)
      a3 = histpt -> strand ; 
      a4 = histpt -> pp ; 
      x =  ptoa(a4, nump) ; 
-     htable[a1][a2][a3][x][j] = t ; 
+     htab[a1][a2][a3][x][j] = t ; 
    }
+
+  printmem("htabx") ;
   
+/**
    bqlen = 4*(maxbq+1) ; 
    ZALLOC(bcqprob, bqlen, double) ;      
 
    for (j=0; j<numrgcats; ++j) { 
      hipt = histinfo[j] ; 
-     bighist = bighistlist[j] ;   
+     bighist = bigh[j] ;   
      len = hipt -> bighistlen ; 
      for (a1=0; a1 <= maxmq; ++a1) { 
       for (a3 =0; a3<2; ++a3) { 
@@ -3024,25 +3088,13 @@ int  getadaptinfo(HISTINFO ***phist, char *iname)
         }
  
 
-        vsp(bcqprob, bcqprob, 1.0, bqlen) ;  // flatten (too severe?) 
-        bal1(bcqprob, bqlen) ; 
-        for (a2=0; a2<=maxbq; ++a2) { 
-         t =  htable[a1][a2][a3][x][j]  ; 
-         if (t<0) continue ; 
-         bq = a2 ; 
-         histpt =  bighist[t] ; 
-          for (c=0; c<4; ++c) { 
-           histpt -> bcprob[4*r+c] = bcqprob[4*bq+c] ;             
-          }
-        }
 
-
-       } 
-
-    }}}
+    }}}}
 
 
    }
+
+*/
 
    free(bglen) ;
    free2Dlong(&data, nrows) ;
@@ -3051,8 +3103,221 @@ int  getadaptinfo(HISTINFO ***phist, char *iname)
 
   time2 = cputime(1) ; 
   printf("getadaptinfo time: %9.3f\n", time2-time1) ;
+
+  printmem("getadaptx") ; 
   return numrgcats ; 
 }
+
+  static HISTINFO **histinfo ; 
+
+
+  int nsplit, maxff=30 ; 
+  char *spt[10] ;
+  
+  long *ww, *w1, *w2  ;
+  HISTS *histpt, *h1pt, *h2pt, *hpt, *hpx ; 
+  int ***** htab ; 
+
+
+  printmem("getadapt") ;
+  if (iname == NULL) return -1 ;
+  time1 = cputime(1) ;
+  n = getfline(ss, iname, MAXSTR) ; 
+
+  nrows = numlines(iname) ;  
+  ncols = numcolsq(iname)  ; 
+
+  if (ncols <= 0) fatalx("histfilename: %s appears empty!\n", iname) ;
+
+  xx = initarray_2Ddouble(ncols, nrows, 0) ; 
+  nrows = getxxq(xx, nrows, ncols, iname) ;  
+
+  data = initarray_2Dlong(nrows, ncols, 0) ; 
+  for (a=0; a<nrows; ++a) { 
+   for (b=0; b < ncols; ++b) { 
+    data[a][b] = lrint(xx[b][a]) ;
+   }
+  }
+  printf("## %s :: %s\n", iname, ss) ;
+  free2D(&xx, ncols) ;
+
+  maxmq = 50, bq = 50, nump = 10 ; // nump is number of special cols at start and end of read
+  sampname = strdup("???") ;  
+  bamtemp  = strdup("???") ; 
+  numrgcats = 1 ;
+
+  nsplit = splitup(ss, spt, maxff) ;  
+  t = strcmp(spt[0], "###globals") ;
+  if (t==0) {
+   maxmq = atoi(spt[1]) ;
+   maxbq = atoi(spt[2]) ;
+   nump = atoi(spt[4]) ; 
+   sampname = strdup(spt[6]) ;
+   bamtemp = strdup(spt[8]) ;
+   if (ncols>20) numrgcats = atoi(spt[nsplit-1]) ;
+  }
+  else { 
+   printf ("header missing! (defaults applied)") ;
+  } 
+
+  if (bamname == NULL) bamname = strdup(bamtemp) ;
+
+  printf("numrgcats (getadapt): %d\n", numrgcats) ;  
+  fflush(stdout) ; 
+  maxx = 2*nump ; 
+  hd1 = maxmq + 1 ; 
+  hd2 = maxbq + 1 ;
+  hd3 = 2 ;  
+  hd4 = maxx+1  ;
+  if (ultmode == 0) {
+   printmem("zalh") ;
+   zalh(hd1, hd2, hd3, hd4, numrgcats) ;  
+   printmem("zalhx") ;
+   htab = htable ;
+  }
+  if (ultmode == 1) {
+   zalhu(hd1, hd2, hd3, hd4, numrgcats) ;  
+   htab = htableu ;
+  }
+
+  printf("hd dimensions %d %d %d %d\n", hd1, hd2, hd3, hd4) ;
+  fflush(stdout) ;
+
+   ZALLOC(histinfo, numrgcats, HISTINFO *) ;
+
+   for (k=0; k<numrgcats; ++k) {
+    ZALLOC(histinfo[k], 1, HISTINFO) ;
+    hipt = histinfo[k] ; 
+    hipt -> maxmq = hipt -> maxbq = -1 ;
+    hipt -> nump = nump ;
+    hipt -> sampname = strdup(sampname) ; 
+    hipt -> bamname = strdup(bamname) ; 
+    hipt -> bighistlen = 0 ;
+    hipt -> rgcat = k ; 
+    hipt -> isfix = ultmode ;
+   }
+
+    ZALLOC(bglen, numrgcats, int) ;  
+
+
+    bighistlen = nrows ;
+     
+    if (ultmode == 0) {
+     ZALLOC(bighistlist, numrgcats, HISTS **) ;
+     bigh = bighistlist ;
+    } 
+    if (ultmode == 1) {
+     ZALLOC(bighistlistu, numrgcats, HISTS **) ;
+     bigh = bighistlistu ;
+    } 
+
+    for (k=0; k<nrows; ++k) { 
+     j = rgnum(data[k], ncols) ;
+     if (j>=numrgcats) fatalx("rgnum overflow\n") ; 
+     ++bglen[j] ;
+    }
+     
+    for (j=0; j<numrgcats; ++j) { 
+     ZALLOC(bigh[j], bglen[j], HISTS *) ;
+     bighist = bigh[j] ; 
+     for (k = 0; k< bglen[j]; ++k) { 
+      ZALLOC(bighist[k], 1, HISTS) ; 
+      histpt = bighist[k] ; 
+      clearhists(histpt) ;
+      hipt = histinfo[j] ; 
+      hipt -> bighistlen = bglen[j] ; 
+     }
+     sprintf(ss, "hists %d loaded\n", j) ;
+     printmem(ss) ;
+    } 
+
+
+    maxmq = maxbq = 0 ; 
+
+    ltot = 0 ; 
+    ivzero(bglen, numrgcats) ;
+    
+    for (k=0; k<nrows; ++k) { 
+     j = rgnum(data[k], ncols) ;
+     if (j>=numrgcats) fatalx("rgnum overflow\n") ; 
+     
+     hipt = histinfo[j] ; 
+     strcpy(hipt -> deaminbases, "CGCG") ; 
+     bighist = bigh[j] ;   
+     t = bglen[j] ;
+     histpt = bighist[t] ;  
+     long2hists(histpt, data[k], ncols) ;  // 
+     ++bglen[j] ;
+     a1 = histpt -> mq ; 
+     a2 = histpt -> bq ; 
+     hipt -> maxmq = MAX(hipt -> maxmq, a1) ;
+     hipt -> maxbq = MAX(hipt -> maxbq, a2) ;
+     if (a1>=hd1) fatalx("overflow 1 %d %d\n", a1, hd1) ;
+     if (a2>=hd2) fatalx("overflow 2 %d %d\n", a2, hd2) ;
+     maxmq = MAX(maxmq, a1) ;
+     maxbq = MAX(maxbq, a2) ;
+     a3 = histpt -> strand ; 
+     a4 = histpt -> pp ; 
+     x =  ptoa(a4, nump) ; 
+     htab[a1][a2][a3][x][j] = t ; 
+   }
+
+  printmem("htabx") ;
+  
+/**
+   bqlen = 4*(maxbq+1) ; 
+   ZALLOC(bcqprob, bqlen, double) ;      
+
+   for (j=0; j<numrgcats; ++j) { 
+     hipt = histinfo[j] ; 
+     bighist = bigh[j] ;   
+     len = hipt -> bighistlen ; 
+     for (a1=0; a1 <= maxmq; ++a1) { 
+      for (a3 =0; a3<2; ++a3) { 
+       for (x=0; x<=maxx; ++x) { 
+        for (r=0; r<4; ++r) {
+        vzero(bcqprob, bqlen) ;
+        tnum = 0 ;
+        for (t=0; t<len; ++t) {
+         histpt = bighist[t] ; 
+         if (a1 != histpt -> mq) continue ; 
+         if (a3 != histpt -> strand) continue ; 
+         a4 = histpt -> pp ; 
+         if (x != ptoa(a4, nump)) continue ; 
+          bq  = histpt -> bq ; 
+          for (c=0; c<4; ++c) { 
+            bcqprob[4*bq+c] += (double) histpt -> hist[4*r+c] ;  // r is fixed here 
+          }
+          ++tnum ; 
+        }
+ 
+
+
+    }}}}
+
+
+   }
+
+*/
+
+   free(bglen) ;
+   free2Dlong(&data, nrows) ;
+
+   *phist = histinfo ;
+
+  time2 = cputime(1) ; 
+  printf("getadaptinfo time: %9.3f\n", time2-time1) ;
+
+  printmem("getadaptx") ; 
+  return numrgcats ; 
+}
+
+
+
+
+
+
+
 
 void clearkh(KINFO *kpt) 
 {
@@ -3156,6 +3421,7 @@ void addkhist(int kode, int val)
   if (tkode >= ilen) fatalx("(addkhist) overflow\n") ;
   if (tkode < 0 ) fatalx("(addkhist) underflow\n") ;
   ++ncall ;
+
   if (ncall == 1) {
 
    ZALLOC(windex, ilen, int) ; 
@@ -3164,35 +3430,37 @@ void addkhist(int kode, int val)
 
    x = 0 ; 
    loadkh(khlist, index, x, -197, "rgstring unknown") ;  ++x ; 
+   loadkh(khlist, index, x, -166,"read past last position in SNP array") ; ++x ; 
    loadkh(khlist, index, x, -155, "excessively long read") ;  ++x ;
    loadkh(khlist, index, x, -133, "No RG group but should be ") ;  ++x ;
-   loadkh(khlist, index, x, -166,"Read past last position in SNP array") ; ++x ; 
-   loadkh(khlist, index, x, -97, "rgstring unknown") ;  ++x ; 
-   loadkh(khlist, index, x, -55, "excessively long read") ;  ++x ;
-   loadkh(khlist, index, x, -33, "No RG group but should be ") ;  ++x ;
-// defensive programming;  some kodes have 100 subtracted.  Should clean this up
+   loadkh(khlist, index, x, -109, "Can't determine population from RG string") ; ++x ; 
    loadkh(khlist, index, x, -97, "rgstring unknown") ;  ++x ; 
    loadkh(khlist, index, x, -66,"Read past last position in SNP array") ; ++x ; 
    loadkh(khlist, index, x, -55, "excessively long read") ;  ++x ;
+   loadkh(khlist, index, x, -33, "No RG group but should be ") ;  ++x ;
+// defensive programming;  some kodes have 100 subtracted.  Should clean this up
    loadkh(khlist, index, x, -23, "RG category had empty histogram") ;  ++x ; 
+   loadkh(khlist, index, x, -15, "Weird Cigar\n") ;  ++x ; 
+   loadkh(khlist, index, x, -14, "Cigar has unsupported character or I/D at end") ; ++x ; 
+   loadkh(khlist, index, x, -13, "No indel (indelsonly set)") ; ++x ; 
    loadkh(khlist, index, x, -12, "Paired read set but not pair") ;  ++x ; 
-   loadkh(khlist, index, x, -11, "rgstring in badrglist or badstacklist") ; ++x ; 
-   loadkh(khlist, index, x, -9,  "Read length too short" ) ; ++x ; 
+   loadkh(khlist, index, x, -11, "rgstring in badrglist") ; ++x ; 
    loadkh(khlist, index, x, -10, "Read length too long" ) ; ++x ; 
-   loadkh(khlist, index, x, -8,  "RG group not in list") ; ++x ; 
+   loadkh(khlist, index, x, -9,  "Read length too short" ) ; ++x ; 
+   loadkh(khlist, index, x, -8,  "RG group not in RG list") ; ++x ; 
    loadkh(khlist, index, x, -7,  "Duplicate read") ; ++x ; 
-   loadkh(khlist, index, x, -6,  "No damage score and usedamage: YES") ; ++x ; 
+   loadkh(khlist, index, x, -6,  "MQ hi: out of range") ; ++x ; 
    loadkh(khlist, index, x, -5,  "No pulldown SNP covered by read") ; ++x ; 
    loadkh(khlist, index, x, -4,  "PMD score out of range") ; ++x ; 
-   loadkh(khlist, index, x, -3,  "MQ  out of range") ; ++x ; 
-   loadkh(khlist, index, x, -1,  "Cigar string => indels") ; ++x ; 
+   loadkh(khlist, index, x, -3,  "MQ lo: out of range") ; ++x ; 
    loadkh(khlist, index, x, -2,  "Bad read length" ) ; ++x ; 
+   loadkh(khlist, index, x, -1,  "Cigar string => indels") ; ++x ; 
    loadkh(khlist, index, x,  1,  "Read OK" ) ; ++x ; 
-   loadkh(khlist, index, x,  2,  "Duplicate read bui keepdup set" ) ; ++x ; 
    khlen = x ; 
  }
+
  x = index[kode] ; 
- if (x<0) fatalx("(addkhist) unknown kode\n") ; 
+ if (x<0) fatalx("(addkhist) unknown kode %d\n", kode) ; 
  khlist[x] -> hist += val ;
 
 }
@@ -3290,5 +3558,19 @@ void loadcadj(double ****adjfac,  char *cadjname)
   copyarr(ww, adjfac[jj][ss][a], 4) ;
  }
  free2D(&xx, 7) ;
+}
+
+void printmem(char *tag) 
+{
+
+  double ymem ; 
+
+  if (printmemory == NO) return ;
+  ymem = calcmem(1)/1.0e6 ; 
+
+  printf("memory: %s %9.3f\n", tag, ymem) ; 
+  fflush(stdout) ;
+
+
 }
 

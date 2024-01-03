@@ -20,7 +20,6 @@ extern char *regstring ;
 extern int  reglen ;
 extern int pmdoff ;
 
-extern int *****htable ; 
 
 extern int pulldownmode ; // might be pullad
 
@@ -276,7 +275,7 @@ double pmd_single(READ *readpt, int pmdoff)
   return yscore ;
 
 }
-double pmd_half(READ *readpt, char *polys, char *cpgs) 
+double pmd_half(READ *readpt, char *polys, char *cpgs, int *****htab) 
 {
 
   int qual, k, len, pos, pp, dis, mtch, *rdist, *match ;
@@ -286,6 +285,7 @@ double pmd_half(READ *readpt, char *polys, char *cpgs)
   static long ncall = 0 ; 
 
   char *poly, *cpg ; 
+
 
   ++ncall ; 
   len = readpt -> readlen ;
@@ -365,10 +365,34 @@ int skat(char ca, char cb)
 
 
 }
-double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *polys, char *cpgs) 
+
+double deaminf(HISTS *hpt, double ap, double bp, int kcat) 
+{
+  int r, c; 
+  double y1, y2 ; 
+  if (kcat < 0) return 0.5 ;
+
+  if (kcat == 0) { 
+    r = 1 ; c = 3 ; 
+  }
+
+  if (kcat == 1) { 
+    r = 2 ; c = 0 ; 
+  }
+  if (kcat > 1) fatalx("bad bug\n") ;
+
+  y1 = hpt -> hist[4*r+c] + ap ; 
+  y2 = hpt -> hist[4*r+r] + bp ;
+  if (verbose) printf("zzdeaminf %9.3f %9.3f %d\n", y1, y2, intsum(hpt -> hist, 16)) ;
+  return  y1/(y1+y2) ;
+
+}
+
+double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *polys, char *cpgs, int *****htab) 
 {
 
   int t, qual, i, j, k, x, len,  pos, pp ;
+  int t0, t1 ;
   char rbase, cseq, cref ;
   double yscore = 0.0, y1, y2 ;
   int rcat, kcat ; 
@@ -377,6 +401,7 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
 
   int maxmq, maxbq, mq, bq, strand, readedge ; 
   static long ncall = 0 ; 
+  static double aprior, bprior ; 
 
   char *poly, *cpg ; 
 
@@ -391,6 +416,11 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
   if (rcat<0) return yscore ;
 
   ++ncall ;
+
+  if (ncall==1) { 
+   bpars(&aprior, &bprior, 0.01, 0.01*0.01) ; 
+   printf("beta prior for deamination prob: %9.3f %9.3f\n", aprior, bprior) ;
+  }
 
   bighist = bighistlist[rcat] ;
   hinfo = histinfo[rcat] ; 
@@ -407,14 +437,14 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
    cref = readpt -> refseq[k] ;
    cseq = readpt -> seq[k] ; 
 
-   if (verbose) printf("zzp %d %c\n", k, poly[k]) ;
+   if (verbose) printf("zzpnick %d %c\n", k, poly[k]) ;
    if (poly[k] == '1') continue ;
 
    cref = toupper(cref) ; 
    cseq = toupper(cseq) ; 
 
    kcat = skat(cref, cseq) ; 
-   if (verbose) printf("zzsk %d \n", kcat) ;
+   if (verbose) printf("zzsk %d %c %c\n", kcat, cref, cseq) ;
 
   if (kcat < 0) continue ; 
    
@@ -428,28 +458,49 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
    else {
     pp = -(j+1) ;
   }
-  if (abs(pp) > readedge) continue ;  // we don't score interior of read 
+  
    x = ptoa(pp, readedge) ; 
-   t = htable[mq][bq][strand][x][rcat] ;
+   if (x<0) continue ; // interior of read
+   t = htab[mq][bq][strand][x][rcat] ;
    if (t<0) continue ; 
    hpt = bighist[t] ;
 
-   x = ptoa(99, readedge) ; 
-   t = htable[mq][bq][strand][x][rcat] ;
-   if (t<0) continue ; 
-   hpt0 = bighist[t] ;
+   if (hpt == NULL) {  
+    t = 40400 ; 
+    hpt = bighist[t] ;  
+    printf("zzqtab %d %x :", t, hpt) ; 
+    printf(" %d %d %d %d\n", mq, bq, strand, x) ;
+    printf("qbug %d %d %d %d %d\n", t, hpt -> mq, hpt -> bq, hpt -> strand, hpt -> pp) ; 
+    printread(readpt) ;
+    fflush(stdout) ;
+    fatalx("bug\n") ;
+   }
 
-   y1 = hpt -> deamin[kcat] ; 
-   y2 = hpt0 -> deamin[kcat] ; 
+   x = ptoa(99, readedge) ; 
+   t0 = htab[mq][bq][strand][x][rcat] ;
+   if (t0<0) continue ; 
+   hpt0 = bighist[t0] ;
+
+   if (hpt == hpt0) continue ;
+
+
+  y1 = deaminf(hpt, aprior, bprior, kcat) ;
+  y2 = deaminf(hpt0, aprior, bprior, kcat) ;
 
    if (cseq == cref) { 
     y1 = 1.0 - y1 ;
     y2 = 1.0 - y2 ;
    }
+
+   if (y1==0.0) fatalx("pmdbug3\n") ; 
+   if (y2==0.0) fatalx("pmdbug4\n") ; 
+
    yscore += log(y1/y2) ; 
    if (verbose) { 
     printf("zzpmd %d %d %d %d ", mq, bq, strand, pp) ; 
     printf(" %c %c ", cref, cseq) ; 
+    printf(" %9.3f", y1) ;
+    printf(" %9.3f", y2) ;
     printf(" %9.3f", log(y1/y2)) ;
     printnl() ;
    }
@@ -590,7 +641,7 @@ void printpmdhist()
   y1 = pmdmoments[ipop][1] ; 
   y2 = pmdmoments[ipop][2] ; 
 
-  y0 += 1.0e-20 ;
+  y0 += 1.0e-10 ;
 
   ymean = y1/y0 ;
   y2 -= y0*ymean*ymean ; 

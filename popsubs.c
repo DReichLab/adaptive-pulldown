@@ -8,6 +8,7 @@
 #include <getpars.h>
 #include "popsubs.h"
 #include "nicksam.h"
+#include "cigsubs.h"
 
 #define MAXSTR 4000 
 #define MAXFF 100
@@ -23,7 +24,8 @@ extern char *dlist ;
 extern int *threshlo, *threshhi, *quallo ;
 extern int neanpop, xwpop, npops ;
 extern int printtable ;
-extern int rgcounts ;
+ 
+static int striprc = NO ;
 
 
 static char ***bonetable ;
@@ -60,6 +62,7 @@ static int maxbadrgs = MAXBADRGS ;
 static char  *badrgs[MAXBADRGS] ;
 static int nopoplist = NO ;
 static int *rghits ; 
+static int postarget = -9999999 ;
 
 static long normalreads = 0, longreads = 0 ;
 
@@ -74,13 +77,13 @@ void printbadrgs()
   }
 }
 
-void printrghit(int *rgcounts) 
+void printrghit() 
 {
   int k, t ;
 
   for (k=0; k<numrg; ++k) { 
    t = rgpops[k] ; 
-   printf("rghits: %20s %20s %d\n", rgclist[k], poplist[t], rgcounts[k]) ;
+   printf("rghits: %20s %20s %d\n", rgclist[k], poplist[t], rghits[k]) ;
   }
 
 }
@@ -469,6 +472,12 @@ return "????" ;
 
 }
 
+void setrcstrip(int mode)  
+{
+
+ striprc = mode ;  
+
+} 
 
 int checkag(int *aa, int len) 
 // AG or TC forbidden
@@ -919,6 +928,7 @@ int whichpop(char *rgs)
     }
     return -2 ;
    }
+   ++rghits[t] ;
    return rgpops[t] ;
 }
 
@@ -1000,7 +1010,7 @@ int rcindex(char **spt, int nsplit)
 
   for (x=nsplit-1; x>=0 ; --x) { 
    t = strncmp(spt[x], "RC:Z:", 5) ;
-   if (t==0) return x ;
+   if (t==0) return x ;  
   }
 
   return -1 ; 
@@ -1077,8 +1087,8 @@ int getreadfnorg(READ *readpt, FILE *fff)
  char *spt[MAXFF]  ;
  int nsplit ;
  int  t, ipop, x, xlo, xhi ;
- char *reg, c1, c2, *s1, *s2 ; 
- int pos, len, k ;
+ char *reg, c1, c2, *s1, *s2, *rcpt ; 
+ int pos, len, lenx, k ;
  char  pop[MAXLEN] ;
  char bigb[HUGELEN] ; 
  static int nbug = 0 ;
@@ -1087,6 +1097,7 @@ int getreadfnorg(READ *readpt, FILE *fff)
  char xpt[12][MAXLEN] ;
  int ret ;  
  static long rgmiss = 0, ncall = 0 ;
+ char sss[10] ;
 
   line[MAXSTR] = '\0' ;
   cleanread(readpt) ;
@@ -1108,10 +1119,14 @@ int getreadfnorg(READ *readpt, FILE *fff)
    striptrail(line, CNL) ;
    striptrail(line, CTAB) ;
 
-   strcpy(readlinebuff, line) ; 
-   readpt -> readbuff = readlinebuff ;
 
-   nsplit = splitupxbuff(line, spt, MAXFF, CTAB, bigb, HUGELEN) ; 
+   strcpy(readlinebuff, line) ; 
+   
+   readpt -> readbuff = readlinebuff ;
+   t = strlen(readlinebuff) ;
+// if (ncall < 100) printf("zzz %d %d %s\n", ncall, t, readlinebuff) ; ;
+
+   nsplit = splitupxbuff(readlinebuff, spt, MAXFF, CTAB, bigb, HUGELEN) ; 
 //   printf("zzsplit: %d %d %s\n", nsplit, MAXFF, spt[nsplit-1]) ; 
 //  printf("line: %s\n", line) ;
 
@@ -1141,7 +1156,7 @@ int getreadfnorg(READ *readpt, FILE *fff)
     fixrgstring(readpt -> rgstring) ;
    }
 
-   len = strlen(xpt[10]) ;        
+   lenx = len = strlen(xpt[10]) ;        
    if (len >= MAXLEN) fatalx("bad read\n") ;
    strcpy(readpt -> qual , xpt[10]) ;
 
@@ -1159,7 +1174,6 @@ int getreadfnorg(READ *readpt, FILE *fff)
 
    strcpy(readpt -> seq , xpt[9]) ;
    mkqual(readpt -> iqual, readpt -> qual, len) ;
-
 
    if (strstr(readpt -> rgstring, "unknown") != NULL)  { 
      return -97 ;
@@ -1181,6 +1195,7 @@ int getreadfnorg(READ *readpt, FILE *fff)
    else { 
     sscanf(spt[x] + 5 , "%ld", &readpt -> rckode) ;
    }
+   if (striprc) readpt -> pmdscore = readpt -> rckode = -999 ;
 
    xhi = nsplit -1 ; 
 
@@ -1202,6 +1217,17 @@ int getreadfnorg(READ *readpt, FILE *fff)
    t = readpt -> flag & 0x400 ;  
    if (t>0) readpt -> isdup = YES ;
    pos = readpt -> pos    = atoi(xpt[3]) ;
+
+   if (readpt -> pos == postarget) { 
+    printf("zzzqqq %d %d %d\n", strlen(xpt[10]), strlen(readpt -> qual), lenx) ;
+    printf("%s\n", xpt[10]) ; 
+    printf("%s\n", readpt -> qual) ; 
+    printf("%s\n", readpt -> readbuff) ;
+    printnl() ;
+   }
+
+
+
    if (pos < 0) return -22 ; 
    readpt -> mapq   = atoi(xpt[4]) ;
    readpt -> isize  = atoi(xpt[8]) ;
@@ -1411,6 +1437,7 @@ void cleanread(READ *readpt)
   readpt -> isnean = NO ;
   readpt -> isxw = NO ;
   readpt -> isancient = NO ;
+  readpt -> isfix = NO ;
 
   readpt -> readlen = -1 ;
   readpt -> pos = readpt -> mpos = -9999999 ;
@@ -1421,6 +1448,7 @@ void cleanread(READ *readpt)
   readpt -> pmdscore = -20000 ;
   readpt -> rckode = -999 ;
   ivclear(readpt -> zz, -1, 3) ;
+  readpt -> parent = readpt ; 
 }
 void setancient(READ *readpt) 
 {
@@ -1949,8 +1977,7 @@ void printread(READ *readpt)
  printf("cigar: %s\n", readpt -> cigar) ;
  printf("mapq: %d\n", readpt -> mapq) ;
  printf("flag: %0x\n",  readpt -> flag) ;
- printf("isnean: %d\n", readpt -> isnean) ;
- printf("isxw: %d\n", readpt -> isxw) ;
+ printf("isfix: %0x\n",  readpt -> isfix) ;
  printf("samp: %s\n", readpt -> samp) ;
  printf("len:  %d\n",  readpt -> readlen) ;
  printf("seq:  %s\n",  readpt -> seq) ;
@@ -1980,17 +2007,9 @@ void printread(READ *readpt)
   }
  }
  
-
-/**
- printf("diff: ") ;
- for (i=0; i<readpt -> readlen; ++i) { 
-  printf("%1d", readpt -> diff[i]) ;
- }
-*/
- for (i=0; i<readpt -> readlen; ++i) { 
-  if ((i%10) == 0) printnl()  ;
-  printf("qual %d ", readpt -> iqual[i]) ;
- }
+ printf("qual:  %s\n",  readpt -> qual) ;
+ printf("iqual:\n") ;
+ printimat(readpt->iqual, 1, readpt -> readlen) ;
  printnl() ;
 }
 
@@ -2154,11 +2173,13 @@ int getrgcat(int *rgcats, char **rgclist, int numrgc, char *rggroup)
 {
    int t ; 
 
-   if (numrgc <= 0) return 0 ;
+// if (numrgc <= 1) return 0 ;
    if (rggroup == NULL) return -9999 ; 
-   t = strcmp(rggroup, "NONE") ; 
-   if (t==0) return -9999 ; 
 
+   t = strcmp(rggroup, "NONE") ; 
+   if (t==0) return -9990 ; 
+
+   if (rgcats == NULL) return 0 ;
    t = indxstring(rgclist, numrgc, rggroup) ;
    if (t<0) return t ; 
 
@@ -2167,3 +2188,111 @@ int getrgcat(int *rgcats, char **rgclist, int numrgc, char *rggroup)
 }
 
           
+
+void mkfname2(char *fname2, char *fname) 
+{
+  int n ; 
+  char *spt[2] ;  
+
+
+  strcpy(fname2, fname) ; 
+  n = split1(fname, spt, '.') ;
+  
+  strcpy(fname2, spt[0]) ; 
+  strcat(fname2, ":indel") ;
+ 
+  if (n>1) { 
+   strcat(fname2, "." ) ;    
+   strcat(fname2, spt[1]) ;    
+  }
+
+  freeup(spt, n) ;
+
+}
+
+int fixindels(READ *rpt, READ *rptx) 
+{
+
+ int len, t, k, zlen  ; 
+ int pos[MAXSTR] ; 
+ static long ncall = 0 ; 
+ static int nprint ; 
+ int debug = NO ; 
+
+ ++ncall ;
+
+   *rptx = *rpt ;
+
+  if (rpt -> pos ==  postarget) debug = YES ;
+
+   if (debug) printf("zzdebug!\n") ; 
+
+   t = checkcigar(rpt -> cigar) ;  
+   if (t == NO) return -3 ;
+
+   zlen = cig2pos(pos, rpt -> cigar) ; //  array <0 = miss
+   if (debug) printf("zzdebug! %d\n", zlen) ; 
+   if (zlen<0) return zlen ;
+   applycig(rptx -> seq, rpt -> seq, pos, zlen, 'N') ; 
+   applycig(rptx -> qual , rpt -> qual, pos, zlen, '!') ; 
+
+   if (debug) { 
+    printf("++++ *** ++++\n") ;
+    printread(rpt) ; 
+    printnl() ;
+    printread(rptx) ;
+   }
+
+
+
+   len = rptx -> readlen = strlen(rptx -> seq) ;
+
+  mkqual(rptx -> iqual, rptx -> qual, len) ;
+  grabreference(rptx -> rname, rptx ->pos, len, rptx -> refseq) ;
+
+/**
+  if (rpt -> cigar[1] == 'I') { 
+   ++nprint ; 
+   if (nprint<10) { 
+    printf("zzfixindels %s\n", rpt -> cigar) ;
+    printf("%s\n", rpt -> seq) ;
+    printf("%s\n", rptx -> seq) ;
+    printf("%s\n", rptx -> refseq) ;
+   }
+  }
+*/
+
+  return len ;
+
+}
+
+
+void fixbase(READ *readpt, int winlen) 
+{
+  int len, k, xlen, whalf, bmin ;  
+  int *bb, *bx, *ww ; 
+
+  if (winlen == 0) return ;
+
+  len = readpt -> readlen ;
+  xlen = len + 2*winlen + 2 ; 
+  ZALLOC(bb, xlen, int) ;
+  ivclear(bb, 999, xlen) ;  
+  bx = bb + winlen ; 
+  copyiarr(readpt -> iqual, bx, len) ;
+  whalf = winlen / 2 ; 
+  for (k = 0 ; k<len; ++k) { 
+   ww = bx + k - whalf ; 
+   ivmaxmin(ww, winlen, NULL, &bmin) ;
+   readpt -> iqual[k] = bmin ;
+  }
+  if (verbose) {
+   printf("+++++++\n") ;
+   printimat(readpt -> iqual, 1, len) ;
+   printimat(bx, 1, len) ;
+   printnl() ;
+  } 
+  free(bb) ;
+  return ; 
+}
+ 

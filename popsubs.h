@@ -1,4 +1,5 @@
 #include "nicksam.h" 
+#include "ultima.h" 
 
 
 void printbadrgs()  ;
@@ -84,7 +85,7 @@ void getpophdr(char **pophdr, char **poplist, int npops) ;
 int getfastalist(char **poplist, int npops, char *dbfile, char **rglist, int *rgpops)  ;
 int getrg(char **poplist, int npops, char *dbfile, char **rglist, int *rgpops)  ;
 int getrgj(char **rawpoplist, int npops, char *dbfile, char **rglist, int *rgpops) ;
-void printrghit(int *cnt)  ;
+void printrghit()  ;
 int mkfullpoplist(char **fullpoplist, int *f2pops, char **rawpoplist, int npops) ;
 int countg(char *uu, int nuu, int snpref, int snpvar)  ;
 int countc(char *uu, int nuu, char var, char ref)  ;
@@ -99,9 +100,14 @@ int qcpg1(int pos, char *regstring, int reglen ) ;
 int qcpg2(int pos, char *regstring, int reglen, char ca, char cb) ;
 int atop(int a, int nump)  ;
 int ptoa(int p, int nump)  ;
+void mkfname2(char *fname2, char *fname) ;
+void printhistx(int ultmode) ;
+int fixindels(READ *rpt, READ *rptx)  ;
+void fixbase(READ *readpt, int winlen)  ;
 
 char *getfaiub(int k) ;
 int isloshlass(char *pop) ;
+void setrcstrip(int mode) ;
 
 #ifndef NJPQINFO
 typedef struct {

@@ -218,6 +218,7 @@ void setpopsize(int *popsize, char **poplist, int numeg, Indiv **indivmarkers, i
 void atopchrom (char *ss, int chrom) ;
 int ptoachrom (char *ss) ;
 int strcmpreg(char *a, char *b)  ;
+int gkignore(Indiv **indivmarkers, int numindivs) ;
 
 #undef max 
 #define max(A,B)  ((A) > (B) ? (A) : (B))

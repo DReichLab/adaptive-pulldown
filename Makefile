@@ -31,9 +31,9 @@ script:
 
 TOP = ../bin 
 
-histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o $(NLIB)
-damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o pmdsubs.o $(NLIB)
-pullit:  pullit.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o geno.o $(NLIB)
+histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o cigsubs.o $(NLIB)
+damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o pmdsubs.o cigsubs.o $(NLIB)
+pullit:  pullit.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o geno.o cigsubs.o $(NLIB)
 multimerge: multimerge.o mcio.o admutils.o egsubs.o geno.o $(NLIB)
 merge_transpose: merge_transpose.o geno.o
 transpose: transpose.o geno.o

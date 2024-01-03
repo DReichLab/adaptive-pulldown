@@ -3,8 +3,7 @@
 #include  <mcio.h>
 #include  <xsearch.h>
 #include  <ranmath.h>
-
-#include "geno.h"
+#include "geno.h"  
 
 /*! \file mcio.c 
  *
@@ -160,7 +159,7 @@ getsnps (char *snpfname, SNP *** snpmarkpt, double spacing,
   int failx = 0;
 
   if (snpfname == NULL)
-    fatalx ("(getsnps) null snpname");
+    fatalx ("(getsnps) null snpname\n");
   xspace = spacing;
   nreal = getsizex (snpfname);
   if (nreal <= 0)
@@ -295,6 +294,8 @@ getsnps (char *snpfname, SNP *** snpmarkpt, double spacing,
       ("*** warning: first snp %s is number.  perhaps you are using .map format\n",
        cupt->ID);
 
+  cksnpdup(snpmarkers, numsnps) ; 
+
   return numsnps;
 }
 void cksnpdup(SNP **snpmarkers, int numsnps) 
@@ -303,8 +304,6 @@ void cksnpdup(SNP **snpmarkers, int numsnps)
  int *inda, k, j1, j2, k1, k2, t ;
  SNP *cupt1, *cupt2 ;
  int numc = 0 ;
-
- if (dupcheck == NO) return ;
 
  ZALLOC(hasha, numsnps, int) ; 
  ZALLOC(inda, numsnps, int) ; 
@@ -334,6 +333,7 @@ void cksnpdup(SNP **snpmarkers, int numsnps)
  free(hasha) ; 
  free(inda) ; 
 
+// printf("cksnpdup :: %d %d\n", numsnps, numc) ;
 
 }
 
@@ -349,23 +349,6 @@ void freesnps(SNP ***psnpmarkers, int numsnps)
  }
  free(snpm) ; 
  *psnpmarkers = NULL ; 
- clearsnpord() ;
-} 
-
-
-
-void freeinds(Indiv ***pindivmarkers, int numind)  
-{ 
- Indiv **indm = *pindivmarkers ; 
- Indiv *indx ; 
- int k ; 
-
- for (k=0; k<numind; ++k) { 
-  indx = indm[k] ; 
-  free(indx) ; 
- }
- free(indm) ; 
- *pindivmarkers = NULL ; 
 } 
 
 
@@ -490,6 +473,26 @@ isbedfile (char *fname)
   return NO;
 
 }
+
+int
+isitcram (char *fname)
+{
+
+  char *sx;
+  int len;
+  len = strlen (fname);
+
+  if (len < 5)
+    return NO;
+
+  sx = fname + len - 5;
+
+  if (strcmp (sx, ".cram") == 0)
+    return YES;
+  return NO;
+
+}
+
 
 /* ---------------------------------------------------------------------------------------------------- */
 int
@@ -1502,8 +1505,9 @@ getgenos (char *genoname, SNP ** snpmarkers, Indiv ** indivmarkers,
   nsnp = numsnps;
 
   // Call routine to read packed ANCESTRYMAP format
-  if (tpackmode) {
-    inpack (gname, snpmarkers, indivmarkers, nsnp, numindivs);
+  if (tpackmode>0) {
+    if (tpackmode == 1) inpack (gname, snpmarkers, indivmarkers, nsnp, numindivs);
+    if (tpackmode == 2) inpackt (gname, snpmarkers, indivmarkers, nsnp, numindivs); // transpose packed
     for (k = 0; k < nsnp; k++) {
       cupt = snpmarkers[k];
       if (cupt->ignore)
@@ -1856,7 +1860,6 @@ freecupt (SNP ** cuppt)
   if (cupt->totmodelscores != NULL) {
     free (cupt->totmodelscores);
   }
-  if (cupt -> gtypes != NULL) free(cupt -> gtypes) ;
   free (cupt);
   cupt = NULL;
 }
@@ -1875,12 +1878,12 @@ clearind (Indiv ** indm, int numind)
     indx->egroup = NULL;
     indx->affstatus = indx->ignore = NO;
     indx->gender = 'U';
-    indx = indm[i];
     indx->Xtheta_mode = indx->theta_mode = a1 / (a1 + b1);
     indx->Xlambda_mode = indx->lambda_mode = lp1 / lp2;
     indx->thetatrue = -1.0;	// silly value
     indx->qval = indx->rawqval = 0.0;
     indx -> ishaploid = NO ;
+    indx -> gkode = 0 ; 
   }
   cleartg (indm, numind);
 }
@@ -1983,12 +1986,6 @@ checkfake (char *ss)
   if (strcmp (ss, "fake") == 0)
     return YES;
   return NO;
-
-}
-
-void setdupcheck(int mode) { 
-
- dupcheck = mode ;
 
 }
 
@@ -2146,11 +2143,6 @@ printdata (char *genooutfilename, char *indoutfilename,
   char *gfilename;
   int dogenos = YES;
 
-  if (packem)
-    printf ("packedancestrymap output\n");
-  else
-    printf ("ancestrymap output\n");
-
   if ((genooutfilename != NULL) && (strcmp (genooutfilename, "NULL") == 0))
     dogenos = NO;
   if (genooutfilename == NULL)
@@ -2158,17 +2150,23 @@ printdata (char *genooutfilename, char *indoutfilename,
 
   if (dogenos) {
     gfilename = genooutfilename;
-    if (packem == TRANSPOSE_PACKED){
+
+    if (outputmode == TRANSPOSE_PACKED){
+      printf ("transpose_packed output\n");
       outpack_transpose (genooutfilename, snpm, indiv, numsnps, numind);
       gfilename = NULL;
     }
-    else if (packem) {
+
+    if (outputmode == PACKEDANCESTRYMAP){
+      printf ("packedancestrymap output\n");
       outpack (genooutfilename, snpm, indiv, numsnps, numind);
       gfilename = NULL;
     }
 
+
     // print unpacked genotype output
     if (gfilename != NULL) {
+      printf ("ancestrymap output\n");
       openit (gfilename, &gfile, "w");
       if (tersemode == NO)
 	fprintf (gfile, "#SNP_ID,INDIV_ID,VART_ALLELE_CNT\n");
@@ -2500,11 +2498,20 @@ getweights (char *fname, SNP ** snpm, int numsnps)
   return num;
 }
 
-int
-individuals_hash(Indiv ** indiv, int numind){
+/* ---------------------------------------------------------------------------------------------------- */
+void
+outpack (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
+	 int numind)
+{
   char **arrx;
-  int n, num, i;
+  int n, num, ihash, shash, i, g, j, k;
+  int nind, nsnp, irec;
   Indiv *indx;
+  SNP *cupt;
+  double y;
+  unsigned char *buff;
+  int fdes, ret;
+  char *packit;
 
   n = numind;
   ZALLOC (arrx, n, char *);
@@ -2519,18 +2526,10 @@ individuals_hash(Indiv ** indiv, int numind){
   }
 
   // compute hash on individuals
-  int ihash = hasharr (arrx, num);
-  int nind = num;
+  ihash = hasharr (arrx, num);
+  nind = num;
   freeup (arrx, num);
   free (arrx);
-  return ihash;
-}
-
-int
-snps_hash(SNP ** snpm, int numsnps){
-  char **arrx;
-  int n, num, i;
-  SNP *cupt;
 
   n = numsnps;
   ZALLOC (arrx, n, char *);
@@ -2539,48 +2538,28 @@ snps_hash(SNP ** snpm, int numsnps){
     cupt = snpm[i];
     if (outputall == NO) {
       if (ignoresnp (cupt))
-        continue;
+	continue;
       if (cupt->isrfake)
-        continue;
+	continue;
     }
     arrx[num] = strdup (cupt->ID);
     ++num;
   }
 
   // compute hash on SNPs
-  int shash = hasharr (arrx, num);
-  int nsnp = num;
+  shash = hasharr (arrx, num);
+  nsnp = num;
   freeup (arrx, num);
   free (arrx);
-  return shash;
-}
-
-/* ---------------------------------------------------------------------------------------------------- */
-void
-outpack (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
-	 int numind)
-{
-  int num, ihash, shash, i, g, j, k;
-  int irec;
-  Indiv *indx;
-  SNP *cupt;
-  double y;
-  unsigned char *buff;
-  int fdes, ret;
-  char *packit;
-
-  ihash = individuals_hash(indiv, numind);
-  shash = snps_hash(snpm, numsnps);
-
   // printf("ihash:  %x   shash: %x\n", ihash, shash) ; 
 
   // rlen is number of bytes each SNP will occupy in packed format
-  y = (double) (numind * 2) / (8 * (double) sizeof (char));
+  y = (double) (nind * 2) / (8 * (double) sizeof (char));
   rlen = nnint (ceil (y));
   rlen = MAX (rlen, 48);
-  // printf("numind: %d  rlen:  %d\n", numind, rlen) ;
+  // printf("nind: %d  rlen:  %d\n", nind, rlen) ;
   ZALLOC (buff, rlen, unsigned char);
-  sprintf ((char *) buff, "GENO %7d %7d %x %x", numind, numsnps, ihash, shash);
+  sprintf ((char *) buff, "GENO %7d %7d %x %x", nind, nsnp, ihash, shash);
 
   ridfile (genooutfilename);
   fdes = open (genooutfilename, O_CREAT | O_TRUNC | O_RDWR, 0666);
@@ -2603,19 +2582,19 @@ outpack (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
     cupt = snpm[i];
     if (outputall == NO) {
       if (ignoresnp (cupt))
-        continue;
+	continue;
       if (cupt->isrfake)
-        continue;
+	continue;
     }
     cclear (buff, 0X00, rlen);
     num = 0;
     for (j = 0; j < numind; j++) {
       indx = indiv[j];
       if (indx->ignore)
-        continue;
+	continue;
       g = getgtypes (cupt, j);
       if (g < 0)
-        g = 3;
+	g = 3;
       wbuff (buff, num, g);	// store two-bit genotype in packed data buffer
       ++num;
     }
@@ -2627,7 +2606,7 @@ outpack (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
     if (verbose) {
       printf ("record: %4d ", irec);
       for (k = 0; k < rlen; ++k) {
-        printf (" %02x", (unsigned char) buff[k]);
+	printf (" %02x", (unsigned char) buff[k]);
       }
       printf ("\n");
     }
@@ -2638,77 +2617,6 @@ outpack (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
   // printf("check: %s %d\n", genooutfilename, ispack(genooutfilename)) ;
 }
 
-/*
- * This is similar to the packed ancestry map genotype
- * but each row is a sample
- */
-void
-outpack_transpose (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
-	 int numind)
-{
-  int num, g;
-  Indiv *indx;
-  SNP *cupt;
-  double y;
-  unsigned char *buff;
-  int fdes, ret;
-  char *packit;
-
-  int ihash = individuals_hash(indiv, numind);
-  int shash = snps_hash(snpm, numsnps);
-
-  // printf("ihash:  %x   shash: %x\n", ihash, shash) ;
-
-  //
-  int header_size = GENO_HEADER_SIZE;
-  int bytes_per_row = (int) ceil(numsnps / 4.0);
-  int buffer_size = MAX(header_size, bytes_per_row);
-  ZALLOC (buff, buffer_size, unsigned char);
-  memset(buff, 0, buffer_size);
-  sprintf ((char *) buff, "TGENO %7d %7d %x %x", numind, numsnps, ihash, shash);
-
-  fdes = open (genooutfilename, O_CREAT | O_TRUNC | O_RDWR, 0666);
-
-  if (fdes < 0) {
-    perror ("bad genoout");
-    fatalx ("open failed for %s\n", genooutfilename);
-  }
-  if (verbose)
-    printf ("file %s opened\n", genooutfilename);
-
-  ret = write (fdes, buff, header_size);
-  if (ret < 0) {
-    perror ("write failure");
-    fatalx ("(outpack) bad write");
-  }
-
-  for(int ind = 0; ind < numind; ind++){
-    indx = indiv[ind];
-    memset(buff, 0, buffer_size);
-    for (int snp = 0; snp < numsnps; snp++){
-      cupt = snpm[snp];
-      g = getgtypes (cupt, ind);
-      array_set_genotype(buff, snp, g);
-    }
-    ret = write (fdes, buff, bytes_per_row);
-    if (ret < 0) {
-      perror ("write failure");
-      fatalx ("(outpack_transpose) bad write");
-    }
-
-    if (verbose) {
-      printf ("ind: %4d ", ind);
-      for (int snp = 0; snp < numsnps; snp++){
-        printf (" %02x", (unsigned char) buff[snp]);
-      }
-      printf ("\n");
-    }
-  }
-
-  close (fdes);
-  free (buff);
-  // printf("check: %s %d\n", genooutfilename, ispack(genooutfilename)) ;
-}
 
 
 /* ---------------------------------------------------------------------------------------------------- */
@@ -2732,8 +2640,9 @@ ispack (char *gname)
   close (fdes);
   buff[4] = '\0';
   ret = strcmp (buff, "GENO");
-  if (ret == 0)
-    return YES;
+  if (ret == 0) return 1;
+  ret = strcmp (buff, "TGEN");
+  if (ret == 0) return 2;
   return NO;
 
 }
@@ -2811,10 +2720,15 @@ ineigenstrat (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps,
   rlen = MAX (rlen, 48);
   ZALLOC (buff, rlen, unsigned char);
 
+
   packlen = rlen * nsnp;
-  if (packgenos == NULL) {
-    ZALLOC (packgenos, packlen, char);
-    clearepath (packgenos);
+  for (k=0 ; k<nsnp; ++k) {
+   cupt = snpm[k] ;
+   ZALLOC(cupt -> pbuff, rlen, char) ;
+   cclear(cupt -> pbuff, 0XFF, rlen) ;
+   if (cupt -> gtypes == NULL) ZALLOC(cupt -> gtypes, 1, int) ;
+   cupt -> ngtypes = numind ;
+
   }
 
   openit (gname, &fff, "r");
@@ -2840,16 +2754,12 @@ ineigenstrat (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps,
     if (rownum >= numsnps)
       fatalx ("(ineigenstrat) too many lines in file %d %d\n", rownum,
 	      numsnps);
-
-    num = rownum ;
-    if (snpordered == NO) {
-     num = snpord[rownum];
-    } 
+    num = snpord[rownum];
     cupt = snpm[num];
     ++rownum;
 
     t = rownum % 100000 ; 
-    if (t==-1) { 
+    if (t==0) { 
       ytime2 = cputime(1) - ytime1 ; 
       yend = ytime2 * (double) (numsnps - rownum) / (double) rownum ; 
       yend *= 1.0e-6 ; 
@@ -2862,19 +2772,6 @@ ineigenstrat (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps,
 
     if (cupt == NULL)
       continue;
-
-    if (cupt->ngtypes == 0) {
-      if (packmode == NO) {
-	ZALLOC (cupt->gtypes, numind, int);
-	ivclear (cupt->gtypes, -1, numind);
-      }
-      else {
-	ZALLOC (cupt->gtypes, 1, int);
-	cupt->pbuff = pbuff;
-	pbuff += rlen;
-      }
-      cupt->ngtypes = numind;
-    }
 
     if (sx[0] == 'X') {
       freeup (spt, nsplit);
@@ -3046,6 +2943,122 @@ failorder ()
 
 /* ---------------------------------------------------------------------------------------------------- */
 void
+inpackt (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
+{
+
+  char **arrx, junk[10];
+  int n, num, jnum, ihash, shash, i, g, j, k;
+  long t;
+  int xihash, xshash, xnsnp, xnind;
+  int nind, nsnp, irec;
+  Indiv *indx;
+  SNP *cupt;
+  double y;
+  unsigned char *buff, header[GENO_HEADER_SIZE] ;;
+  int fdes, ret;
+  char *packit, *pbuff;
+  int trlen ; // length of input record
+  int offset ;
+  int *indmap, x, numoutind ; 
+  int numread = 0 ;
+  
+  nind = n = numind;
+  nsnp = numsnps ;
+  nsnp = calcishash (snpm, indiv, numsnps, numind, &ihash, &shash);
+
+  // trlen is the number of bytes needed to store one SNP's genotype data
+  y = (double) (nsnp * 2) / (8 * (double) sizeof (char));
+  trlen = nnint (ceil (y)); // input record length
+
+  ZALLOC (buff, trlen, unsigned char);
+
+  // open binary file and check readability
+  fdes = open (gname, O_RDONLY);
+  if (fdes < 0) {
+    perror ("open failure");
+    fatalx ("(inpackt) bad open %s\n", gname);
+  }
+  t = read (fdes, header, GENO_HEADER_SIZE);
+  if (t < 0) {
+    perror ("read failure (header)");
+    fatalx ("(inpackt) bad read");
+  }
+
+  if (hashcheck) {
+    sscanf ((char *) header, "TGENO %d %d %x %x", &xnind, &xnsnp, &xihash, &xshash);
+    if (xnind != numind)
+      fatalx ("OOPS number of individuals %d != %d in input files\n", nind, xnind);
+    if (xnsnp != numsnps)
+      fatalx ("OOPS number of SNPs %d != %d in input file: %s\n", nsnp, xnsnp, gname);
+    if (xihash != ihash)
+      fatalx ("OOPS indiv file has changed since genotype file was created\n");
+    if (xshash != shash) fatalx ("OOPS snp file has changed since genotype file was created\n");
+  }
+
+  ZALLOC(indmap, numind, int) ; 
+  ivclear(indmap, -1, numind) ;
+
+/**
+  x = 0 ; 
+  for (j=0; j < numind; ++j) { 
+    indx = indiv[j] ; 
+    if (indx -> ignore) continue ;
+    indmap[j] = x ; 
+    ++x ;  
+  }
+  nunoutind = x ;
+*/
+/** 
+ There is a major design choice here.  A first effort 
+ made the packed genotypes only the ones wanted (nothing for ignore SNPs) 
+ But this is incompatible with how I handled differently formatted input files. 
+ So I include "ignore" genotypes and use rmindivs in the main program to fix things. 
+ This incurs some minor efficiency loss but is much more flexible
+ NJP November '23
+*/
+  numoutind = numind ;
+
+  y = (double) (numoutind * 2) / (8 * (double) sizeof (char));
+  rlen = nnint (ceil (y));
+  rlen = MAX(rlen, 48) ;
+
+  for (k=0 ; k<nsnp; ++k) { 
+   cupt = snpm[k] ; 
+   ZALLOC(cupt -> pbuff, rlen, char) ;
+   cclear(cupt -> pbuff, 0XFF, rlen) ;
+  }
+
+// +++ main input loop.  
+  for (j=0; j < numind; ++j) { 
+   indx = indiv[j] ; 
+   if (indx -> ignore) continue ;
+// this is key main program must set Indiv array appropriately 
+// jnum = indmap[j] ;    
+   jnum = j ; 
+   offset = j*trlen + GENO_HEADER_SIZE ; 
+   lseek(fdes, offset,  SEEK_SET);
+   t = read (fdes, buff, trlen);
+   if (t != trlen) {
+    perror ("read failure (genodata)" );
+    fatalx ("read failure (genodata) ID: %s\n",   indx -> ID) ;
+   }
+   ++numread ;
+   for (k=0; k<nsnp; ++k) { 
+    cupt = snpm[k] ; 
+    t = rbuff(buff, k) ;   // read k-th nip from input buffer
+    wbuff(cupt -> pbuff, j, t) ; // and write to SNP record
+   }
+  }
+
+  free (buff);
+  free (indmap);
+  close (fdes);
+
+  printf ("end of inpackt;  records read: %d\n", numread);
+  fflush (stdout);
+//enuf("for now\n") ;
+}
+void
 inpack (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
 {
 
@@ -3119,7 +3132,7 @@ inpack (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
     fatalx ("(inpack) bad data read (length mismatch) %ld %ld\n", t, packlen);
   }
   else
-    printf ("packed genofile %s  read OK\n", gname);
+    printf ("packed geno read OK\n");
 
   // now set up pointers into packed data 
   pbuff = packgenos;
@@ -3156,7 +3169,7 @@ inpack (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
   free (buff);
   close (fdes);
 
-//  printf ("end of inpack\n");
+  printf ("end of inpack\n");
   fflush (stdout);
 }
 
@@ -3527,6 +3540,7 @@ outfiles (char *snpname, char *indname, char *gname, SNP ** snpm,
     packem = YES;
     printdata (gname, indname, snpm, indiv, numsnps, numind, packem);
     return nsnp;
+
 
   case TRANSPOSE_PACKED:
     if (snpname != NULL)
@@ -4458,6 +4472,10 @@ setomode (enum outputmodetype *outmode, char *omode)
   if (strcmp (ss, "ancestrymap") == 0)
     *outmode = ANCESTRYMAP;
   if (strcmp (ss, "transpose_packed") == 0)
+    *outmode = TRANSPOSE_PACKED;
+  if (strcmp (ss, "tpacked") == 0)
+    *outmode = TRANSPOSE_PACKED;
+  if (strcmp (ss, "tgeno") == 0)
     *outmode = TRANSPOSE_PACKED;
 
   free (ss);
@@ -6059,7 +6077,7 @@ ckdup (char **eglist, int n)
 {
   if (checkdup (eglist, n)) {
     printdups (eglist, n);
-    fatalx ("dup label found!\n");
+    fatalx ("dup population found!\n");
   }
 }
 
@@ -6168,42 +6186,134 @@ void setpack(int rlen, int numsnps)
   clearepath (packgenos);
 } 
 
-// new frpm NJP
+
+int
+individuals_hash(Indiv ** indiv, int numind){
+  char **arrx;
+  int n, num, i;
+  Indiv *indx;
+
+  n = numind;
+  ZALLOC (arrx, n, char *);
+
+  num = 0;
+  for (i = 0; i < n; i++) {
+    indx = indiv[i];
+    if ((outputall == NO) && indx->ignore)
+      continue;
+    arrx[num] = strdup (indx->ID);
+    ++num;
+  }
+
+  // compute hash on individuals
+  int ihash = hasharr (arrx, num);
+  int nind = num;
+  freeup (arrx, num);
+  free (arrx);
+  return ihash;
+}
+
+int
+snps_hash(SNP ** snpm, int numsnps){
+  char **arrx;
+  int n, num, i;
+  SNP *cupt;
+
+  n = numsnps;
+  ZALLOC (arrx, n, char *);
+  num = 0;
+  for (i = 0; i < n; i++) {
+    cupt = snpm[i];
+    if (outputall == NO) {
+      if (ignoresnp (cupt))
+        continue;
+      if (cupt->isrfake)
+        continue;
+    }
+    arrx[num] = strdup (cupt->ID);
+    ++num;
+  }
+
+  // compute hash on SNPs
+  int shash = hasharr (arrx, num);
+  int nsnp = num;
+  freeup (arrx, num);
+  free (arrx);
+  return shash;
+}
 
 
-void freesnpsx(SNP ***psnpmarkers, int numsnps) 
-{ 
- SNP **snpm = *psnpmarkers ; 
- SNP *cupt ; 
- int k ; 
+/*
+ * This is similar to the packed ancestry map genotype
+ * but each row is a sample
+ */
+void
+outpack_transpose (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
+	 int numind)
+{
+  int num, g;
+  Indiv *indx;
+  SNP *cupt;
+  double y;
+  unsigned char *buff;
+  int fdes, ret;
+  char *packit;
 
- for (k=0; k<numsnps; ++k) { 
-  cupt = snpm[k] ; 
-  if (cupt -> gtypes != NULL) free(cupt -> gtypes) ;
-  cupt -> gtypes = NULL ;
- }
- free(snpm) ; 
- *psnpmarkers = NULL ; 
+  int ihash = individuals_hash(indiv, numind);
+  int shash = snps_hash(snpm, numsnps);
 
-void freesnpsx(SNP ***psnpmarkers, int numsnps) 
-{ 
- SNP **snpm = *psnpmarkers ; 
- SNP *cupt ; 
- int k ; 
+  // printf("ihash:  %x   shash: %x\n", ihash, shash) ;
 
- for (k=0; k<numsnps; ++k) { 
-  cupt = snpm[k] ; 
-  if (cupt -> gtypes != NULL) free(cupt -> gtypes) ;
-  cupt -> gtypes = NULL ;
- }
- free(snpm) ; 
- *psnpmarkers = NULL ; 
- clearsnpord() ;
-} 
+  //
+  int header_size = GENO_HEADER_SIZE;
+  int bytes_per_row = (int) ceil(numsnps / 4.0);
+  int buffer_size = MAX(header_size, bytes_per_row);
+  ZALLOC (buff, buffer_size, unsigned char);
+  memset(buff, 0, buffer_size);
+  sprintf ((char *) buff, "TGENO %7d %7d %x %x", numind, numsnps, ihash, shash);
 
- clearsnpord() ;
-} 
+  fdes = open (genooutfilename, O_CREAT | O_TRUNC | O_RDWR, 0666);
 
+  if (fdes < 0) {
+    perror ("bad genoout");
+    fatalx ("open failed for %s\n", genooutfilename);
+  }
+  if (verbose)
+    printf ("file %s opened\n", genooutfilename);
+
+  ret = write (fdes, buff, header_size);
+  if (ret < 0) {
+    perror ("write failure");
+    fatalx ("(outpack) bad write");
+  }
+
+  for(int ind = 0; ind < numind; ind++){
+    indx = indiv[ind];
+    memset(buff, 0, buffer_size);
+    for (int snp = 0; snp < numsnps; snp++){
+      cupt = snpm[snp];
+      g = getgtypes (cupt, ind);
+      array_set_genotype(buff, snp, g);
+    }
+    ret = write (fdes, buff, bytes_per_row);
+    if (ret < 0) {
+      perror ("write failure");
+      fatalx ("(outpack_transpose) bad write");
+    }
+
+    if (verbose) {
+      printf ("ind: %4d ", ind);
+      for (int snp = 0; snp < numsnps; snp++){
+        printf (" %02x", (unsigned char) buff[snp]);
+      }
+      printf ("\n");
+    }
+  }
+
+  close (fdes);
+  free (buff);
+  // printf("check: %s %d\n", genooutfilename, ispack(genooutfilename)) ;
+}
 
 void settrans(int mode) 
 {
@@ -6215,5 +6325,26 @@ void setmemorymap(int mode)
   memorymap = YES ; 
   printf("memorymap set!\n") ; 
 }
+
+void setdupcheck(int mode) { 
+
+ dupcheck = mode ;
+
+}
+
+
+void freeinds(Indiv ***pindivmarkers, int numind)  
+{ 
+ Indiv **indm = *pindivmarkers ; 
+ Indiv *indx ; 
+ int k ; 
+
+ for (k=0; k<numind; ++k) { 
+  indx = indm[k] ; 
+  free(indx) ; 
+ }
+ free(indm) ; 
+ *pindivmarkers = NULL ; 
+} 
 
 

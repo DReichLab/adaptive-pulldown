@@ -3428,3 +3428,54 @@ void balancemat(double *gam, double *pp, int n)
  free(theta) ; 
 }
 
+
+static double foldf2(double x) 
+{ 
+
+  int n ;  
+  double z ; 
+
+  if (x < 0) return foldf2(-x) ; 
+  n = (int) 0.5*x ;  
+  z = x - trunc (0.5*x) * 2 ;
+  if (z>1) return 2 - z ; 
+
+  return z ;
+
+}
+static double foldf1(double top, double val) 
+{ 
+
+  return foldf2(val/top) * top ;
+  
+}
+double foldfun(double lo, double hi, double val) 
+/** 
+ evaluate periodic function f(x) = x (on (lo, hi) 
+ f(x) = then linear f(2*hi-lo) = lo on (hi, 2*hi-lo) then periodic  
+ useful in optimizing;  map variable to lo, hi and penalty can be x - foldfun(x) 
+*/ 
+{
+
+  return foldf1(hi-lo, val-lo) + lo ;
+
+}
+
+
+double ess(double *wt, int n) 
+// http://www.nowozin.net/sebastian/blog/effective-sample-size-in-importance-sampling.html 
+{
+
+  double *ww ; 
+  double y ; 
+
+  ZALLOC(ww, n, double) ; 
+
+  copyarr(wt, ww, n) ;
+  bal1(ww, n) ;  
+  y = 1.0/asum2(ww, n) ;
+  free (ww) ;
+  return y ; 
+
+}
+   

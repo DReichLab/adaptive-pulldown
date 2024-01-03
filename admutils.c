@@ -1453,6 +1453,21 @@ int setgk(Indiv **indm, int numindivs, char *pname, char ***peglist, int *pnumeg
  }
  
 }
+int gkignore(Indiv **indivmarkers, int numindivs)
+{
+ int i, n=0 ; 
+
+ Indiv *indx ; 
+  for (i = 0; i < numindivs; i++) {
+    indx = indivmarkers[i];
+
+    if (indx -> gkode < 0) { 
+     indx -> ignore = YES ;
+     ++n ;
+    }
+  }
+  return n ;
+}
 
 void setpopsize(int *popsize, char **poplist, int numeg, Indiv **indivmarkers, int numindivs) 
 {

@@ -5,6 +5,8 @@
 
 #include "geno.h"
 
+#define WVERSION "100" 
+
 static const char usage_documentation[] = "Merge tranpose bit-packed genotype files. SNPs for one sample are stored continuously in one row, instead of samples for one SNP being stored in one row as in the packed ancestry format. This is fast because the bytes are already stored in order for each component.";
 
 static struct argp_option options[] = {

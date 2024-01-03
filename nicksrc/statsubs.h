@@ -141,4 +141,6 @@ void mannwhit(double *a, int na, double *b, int nb, double *pu, double *pv, doub
 void calcms(double *a, int n, double *pmean, double *psdev)  ;
 double poissmeanx (double mean) ; 
 void balancemat(double *gam, double *pp, int n)  ;
+double foldfun(double lo, double hi, double val) ;
+double ess(double *wt, int n)  ;
 

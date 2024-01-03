@@ -1,4 +1,5 @@
 #ifndef _MCIO_
+
 #define _MCIO_
 
 #include <stdio.h>
@@ -12,7 +13,7 @@
 
 #define MAXSTR 512 
 #define LONGSTR 10000
-#define MAXFF  50
+#define MAXFF  100
 #define MAXCH  100
 #define MTCHROM 90 
 #define XYCHROM 91
@@ -102,7 +103,8 @@ void outpack(char *genooutfilename, SNP **snpm, Indiv **indiv, int numsnps, int 
 void outpack_transpose(char *genooutfilename, SNP **snpm, Indiv **indiv, int numsnps, int numind);
 int ispack(char *gname) ;
 int iseigenstrat(char *gname) ;
-void inpack(char *genooutfilename, SNP **snpm, Indiv **indiv, int numsnps, int numind)  ;
+void inpack(char *genofilename, SNP **snpm, Indiv **indiv, int numsnps, int numind)  ;
+void inpackt(char *genofilename, SNP **snpm, Indiv **indiv, int numsnps, int numind)  ;
 int inpack2(char *genooutfilename, SNP **snpm, Indiv **indiv, int numsnps, int numind)  ;
 int ineigenstrat(char *genooutfilename, SNP **snpm, Indiv **indiv, int numsnps, int numind)  ;
 void setepath(SNP **snpm, int n) ;
@@ -144,6 +146,7 @@ outpackped(char *snpname, char *indname, char *gname, SNP **snpm, Indiv **indiv,
 void setbedbuff(char *buff, int *gtypes, int numind) ;
 int bedval(int g) ;
 int str2chrom(char *ss) ;
+int isitcram(char *fname) ;
 
 void outindped(char *indname, Indiv **indiv, int numind, int ogmode)  ;
 
@@ -182,6 +185,7 @@ int genoopenit(genofile **gfile, char *geno2name, SNP **snp2m,
   Indiv **indiv2m, int numsnp2, int numindiv2, int nignore)  ;
 int genoreadit(genofile *gfile, SNP **pcupt)   ; 
 void genocloseit(genofile *gfile)  ; 
+int calcishash (SNP ** snpm, Indiv ** indiv, int numsnps, int numind, int *pihash, int *pshash) ;
 
 void putped(int num) ;
 void getped(int num) ;

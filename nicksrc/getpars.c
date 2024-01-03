@@ -46,7 +46,7 @@ readpars(phandle *pp, char *fname, char **ppars, char **pdata)
 
   ff = pp->fx = fopen (fname, "r");
   if (ff == NULL) {
-    perror ("(getpars) Can't open file \n");
+    perror ("(getpars) Can't open filr \n");
     fatalx ("can't open %s\n", fname);
   }
 
@@ -179,6 +179,8 @@ stripcomment (char *str)
     }
   }
 }
+
+#define MAXFIELD 1000
 
 int
 getlongstring (phandle * pp, char *parname, char **strng)

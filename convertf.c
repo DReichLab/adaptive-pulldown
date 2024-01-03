@@ -17,7 +17,7 @@
 #include "exclude.h"
 #include "h2d.h"
 
-#define WVERSION   "8200"
+#define WVERSION   "8500"
 /** 
  reformats files.             
  pedfile junk (6, 7 cols, ACGT added)
@@ -112,6 +112,8 @@
  transform hets (1 -> 2) 
  shuffle 
  randomhetfix
+
+ support for TGENO
 */
 
 
@@ -133,6 +135,7 @@ int memorymap = NO ;
 int transformhets = NO ; 
 int randomhetfix = NO ; 
 int shuffle = NO ;
+int ihash, shash ;
 
 int nums2;
 
@@ -378,6 +381,8 @@ main (int argc, char **argv)
       fatalx ("polarid %s not found\n", polarid);
   }
 
+  calcishash (snpmarkers, indivmarkers, numsnps, numindivs, &ihash, &shash);
+
   if (poplistname != NULL) {
     ZALLOC (eglist, numindivs, char *);
     numeg = loadlist (eglist, poplistname);
@@ -397,6 +402,8 @@ main (int argc, char **argv)
 
   inddupcheck (indivmarkers, numindivs);
 
+  cputimes(0, 1) ;
+
   if (genotypelist != NULL) {
     getgenos_list (genotypelist, snpmarkers, indivmarkers,
 		   numsnps, numindivs, nignore);
@@ -407,6 +414,7 @@ main (int argc, char **argv)
     getgenos (genotypename, snpmarkers, indivmarkers,
 	      numsnps, numindivs, nignore);
   }
+  printf("clock 1: %9.3f\n", cputimes(1, 1)) ;
 
   for (i=0; i< numsnps; ++i) { 
    if (transformhets == NO) break ;
@@ -627,12 +635,15 @@ main (int argc, char **argv)
    printf("%10d missing genotypes filled\n", t) ;
   }
 
+  cputimes(0, 2) ;
   if (rmcompress) { 
    printf("before compress: snps: %d indivs: %d\n", numsnps, numindivs) ;
    numsnps = rmsnps (snpmarkers, numsnps, deletesnpoutname);
    numindivs = rmindivs (snpmarkers, numsnps, indivmarkers, numindivs);
    printf("after compress: snps: %d indivs: %d\n", numsnps, numindivs) ;
   }
+  printf("clock 2: %9.3f\n", cputimes(1, 2)) ;
+
   fflush(stdout) ;
   if (shuffle) doshuffle(snpmarkers, numsnps, numindivs) ;
   forcemiss(makemiss) ;
@@ -666,7 +677,6 @@ main (int argc, char **argv)
 
 
   numvalidind = 0;
-  cputimes(0, 1) ;
   for (i = 0; i < numindivs; ++i) {
     indx = indivmarkers[i];
     if (indx->ignore)
@@ -683,12 +693,11 @@ main (int argc, char **argv)
     maxmiss = (int) (maxmissfrac * (double) numvalidind + 1);
   printf ("numvalidind:  %5d  maxmiss: %5d\n", numvalidind, maxmiss);
 
-//   printf("clock 1: %9.3f\n", cputimes(1, 1)) ;
 
   if ((numvalidind == 0) && (probprintname ==  NULL))  
     fatalx ("no samples with valid genotypes!\n");
 
-  cputimes(0, 2) ;
+//cputimes(0, 2) ;
   t = testmisspop(snpmarkers, numsnps, indivmarkers, numindivs, minvalpop) ; 
   if (minvalpop>0) printf("minvalpop: deleted %d   retained %d\n", t, numsnps-t) ;
 
@@ -760,7 +769,7 @@ main (int argc, char **argv)
 */
 
 
-//   printf("clock 4: %9.3f\n", cputimes(1, 4)) ;
+   printf("clock 4: %9.3f\n", cputimes(1, 4)) ;
   printf("numsnps output: %d\n", numout) ;
   fflush(stdout) ;
 
