@@ -4,6 +4,7 @@ Testing suite for:
 2. convertf to transpose packed format
 3. merges with merge_transpose
 4. transpose (separate program) between transpose packed format and packed ancestry map
+5. generating genotype subsets for single individuals
 
 Geno/ind/snp triplets should exist in test directory.
 Implicitly assumed that each test file within a triplet shares the same prefix (e.g. test1.geno, 
@@ -22,6 +23,7 @@ from pathlib import Path
 
 from convertf import convertf
 from geno_header import geno_header
+from hash_checks import hash_checks
 import nick_hash_file
 from merge_adaptive_pulldown import merge_geno_snp_ind
 from single_sample import extract_single_sample_stem
@@ -66,6 +68,8 @@ class TestHashMerge(unittest.TestCase):
 		self.assertEqual(expected_num_snps, num_snps)
 		self.assertEqual(expected_ind_hash, ind_hash)
 		self.assertEqual(expected_snp_hash, snp_hash)
+		if expected_file_format == self.GENO or expected_file_format == self.TGENO:
+			hash_checks(geno_stem + '.geno', geno_stem + '.ind', geno_stem + '.snp')
 
 	def _ind_file_comparison(self, x, y):
 		with open(x) as file1, open(y) as file2:

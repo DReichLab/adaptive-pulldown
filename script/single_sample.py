@@ -1,10 +1,12 @@
 import argparse
 import subprocess
 
+from hash_checks import hash_checks
 from geno_header import geno_header
 from nick_hash_file import ind_hash, snp_hash
 from pathlib import Path
 
+# extract single individual from ind_filename and put it into output_filename
 def individual_index(ind_filename, output_filename, single_id):
 	with open(ind_filename) as f:
 		for index, line in enumerate(f):
@@ -36,8 +38,12 @@ if __name__ == "__main__":
 	parser.add_argument('-i', '--input_stem', help='Stem of genotype and ind file', required=True)
 	parser.add_argument('-o', '--output_stem', help='Stem of genotype and ind file', required=True)
 	parser.add_argument('-e', '--geno_single_exec', help='geno_single executable', default=Path(__file__).parent.parent.resolve() / 'geno_single') # executable is up one level
+	parser.add_argument('-x', '--hash_ignore', action='store_true', help='skip ind and snp hash checks')
 
 	args = parser.parse_args()
+
+	if not args.hash_ignore:
+		hash_checks(args.input_stem + '.geno', args.input_stem + '.ind', args.input_stem + '.snp')
 
 	extract_single_sample_stem(args.input_stem, args.output_stem, args.single_id, args.geno_single_exec)
 
