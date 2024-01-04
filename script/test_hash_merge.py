@@ -107,9 +107,8 @@ class TestHashMerge(unittest.TestCase):
 	def test_ind_2_123(self):
 		self.assertFalse(self._ind_comparison('test2', 'test123'))
 
-	# convertf cannot currently take a transpose_packed file as input
-	# when this is supported, switch to two-way for transpose tests
-	def convertf_checks(self, test_key, geno_format, two_way=False):
+	# Now that convertf supports the transpose_packed format use two-way (convert to one format and back) transpose tests
+	def convertf_checks(self, test_key, geno_format, two_way=True):
 		with tempfile.TemporaryDirectory() as temp_directory:
 			input_stem = str(Path(self.test_file_directory) / test_key)
 			forward_stem = str(Path(temp_directory) / 'first')
@@ -127,19 +126,19 @@ class TestHashMerge(unittest.TestCase):
 		subprocess.run([self.executable_dir + 'transpose', stem1 + '.geno', stem2 + '.geno'], check=True)
 
 	def test_hash_test1_packedancestrymap(self):
-		self.convertf_checks('test1', self.PACKEDANCESTRYMAP, True)
+		self.convertf_checks('test1', self.PACKEDANCESTRYMAP)
 
 	def test_hash_test1_transpose(self):
 		self.convertf_checks('test1', self.TRANSPOSE_PACKED)
 
 	def test_hash_test2_packedancestrymap(self):
-		self.convertf_checks('test2', self.PACKEDANCESTRYMAP, True)
+		self.convertf_checks('test2', self.PACKEDANCESTRYMAP)
 
 	def test_hash_test2_transpose(self):
 		self.convertf_checks('test2', self.TRANSPOSE_PACKED)
 
 	def test_hash_test3_packedancestrymap(self):
-		self.convertf_checks('test3', self.PACKEDANCESTRYMAP, True)
+		self.convertf_checks('test3', self.PACKEDANCESTRYMAP)
 
 	def test_hash_test3_transpose(self):
 		self.convertf_checks('test3', self.TRANSPOSE_PACKED)
