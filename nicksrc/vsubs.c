@@ -3296,3 +3296,49 @@ void splitlong(unsigned long x, int *pa, int *pb)
 
 }
 
+
+int lcshift (int x, int shft)
+{
+  int a, b;
+
+  if (shft == 0)
+    return x;
+  a = x << shft;
+  b = x >> (32 - shft);
+
+  return a ^ b;
+
+}
+
+int rcshift (int x, int shft)
+{
+
+  return lcshift (x, 32 - shft) ; 
+
+}
+
+
+int putbit(int *pw, int bitnum, int v) 
+{
+
+    int w, x, msk ;
+
+    w = *pw ;
+    x = rcshift(w, 31 - bitnum) ; 
+    msk = 0XFFFF ^ 1  ; 
+    x = x & msk ; 
+    x |= v ; 
+    *pw = w = lcshift(x, 31 - bitnum) ;
+    return w ;
+
+}
+int getbit(int w, int bitnum) 
+{
+    int x ; 
+
+    x = rcshift(w, 31 - bitnum) ; 
+    x = x & 1 ; 
+    return x ; 
+
+}
+

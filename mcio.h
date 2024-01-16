@@ -11,7 +11,7 @@
 #include <vsubs.h>  
 #include <admutils.h> 
 
-#define MAXSTR 512 
+#define MAXSTR 1024 
 #define LONGSTR 10000
 #define MAXFF  100
 #define MAXCH  100

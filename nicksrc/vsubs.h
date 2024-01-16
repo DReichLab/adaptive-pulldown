@@ -259,3 +259,7 @@ int visnan(double *a, int n) ;
 int numintmatch (int *a, int len, int val) ;
 int nips2bytes(int nips)    ;  
 void splitlong(unsigned long x, int *pa, int *pb) ;
+int lcshift (int x, int shft) ;
+int rcshift (int x, int shft) ;
+int putbit(int *pw, int bitnum, int v) ;
+int getbit(int w, int bitnum) ; 

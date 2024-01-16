@@ -1,5 +1,7 @@
 #include <stdio.h>
 
+
+
 #include <string.h>
 #include <unistd.h>
 #include <math.h>
@@ -20,7 +22,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "501"   
+#define WVERSION   "600"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -50,7 +52,6 @@
 // multiple groups supported
 // rgsplit added  
 // outbam added
-// writeMT added (default with outbam) 
 // samtools path
 // contamination estimate (Kay's idea) 
 // doprintc
@@ -86,6 +87,7 @@ char *rgcatsname = NULL ;
 int numrgcats = 1, numrgc = 0 ;  
 char **rgclist = NULL ; 
 int *rgcats = NULL ; 
+int hasrggroup = YES ;
 int *bglen ;
     
 char **iublist = NULL ; 
@@ -120,6 +122,13 @@ int printsymscore = YES ;
 int indelsonly = NO ;
 void printrkh() ;   
 int basewindow = 0 ;
+
+char **spaneltags, **spanels ; 
+int  numpanels = 0 ;
+char *snppanellistname = NULL ;
+
+char *tempfilename = NULL ;
+int deletetemp = YES ; 
 
 KINFO **khlist, **kbhlist ; 
 
@@ -271,6 +280,7 @@ int npops=0, nfpops = 0 ;
 int seed = 0  ; 
 
 int badg = 0, goodg = 0 ; 
+long nrecout = 0 ; 
 
 char *fasta ;
 
@@ -278,7 +288,7 @@ char *histfilename = NULL ;
 char histf2[MAXSTR] ;
 char *ref[1] ;  // ref seq name
 
-READ  **readlist, *readpt, *readptx ; 
+READ  **readlist, *readpt, *readptx, *rpt ; 
 
 THRESH *popthresh, *pthresh, *ppthresh ;
 char *threshtable = NULL ;
@@ -296,7 +306,6 @@ int **zcontamcat, ***chromcontamcat ;
 
 char *outbam = NULL ;
 int  onlygoodout = NO ;
-int  writeMT = YES ;
 int cest[4] ; 
 
 int hd1, hd2, hd3, hd4 ;
@@ -333,9 +342,8 @@ void clearhists(HISTS *hpt)  ;
 void printc(int *perrhist, int *pcovhist, int n) ;
 void long2hists(HISTS *hpt, long *a, int ncols)  ; 
 void hists2long(HISTS *hpt, long *a)  ; 
-void writerc(char *buff, int ret, double pmdscore)  ;
+void writerc(char *buff, int ret) ; 
 int getgadapt(SNP *cupt)  ;
-void pxg(SNP *cupt, int *count, int g,int gadapt)  ;
 void printhistx(int ultmode) ; 
 
 void closesam(char *inbam, char *outbam)  ;
@@ -349,6 +357,7 @@ void printzcount() ;
 int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)  ;
 void alloccadj(int ncat, int nedge)  ;
 void loadcadj(double ****adjfac,  char *cadjname)  ;
+int loadpanels(char *listname, char **spaneltags, char **spanels, SNP **snpmarkers, int numsnps) ;
 
 double ****adjfac = NULL ;
  
@@ -362,6 +371,9 @@ void printmem(char *str) ;
 
 double maxeprob(HISTS *hpt, int r1, int r2)  ;
 double eprob(HISTS *hpt, int r1, int r2)  ;
+
+void printcover(char *tag, int *ccount)  ;
+void calccover(SNP **snpmarkers, int numsnps, int panel, int *ccount) ;
 
 int main(int argc, char **argv)
 {
@@ -398,7 +410,7 @@ int main(int argc, char **argv)
   double y1, y2 ;
   int gadapt ;  
   int *ahist ;  
-
+  int ccount[3] ; 
   pmdqlo = -5 ; 
   pmdqhi = 5 ; 
   npmdhist = (pmdqhi-pmdqlo) / pmdquant ; 
@@ -481,8 +493,6 @@ int main(int argc, char **argv)
   if (majmode) printf("majmode set\n") ;
   if (adapthist != NULL) adaptmode = YES ; 
 
-  if (xchrom>0) writeMT = NO ;
-
   if (seed == 0) seed = filehash(parname) ; 
   SRAND(seed) ; 
   printf("seed: %d\n", seed) ;
@@ -507,6 +517,13 @@ int main(int argc, char **argv)
     getsnps(snpname, &snpmarkers, fakespacing,  NULL, &nignore, numrisks) ;
 
   fflush(stdout) ;
+
+  if (snppanellistname != NULL) { 
+   numpanels = numlines(snppanellistname) ; 
+   ZALLOC(spanels, numpanels, char *) ;
+   ZALLOC(spaneltags, numpanels, char *) ;
+   numpanels = loadpanels(snppanellistname, spaneltags, spanels, snpmarkers, numsnps) ; 
+  }
 
   t = 0 ;
   for (isnp = 0 ; isnp < numsnps; ++isnp) { 
@@ -579,7 +596,6 @@ int main(int argc, char **argv)
   if ((singlebam) && (nsamps>1)) fatalx("singlebam set but nsamps > 1\n") ;
   if ((bamname == NULL) && (sampname != NULL)) fatalx("sampname set but not bamname\n") ; 
 
-  if (singlebam == NO) outbam =  NULL ;
   
   printf("numsnps: %d  numindivs:  %d\n", numsnps, numindivs) ;
   fflush(stdout) ;
@@ -589,6 +605,7 @@ int main(int argc, char **argv)
   }
   else {
    getfalist(&refname, 1, iubfile, ref) ;  // ref[0] is now reference fasta ;  
+   reffasta = strdup(ref[0]) ;
   }
 
  printf("reference: %s\n", ref[0]) ; 
@@ -681,11 +698,13 @@ int main(int argc, char **argv)
    ++numrgcats ;  
    printnl() ; 
    printf("rgcats: %d\n", numrgcats) ;  
+   hasrggroup = YES ;
    for (k=0; k< numrgc; ++k) { 
      printf("%30s %3d\n", rgclist[k], rgcats[k]) ;
    }
    printnl() ; 
   }
+  else hasrggroup = NO ;
 
 
 
@@ -814,10 +833,16 @@ int main(int argc, char **argv)
 
     for (k=0; k<lensnp; ++k) { 
      cupt = snpmarkers[firstsnp+k] ;
+//    if (cupt -> ignore) continue ;
      for (j=0; j<numindivs; ++j) {
       d = intsum(countarr[k][j], 2) ;
+      d = MIN(d, 100) ;
+      cupt -> bcount[0] += 1 ; 
+      if (d>0) cupt -> bcount[1] += 1 ;
+      cupt -> bcount[2] += d ;
+            
       pthresh = &popthresh[j] ;
-      dsum[j] += MIN(d, 100) ;
+      dsum[j] += d ;
       dnum[j] += 1 ;
       if (d>0) dcover[j] += 1 ; 
       x = -1 ;
@@ -880,6 +905,21 @@ int main(int argc, char **argv)
    fclose(readdfff) ;
   }
 
+  printnl() ;
+  printf("coverage report (autosomes):\n") ;  
+  calccover(snpmarkers, numsnps, 999, ccount) ;
+  printcover("overall", ccount) ;
+
+  for (k = 0 ; k < numpanels; ++k) {
+   calccover(snpmarkers, numsnps, k, ccount) ;
+   printcover(spaneltags[k], ccount) ;
+  }
+  printnl() ;
+
+
+  closesam(bamname, outbam) ; 
+
+
   for (rcat=0; rcat <numrgcats; ++rcat) { 
    bighist = bighistlist[rcat] ;
 
@@ -916,7 +956,7 @@ int main(int argc, char **argv)
 
   printnl() ;
   ymem = calcmem(1)/1.0e6 ; 
-  printf("##end of pullit: %12.3f seconds cpu %12.3f Mbytes in use\n", cputime(1), ymem) ;
+  printf("##end of pullitx: %12.3f seconds cpu %12.3f Mbytes in use\n", cputime(1), ymem) ;
 
   return 0 ;
 }
@@ -1202,6 +1242,8 @@ void readcommands(int argc, char **argv)
    getint(ph, "printsymscore:", &printsymscore) ;
    getint(ph, "printahist:", &prahist) ;
    getint(ph, "usedamage:", &usedamage) ;
+   getint(ph, "deletetemp:", &deletetemp) ;
+   getstring(ph, "tempfilename:", &tempfilename) ;
 
    getint(ph, "keepdup:", &keepdup) ;
    getint(ph, "mustcover:", &mustcover) ; // read must cover some SNP
@@ -1239,7 +1281,6 @@ void readcommands(int argc, char **argv)
    getint(ph, "rgsplit:", &rgsplit) ;
    getstring(ph, "outbam:", &outbam) ;
    getint(ph, "onlygoodout:", &onlygoodout) ;
-   getint(ph, "writeMT:", &writeMT) ;
    getint(ph, "contaminationestimate:", &contaminationestimate) ;
    getint(ph, "readkodehist:", &readkodehist) ;
    getint(ph, "useeprob:", &useeprob) ;
@@ -1247,6 +1288,9 @@ void readcommands(int argc, char **argv)
    getint(ph, "cpgonly:", &cpgonly) ;
    getdbl(ph, "adaptthresh:", &adaptthresh) ;
    getint(ph, "pubcigar:", &pubcigar) ;
+   getstring(ph, "snppanellistname:", &snppanellistname) ;
+   getstring(ph, "snppanellist:", &snppanellistname) ;
+   getstring(ph, "snppanels:", &snppanellistname) ;
 
 
    writepars(ph) ;
@@ -1923,7 +1967,8 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
       break ; 
      }
 
-     rgcat = t = readpt -> rgcat = getrgcat(rgcats, rgclist, numrgc, readpt -> rgstring) ;
+     rgcat = t = readpt -> rgcat =  0 ; 
+     if (hasrggroup) rgcat = t = readpt -> rgcat = getrgcat(rgcats, rgclist, numrgc, readpt -> rgstring) ;
      
      if (t<0) {
       if (badrg < 100) printf("zzwarn: %s\n", readpt -> rgstring) ; 
@@ -1943,7 +1988,7 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
      }
          
      if (ret<0) { 
-       writerc(readpt -> readbuff, ret, -999) ;
+       writerc(readpt -> readbuff, ret) ;
        continue ;
      } 
 
@@ -1967,7 +2012,8 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
      ret = -5 ;
     }
   
-     writerc(readpt -> readbuff, ret, ypmd) ;
+     rpt = readpt -> parent ; 
+     writerc(rpt -> readbuff, ret) ;
      if (ret < 0) continue ; 
 
      mq = MIN(readpt -> mapq, hd1)  ; 
@@ -2050,34 +2096,63 @@ void closesam(char *inbam, char *outbam)
 
   if (outbam == NULL) return ; 
 
-  if (writeMT) { 
-   tmpname = mytemp("bammt") ; 
-   sprintf(ss, "%s view %s MT > %s", samtoolspath, inbam, tmpname) ; 
-
-   system(ss) ; 
-   copyfs(tmpname, samout) ; 
-  }
-
   pclose(samout) ;
 
   sprintf(ss, "%s index %s\n", samtoolspath, outbam) ; 
   system(ss) ; 
 
+  printf("outbam: %ld records written\n", nrecout) ;
 }
+  
+
+void outchdr(char *inbam, char *outbam) 
+{
+  char ss0[MAXSTR], ss2[MAXSTR] ;
+  char *tmpname ; 
+
+ if (reffasta == NULL) fatalx("(outchdr) no reffasta!\n") ;
+ sprintf(ss2, "%s view - -C -T %s -o %s", samtoolspath, reffasta, outbam) ;
+ printf("outchdr: %s\n", ss2) ;
+ samout = popen(ss2, "w") ;
+  if (tempfilename == NULL) {
+   tmpname = mytemp("bamhdr") ; 
+  }   
+  else tmpname = tempfilename ; 
+
+ sprintf(ss0, "%s view -H %s >%s", samtoolspath, inbam, tmpname) ;
+ system(ss0) ; 
+ copyfs(tmpname, samout) ; 
+ if (deletetemp) ridfile(tmpname) ;
+// freestring(&tmpname) ;  
+
+}
+
 void outbhdr(char *inbam, char *outbam) 
 {
   char ss0[MAXSTR], ss2[MAXSTR] ;
   char *tmpname ; 
 
+ if (isitcram(outbam)) {
+   if (isitcram(inbam) == NO) printf("*** BAM input CRAM output.  histogram mau be dubious\n") ;
+   outchdr(inbam, outbam) ;
+   return ;
+ }
  sprintf(ss2, "%s view - -b  -o %s", samtoolspath, outbam) ;
  samout = popen(ss2, "w") ;
- tmpname = mytemp("bamhdr") ; 
+  if (tempfilename == NULL) {
+   tmpname = mytemp("bamhdr") ; 
+  }   
+  else tmpname = tempfilename ; 
+
  sprintf(ss0, "%s view -H %s >%s", samtoolspath, inbam, tmpname) ;
  system(ss0) ; 
  copyfs(tmpname, samout) ; 
- freestring(&tmpname) ;  
+ if (deletetemp) ridfile(tmpname) ;
+// freestring(&tmpname) ;  
 
 }
+
+
 
 void calccount(int ***countarr, double *** errstack, int firstsnp, int lastsnp) 
 {
@@ -2531,7 +2606,7 @@ void printrkh()
 }
 
 
-void writerc(char *buff, int ret, double pmdscore) 
+void writerc(char *buff, int ret) 
 {
 /**
       -197, "rgstring unknown"
@@ -2563,47 +2638,14 @@ void writerc(char *buff, int ret, double pmdscore)
 
      if (ret > -400) addkhist(ret, 1) ;
 
+     if ((ret>0) && (outbam != NULL)) {
+       fprintf(samout, "%s\n", buff) ;
+       ++nrecout ; 
+//     if (nrecout <= 20) printf("zzbuff: %s\n", buff) ;
+     }
      return ; 
 }
 
-void pxg(SNP *cupt, int *count, int g, int gadapt) 
-{
-  double wprob[4], ww[3] ; 
-  double dipprior[3] , dpost[3], ymax  ; 
-  int  dip ; 
-
-  if (verbose == NO) return ;
-  if (cupt -> scount == 0) return ;  
-  
-  vclear(dipprior, 1, 3) ; 
-  dipprior[1] = 0.01 ; 
-  bal1(dipprior, 3) ;
-
-
-  copyarr(cupt -> dipscore, ww, 3) ; 
-  vlog(dipprior, dipprior, 3) ; 
-  vvp(ww, ww, dipprior, 3) ;  
-  vmaxmin(ww, 3, &ymax, NULL) ;
-  vsp(ww, ww, -ymax, 3) ;  
-  vexp(ww, ww, 3) ; 
-  bal1(ww, 3) ;  // posterior diploid distribution 
-
-/**
-  gadapt = dip = randis(ww, 3) ; 
-  if (dip == 1) gadapt = 2 * ranmod(2) ;  
-*/
-  
-  printf("pxg: ") ;
-  printf("%20s ", cupt -> ID) ; 
-  printf(" %3d %3d ", count[0], count[1]) ;  
-  printf(" %d :  ", g) ;  
-  printmatx(ww, 1, 3) ;    
-  printf(" :  %2d : %2d", cupt -> scount, gadapt) ; 
-  if (g!=gadapt) printf (" *** ") ;
-  printnl() ; 
-  
-
-}
 int getgadapt(SNP *cupt)  
 {
   double wprob[4], ww[3] ; 
@@ -3571,6 +3613,103 @@ void printmem(char *tag)
   printf("memory: %s %9.3f\n", tag, ymem) ; 
   fflush(stdout) ;
 
+}
+
+int loadpanels(char *listname, char **spaneltags, char **spanels, SNP **snpmarkers, int numsnps) 
+{
+
+ char ***qlist ;
+ int n, nx, k, x, j, t, tx ; 
+ int xsum  ;
+ SNP *cupt ;
+ char **slist, *sx ; 
+
+ if (listname == NULL) return 0 ;
+ n = numlines(listname) ;
+ ZALLOC(qlist, n, char **) ; 
+ for (k=0; k<2; ++k) { 
+  ZALLOC(qlist[k], n, char *) ;
+ }
+
+ nx = getnames(&qlist, n, 2, listname) ;
+
+ for (k=0; k<nx; ++k) { 
+   spaneltags[k] = strdup(qlist[0][k]) ;
+   spanels[k] = strdup(qlist[1][k]) ;
+ }
+ if (nx > 32) fatalx("only 32 SNP panels allowed\n") ;
+
+ for (k=0; k<nx ; ++k) { 
+  xsum = 0 ;
+  t = numlines(spanels[k]) ;
+  ZALLOC(slist, t, char *) ; 
+  tx = getlist(spanels[k], slist) ;
+  for (j=0; j < tx; ++j) { 
+   sx = slist[j] ; 
+   x = snpindex(snpmarkers, numsnps, sx) ; 
+   if (x<0) continue ; 
+   cupt = snpmarkers[x] ; 
+   putbit(&cupt -> scount, k, 1) ;
+   ++xsum ; 
+  }
+//printf("zzload %s %d\n", spanels[k], xsum) ;
+  freeup(slist, t) ;
+ }
+
+ freeup(qlist[0], n) ; 
+ freeup(qlist[1], n) ; 
+ free(qlist) ; 
+ freesnpindex() ;
+
+ return nx ;
+
+} 
+ 
+void
+calccover(SNP **snpmarkers, int numsnps, int panel, int *ccount)
+{
+ int k, t ;
+ SNP *cupt ; 
+
+ ivzero(ccount, 3) ; 
+ for (k=0; k<numsnps; ++k) { 
+  cupt = snpmarkers[k] ; 
+  if (cupt -> ignore) continue ;
+  if (cupt -> chrom > numchrom) continue ; 
+  if (panel < 100) { 
+   t = getbit(cupt -> scount, panel) ; 
+   if (t==0) continue ;
+  }
+  ivvp(ccount, ccount, cupt -> bcount, 3) ;
+ }
+}
+void
+printcover(char *tag, int *ccount) 
+{
+
+ double y; 
+ static int ncall = 0 ; 
+
+ ++ncall ; 
+ if (ncall == 1) { 
+  printf("%10s  %10s ", "", "Panel") ; 
+  printf(" %10s ", "SNPs") ;
+  printf(" %10s ", "Hits") ;
+  printf(" %12s ", "Mean Depth") ;
+  printnl() ;
+ }
+
+ printf("%10s  %10s ", "coverage:", tag) ; 
+ printf(" %10d ", ccount[0]) ;
+ printf(" %10d ", ccount[1]) ;
+ y = 0 ;
+ if (ccount[0] > 0) { 
+  y = (double)  (ccount[2]) ; 
+  y /= (double) (ccount[0]) ; 
+ }
+ 
+ printf(" %12.4f", y) ;
+ printnl() ;
 
 }
 

@@ -1733,6 +1733,7 @@ clearsnp (SNP * cupt)
   cupt->scount = 0;
   cupt -> diplike = NULL ;
 
+  ivzero(cupt -> bcount, 3) ;
   charclear (cupt->cchrom, CNULL, 7);
   strcpy (cupt->cchrom, "");
   cupt->chimpfudge = NO;
@@ -4331,7 +4332,7 @@ getbedgenos (char *gname, SNP ** snpmarkers, Indiv ** indivmarkers,
 
   unsigned char *buff, ibuff[3], jbuff[3];
   double y;
-  int blen;
+  int blen, rlem;
   int fdes;
 
   // magic numbers for BED identification
@@ -4347,8 +4348,16 @@ getbedgenos (char *gname, SNP ** snpmarkers, Indiv ** indivmarkers,
 
   // blen is number of bytes needed to store each SNP's genotype
   y = (double) (numindivs * 2) / (8 * (double) sizeof (char));
-  blen = nnint (ceil (y));
+  rlen = blen = nnint (ceil (y));
   ZALLOC (buff, blen, unsigned char);
+
+  for (k=0 ; k<nsnp; ++k) {
+   cupt = snpmarkers[k] ;
+   ZALLOC(cupt -> pbuff, rlen, char) ;
+   cclear(cupt -> pbuff, 0XFF, rlen) ;
+   if (cupt -> gtypes == NULL) ZALLOC(cupt -> gtypes, 1, int) ;
+   cupt -> ngtypes = numindivs ;
+  }
 
   // open binary file and check that it is readable
   fdes = open (gname, O_RDONLY);

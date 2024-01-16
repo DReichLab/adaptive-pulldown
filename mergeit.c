@@ -15,9 +15,8 @@
 #include "mcio.h"
 #include "nicksam.h"
 
-#define WVERSION   "3100"
+#define WVERSION   "3111"
 #define MAXFL  50
-#define MAXSTR  512
 
 // phasedmode added
 // bugfix for pedcols

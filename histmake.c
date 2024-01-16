@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "501" 
+#define WVERSION   "511" 
 
 // printcount added
 // meandepth added
@@ -142,7 +142,7 @@ int qtmode = NO ;
 Indiv **indivmarkers;
 SNP **snpmarkers = NULL ;
 int numsnps, numindivs ; 
-int rgnone = 0 ;
+int hasrggroup = YES ;
 int basewindow = 0 ;
 
 long nreject, nindelx, nindel  ;
@@ -225,6 +225,7 @@ char *threshtable = NULL ;
 
 char *rgcatsname = NULL ;
 int numrgcats = 1, numrgc = 0 ;  
+int rgnone = 0 ;
 char **rgclist ; 
 int *rgcats, *rgcount, rgmiss = 0  ; 
 char *refname = "Href" ;
@@ -475,11 +476,13 @@ int main(int argc, char **argv)
    ++numrgcats ;  
    printnl() ; 
    printf("rgcats: %d\n", numrgcats) ;  
+   hasrggroup = YES ;
    for (k=0; k< numrgc; ++k) { 
     printf("%30s %3d\n", rgclist[k], rgcats[k]) ;
    }
    printnl() ; 
   }
+  else hasrggroup = NO ;
 
   if (rgonly) { 
    printf("rgonly set\n") ;
@@ -1184,7 +1187,8 @@ int countsam(int firstpos, int lastpos)
      } 
      verbose =  NO ;
 
-     t = readpt -> rgcat = getrgcat(rgcats, rgclist, numrgc, readpt -> rgstring) ;    
+     t = 0 ; 
+     if (hasrggroup) t = readpt -> rgcat = getrgcat(rgcats, rgclist, numrgc, readpt -> rgstring) ;    
      if (t==-9999) ++rgnone ;
      if (t<0) { 
        ++rgmiss ;

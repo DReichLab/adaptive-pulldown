@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "501" 
+#define WVERSION   "520" 
 
 // printcount added
 // meandepth added
@@ -94,7 +94,7 @@ int maxread = -1 ;
 char xregname[10], yregname[10], mtregname[10] ;
 char **reglist ; 
 int nreglist = 0, *regprocessed ; 
-int maxreglist = 200 ;  
+int maxreglist = 10000 ;  
 int printrd = NO ;
 
 char *parname = NULL ;
@@ -117,6 +117,8 @@ double pmdhi = 999 ;
 int minlen = MINL ; 
 int maxlen = MAXL ; 
 
+char *tempfilename = NULL ;
+int deletetemp = YES ; 
 
 char *udgmode = "nick22" ;
 int udgtype = -1 ;
@@ -197,7 +199,7 @@ char *threshtable = NULL ;
 char *samtoolspath="/home/np29/o2bin/samtools" ; 
 
 char *outbam = NULL ;
-int  nrecout = 0  ; 
+long  nrecout = 0  ; 
 int  onlygoodout = NO ;
 int  writeall = YES ;
 int cest[4] ; 
@@ -206,6 +208,7 @@ char *rgcatsname = NULL ;
 int numrgcats = 1 ;  
 char **rgclist ; 
 int *rgcats ; 
+int hasrggroup = YES ;
 char *refname = "Href" ;
 int mustcover = NO ;
 int printrgcount = NO ; 
@@ -422,12 +425,14 @@ int main(int argc, char **argv)
    printnl() ; 
   
    printf("rgcats: %d\n", numrgcats) ;  
+   hasrggroup = YES ;
    for (k=0; k< numrg; ++k) { 
      printf("%30s %3d\n", rgclist[k], rgcats[k]) ;
    }
    printnl() ; 
   }
 
+  else hasrggroup = NO ;
 
     numrgcats = getadaptinfo(&histinfo, adapthist, 0) ; // sets htable
     printf("numrgcats: %d\n", numrgcats) ; 
@@ -466,6 +471,7 @@ int main(int argc, char **argv)
 
    getfalist(&refname, 1, iubfile, ref) ;  // ref[0] is now reference fasta ;  
    printf("reference: %s\n", ref[0]) ; 
+   if (reffasta == NULL) reffasta = strdup(ref[0]) ; 
    if (usechimp) {
     getfalist(&chimpname, 1, iubfile, chimpref) ;  
     printf("chimpseq: %s\n", chimpref[0]) ; 
@@ -727,6 +733,8 @@ void readcommands(int argc, char **argv)
    getint(ph, "posverbose:", &posverbose) ;
    getint(ph, "bqclip:", &bqclip) ;
    getint(ph, "basewindow:", &basewindow) ;
+   getint(ph, "deletetemp:", &deletetemp) ;
+   getstring(ph, "tempfilename:", &tempfilename) ;
    getint(ph, "striprc:", &striprc) ;
 
 // getdbl(ph, "pmdlo:", &pmdlo) ;
@@ -1120,7 +1128,8 @@ int countsam(int firstpos, int lastpos)
 
      if (readpt -> pos < firstpos) continue ;
 
-     rgcat = readpt -> rgcat = getrgcat(rgcats, rgclist, numrg, readpt -> rgstring) ;
+     rgcat = readpt -> rgcat = 0 ;
+     if (hasrggroup) rgcat = readpt -> rgcat = getrgcat(rgcats, rgclist, numrg, readpt -> rgstring) ;
 
      ret = checkread(readpt) ;
          
@@ -1523,7 +1532,7 @@ void closesam(char *inbam, char *outbam)
   }
 
   pclose(samout) ;
-  printf("outbam: %d records written\n", nrecout) ;
+  printf("outbam: %ld records written\n", nrecout) ;
 
   sprintf(ss, "%s index %s\n", samtoolspath, outbam) ; 
   system(ss) ; 
@@ -1531,20 +1540,55 @@ void closesam(char *inbam, char *outbam)
   ridfile(tmpname) ;
 
 }
+
+
+void outchdr(char *inbam, char *outbam) 
+{
+  char ss0[MAXSTR], ss2[MAXSTR] ;
+  char *tmpname ; 
+
+
+ sprintf(ss2, "%s view - -C -T %s -o %s", samtoolspath, reffasta, outbam) ;
+ printf("outchdr: %s\n", ss2) ;
+ samout = popen(ss2, "w") ;
+  if (tempfilename == NULL) {
+   tmpname = mytemp("bamhdr") ; 
+  }   
+  else tmpname = tempfilename ; 
+
+ sprintf(ss0, "%s view -H %s >%s", samtoolspath, inbam, tmpname) ;
+ system(ss0) ; 
+ copyfs(tmpname, samout) ; 
+ if (deletetemp) ridfile(tmpname) ;
+// freestring(&tmpname) ;  
+
+}
+
 void outbhdr(char *inbam, char *outbam) 
 {
   char ss0[MAXSTR], ss2[MAXSTR] ;
   char *tmpname ; 
 
+ if (isitcram(outbam)) {
+   if (isitcram(inbam) == NO) printf("*** BAM input CRAM output.  histogram mau be dubious\n") ;
+   outchdr(inbam, outbam) ;
+   return ;
+ }
  sprintf(ss2, "%s view - -b  -o %s", samtoolspath, outbam) ;
  samout = popen(ss2, "w") ;
- tmpname = mytemp("bamhdr") ; 
+  if (tempfilename == NULL) {
+   tmpname = mytemp("bamhdr") ; 
+  }   
+  else tmpname = tempfilename ; 
+
  sprintf(ss0, "%s view -H %s >%s", samtoolspath, inbam, tmpname) ;
  system(ss0) ; 
  copyfs(tmpname, samout) ; 
- freestring(&tmpname) ;  
+ if (deletetemp) ridfile(tmpname) ;
+// freestring(&tmpname) ;  
 
 }
+
 
 
 void writerc(char *buff, int ret, double pmdscore) 
@@ -1977,6 +2021,7 @@ int getreglist(char **reglist, int maxreg, char *bamname)
   int nregs, t ;
 
   sprintf(ss , "%s idxstats %s", samtoolspath, bamname) ; 
+  printf("## %s\n", ss) ; 
   outfile = runcmd(ss) ;  
   nregs = numlines(outfile) ; 
   if (nregs > maxreg) fatalx ("(getreglist) too many chromosomes %d\n", nregs) ;

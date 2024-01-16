@@ -17,7 +17,7 @@
 #include "exclude.h"
 #include "h2d.h"
 
-#define WVERSION   "8500"
+#define WVERSION   "8511"
 /** 
  reformats files.             
  pedfile junk (6, 7 cols, ACGT added)
@@ -118,7 +118,6 @@
 
 
 #define MAXFL  50
-#define MAXSTR  512
 
 char *trashdir = "/var/tmp";
 int qtmode = NO;

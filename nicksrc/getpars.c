@@ -46,7 +46,7 @@ readpars(phandle *pp, char *fname, char **ppars, char **pdata)
 
   ff = pp->fx = fopen (fname, "r");
   if (ff == NULL) {
-    perror ("(getpars) Can't open filr \n");
+    perror ("(getpars) Can't open file \n");
     fatalx ("can't open %s\n", fname);
   }
 

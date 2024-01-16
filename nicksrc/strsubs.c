@@ -2042,10 +2042,54 @@ char *mytemp (char *qqq)
   return strdup(ss) ;
 }
 
+int getchromlist(char **list, char *bamname) 
+{ 
+ char *tname  ;
+ char sss[MAXSTR] ;  
+ int n, t ; 
+
+  FILE *fff;
+  char line[MAXSTR];
+  char *spt[MAXFF];
+  char *sx;
+  int nsplit, num = 0;
+
+ tname = mytemp("bamhdr") ; 
+ sprintf(sss, "samtools view -H %s | fgrep @SQ > %s\n", bamname, tname) ;
+ system(sss) ;  
+
+ n = numlines(tname) ; 
+ if (list == NULL) {
+  ridfile(tname) ;
+  return n ; 
+ }
+
+  openit (tname, &fff, "r");
+  n = 0 ;
+  while (fgets (line, MAXSTR, fff) != NULL) {
+    nsplit = splitupx (line, spt, MAXFF, CTAB);
+    if (nsplit == 0)
+      continue;
+    sx = spt[0];
+    t = strcmp(sx, "@SQ") ;
+    if (t != 0) {
+      freeup (spt, nsplit);
+      continue;
+    }
+    list[n] = strdup(spt[1]) ;
+    substring(&list[n], "SN:", "") ;
+    ++n ; 
+    freeup (spt, nsplit);
+  }
+  ridfile(tname) ;
+  return n ;
+}
+
+
 void printslurmenv () 
 {
  char *ss ; 
- char sss[256] ;  
+ char sss[MAXSTR] ;  
 
  ss = getenv("SLURM_JOBID") ; 
  if (ss==NULL) return ; 
@@ -2280,14 +2324,16 @@ int getlist(char *name, char **list)
 
 char *runcmd(char *cmd) 
 {
-  static int ncall = 0 ; 
-  char buff[256] ;
+#define BLEN 1024
+  static int ncall = 0, cmdlen, blen = BLEN ;
+  char buff[BLEN] ;
   char *tempname ; 
 
   ++ncall ; 
-  sprintf(buff, "junk:%d", ncall) ;
+  sprintf(buff, "junkcmd:%d", ncall) ;
   tempname = mytemp(buff) ; 
-  sprintf(buff, "%s > %s", cmd, tempname) ; 
+  cmdlen = snprintf(buff, blen, "%s > %s", cmd, tempname) ; 
+  if (cmdlen >= blen) fatalx("(runcmd) increase BLEN; very long command %s\n", cmd) ;
   system (buff) ; 
 
   return strdup(tempname) ;
@@ -2305,3 +2351,17 @@ void printcmdline(int argc, char **argv)
 
 }
 
+char *strstrr(char *stack, char *needle) 
+// kast occurrence of needle in stack
+{
+
+ char *sa = NULL, *sb, *sx ; 
+
+ sx = stack ; 
+ for (;;) { 
+  sb = strstr(sx, needle) ; 
+  if (sb  == NULL) return sa ; 
+  sa = sb ;
+  sx = sb+1 ;
+ }
+}
