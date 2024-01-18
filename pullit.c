@@ -898,9 +898,6 @@ int main(int argc, char **argv)
  printf("## total reads: %ld  long reads: %ld\n", tr, lr) ;
   
 
-  outfiles(snpoutfilename, indoutfilename, genooutfilename, 
-   snpmarkers, indivmarkers, numsnps, numindivs, -1, NO) ;
-
   if (readdepthname != NULL) { 
    fclose(readdfff) ;
   }
@@ -918,6 +915,9 @@ int main(int argc, char **argv)
 
 
   closesam(bamname, outbam) ; 
+
+  outfiles(snpoutfilename, indoutfilename, genooutfilename, 
+   snpmarkers, indivmarkers, numsnps, numindivs, -1, NO) ;
 
 
   for (rcat=0; rcat <numrgcats; ++rcat) { 
@@ -1291,6 +1291,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "snppanellistname:", &snppanellistname) ;
    getstring(ph, "snppanellist:", &snppanellistname) ;
    getstring(ph, "snppanels:", &snppanellistname) ;
+   getstring(ph, "panellistname:", &snppanellistname) ;
 
 
    writepars(ph) ;
