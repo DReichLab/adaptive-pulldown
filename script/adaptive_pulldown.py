@@ -28,7 +28,7 @@ def copy_parameters_to_working(parameters_directory):
 			pass
 
 PARAMETERS_UNIQUE = 'parameters_unique'
-def create_parameters_unique(identifier, output_directory, bam_str, snp_file, sym_threshold, read_groups_file):
+def create_parameters_unique(identifier, output_directory, bam_str, snp_file, sym_threshold, read_groups_file, snp_lists):
 	bam_path = Path(bam_str)
 	with open(PARAMETERS_UNIQUE, 'w') as f:
 		print(f'GENETICID:\t{identifier}', file=f)
@@ -36,6 +36,8 @@ def create_parameters_unique(identifier, output_directory, bam_str, snp_file, sy
 		print(f'BAMDIRECTORY:\t{bam_path.parent}', file=f)
 		print(f'BAMFILENAME:\t{bam_path.name}', file=f)
 		print(f'SNPSET:\t{snp_file}', file=f)
+		if snp_lists:
+			print(f'snppanellistname:\t{snp_lists}', file=f)
 		print(f'adaptthresh:\t{sym_threshold}', file=f)
 		if read_groups_file is not None:
 			print(f'rgcats:\t{read_groups_file}', file=f)
@@ -69,6 +71,7 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('-b', '--bam', required=True)
 	parser.add_argument('--exe', help=f"path to directory containing executables", default=Path(__file__).parent.parent.resolve())
 	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/twist_plus.v6.snp')
+	parser.add_argument('--snp_lists', help="Two column file containing SNP panel names in the first column and SNP files in the second column. These files should be subsets of the SNP file for pulldown. Coverage is computed for these SNP sets in addition to the main set.", default='/n/groups/reich/matt/pipeline/static/snp_subsets_for_coverage')
 	parser.add_argument('-p', '--parameters', help="directory containing parameter files", default=(Path(__file__).parent/'parameters').resolve())
 	#parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
 	parser.add_argument('-t', '--sym_threshold', type=float, default=0.02, help="This is the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
@@ -112,7 +115,7 @@ output: log files, histogram and geno, ind, snp files go here
 		if read_group_categories(args.bam, read_groups_file) == 0:
 			read_groups_file = None
 
-	create_parameters_unique(ind, pulldown_output_dir, args.bam, args.snp, args.sym_threshold, read_groups_file)
+	create_parameters_unique(ind, pulldown_output_dir, args.bam, args.snp, args.sym_threshold, read_groups_file, args.snp_lists)
 	# normal
 	create_individual_file(f'{ind}.ind', ind, sex, group_id)
 	# damage restricted
