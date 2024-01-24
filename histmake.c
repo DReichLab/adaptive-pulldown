@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "511" 
+#define WVERSION   "550" 
 
 // printcount added
 // meandepth added
@@ -53,6 +53,7 @@
 // countbasepos added
 // cadjustname added
 // maxcl fixed (calcudg) 
+// empty hists not written 
 
 int ***LC, ***RC ;
 
@@ -1139,7 +1140,7 @@ int countsam(int firstpos, int lastpos)
       ++xindels[0] ;
      }
 
-     if (ultima) { 
+     if (ultima && isdel) { 
        zret = fixindels(readpt, readptx) ; 
 //     if (isdel != oldisdel) printf("zzqqdel %s %d\n", readpt -> cigar, zret) ;
        if (zret<0) ret = readpt -> rckode = -14 ;
@@ -1815,6 +1816,7 @@ void dumphist(char *fname, HIST ***bigh, int ultmode)
   int ds, tt ;
   char fname2[MAXSTR] ;
   static int udgtype = -1 ;
+  int numwrite = 0 ; 
 
   if (fname == NULL) return ; 
 
@@ -1867,7 +1869,7 @@ void dumphist(char *fname, HIST ***bigh, int ultmode)
        t = htable[a1][a2][a3][a4] ;  
        if (t<0) continue ; 
        histpt = bighist[t] ; 
-//     if (histpt -> hsum == 0) continue ; 
+       if (histpt -> hsum == 0) continue ; 
        fprintf(fff, "%2d %2d %d %3d ", histpt -> mq, histpt -> bq, histpt -> strand, histpt -> pp) ; 
        for (k=0; k<16; ++k) { 
         fprintf(fff, " %6ld", histpt -> hist[k]) ;
@@ -1875,6 +1877,7 @@ void dumphist(char *fname, HIST ***bigh, int ultmode)
        } 
        if (numrgcats >  1) fprintf(fff, " :: %d", j) ;
        fprintf(fff, "\n") ;
+       ++numwrite ;
    }}}}
  }
  if (deaminhistname  != NULL) { 
@@ -1884,6 +1887,8 @@ void dumphist(char *fname, HIST ***bigh, int ultmode)
  }
 
   fclose(fff) ;
+  printf("## histfile %s %d data lines written\n", fname, numwrite) ;
+
 
   if (ultmode == 1) { 
    mkfname2(fname2, fname) ; 

@@ -90,6 +90,7 @@ char *fgetstrap(char *buff, int maxlen, FILE *fff, int *ret)  ;
 char readtonl(FILE *fff) ; 
 int  filehash(char *name) ;
 char *mytemp (char *qqq) ; 
+int getchromlist(char **list, char *bamname) ;
 void printslurmenv ()  ; 
 int getfline(char *ss, char *fname, int maxstr) ;
 int copyfs(char *infile, FILE *fff)  ;
@@ -102,6 +103,7 @@ int file_exists(const char *filename) ;
 int getlist(char *name, char **list)  ;
 char *runcmd(char *cmd)  ;
 void printcmdline(int argc, char **argv)  ;
+char *strstrr(char *stack, char *needle) ;
 
 
 #define ZALLOC(item,n,type)      if ((item = (type *)calloc((n),sizeof(type))) == NULL) \
