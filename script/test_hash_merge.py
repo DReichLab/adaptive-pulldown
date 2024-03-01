@@ -1,10 +1,9 @@
 """
 Testing suite for:
-1. convertf between eigenstrat and packed ancestry map formats
-2. convertf to transpose packed format
-3. merges with merge_transpose
-4. transpose (separate program) between transpose packed format and packed ancestry map
-5. generating genotype subsets for single individuals
+1. convertf between eigenstrat, packed ancestry map formats, and transpose packed formats
+2. merges with merge_transpose
+3. transpose (separate program) between transpose packed format and packed ancestry map
+4. generating genotype subsets for single individuals
 
 Geno/ind/snp triplets should exist in test directory.
 Implicitly assumed that each test file within a triplet shares the same prefix (e.g. test1.geno, 
@@ -112,40 +111,64 @@ class TestHashMerge(unittest.TestCase):
 		self.assertFalse(self._ind_comparison('test2', 'test123'))
 
 	# Now that convertf supports the transpose_packed format use two-way (convert to one format and back) transpose tests
-	def convertf_checks(self, test_key, geno_format, two_way=True):
+	def convertf_checks(self, test_key, geno_formats):
+		# end with eigenstrat format to check against inputs
+		if geno_formats[-1] != self.EIGENSTRAT:
+			geno_formats.append(self.EIGENSTRAT)
 		with tempfile.TemporaryDirectory() as temp_directory:
 			input_stem = str(Path(self.test_file_directory) / test_key)
-			forward_stem = str(Path(temp_directory) / 'first')
-			convertf(self.executable_dir, input_stem, forward_stem, geno_format)
-			expected_header = self.header_format_map[geno_format]
-			self.genotype_file_check(forward_stem, expected_header, self.num_samples[test_key], self.num_snps, self.ind_hash[test_key], self.snp_hash)
-			if two_way:
-				reverse_stem = str(Path(temp_directory) / 'second')
-				convertf(self.executable_dir, forward_stem, reverse_stem, self.EIGENSTRAT)
-
-				for extension in ['.geno', '.snp']:
-					self.assertTrue(filecmp.cmp(input_stem + extension, reverse_stem + extension, shallow=False))
+			last_stem = input_stem
+			for index, next_format in enumerate(geno_formats):
+				next_stem = str(Path(temp_directory) / str(index))
+				convertf(self.executable_dir, last_stem, next_stem, next_format)
+				# check header contents if there is one
+				if next_format in self.header_format_map:
+					expected_header = self.header_format_map[next_format]
+					self.genotype_file_check(next_stem, expected_header, self.num_samples[test_key], self.num_snps, self.ind_hash[test_key], self.snp_hash)
+				# eigenstrat is tested against inputs
+				elif next_format == self.EIGENSTRAT:
+					for extension in ['.geno', '.snp']:
+						self.assertTrue(filecmp.cmp(input_stem + extension, next_stem + extension, shallow=False))
+						print('checking ' + extension)
 
 	def _transpose(self, stem1, stem2):
 		subprocess.run([self.executable_dir + 'transpose', stem1 + '.geno', stem2 + '.geno'], check=True)
 
 	def test_hash_test1_packedancestrymap(self):
-		self.convertf_checks('test1', self.PACKEDANCESTRYMAP)
+		self.convertf_checks('test1', [self.PACKEDANCESTRYMAP])
 
 	def test_hash_test1_transpose(self):
-		self.convertf_checks('test1', self.TRANSPOSE_PACKED)
+		self.convertf_checks('test1', [self.TRANSPOSE_PACKED])
+
+	def test_hash_test1_transpose_packedancestrymap(self):
+		self.convertf_checks('test1', [self.TRANSPOSE_PACKED, self.PACKEDANCESTRYMAP])
+
+	def test_hash_test1_packedancestrymap_transpose(self):
+		self.convertf_checks('test1', [self.PACKEDANCESTRYMAP, self.TRANSPOSE_PACKED])
 
 	def test_hash_test2_packedancestrymap(self):
-		self.convertf_checks('test2', self.PACKEDANCESTRYMAP)
+		self.convertf_checks('test2', [self.PACKEDANCESTRYMAP])
 
 	def test_hash_test2_transpose(self):
-		self.convertf_checks('test2', self.TRANSPOSE_PACKED)
+		self.convertf_checks('test2', [self.TRANSPOSE_PACKED])
+
+	def test_hash_test2_transpose_packedancestrymap(self):
+		self.convertf_checks('test2', [self.TRANSPOSE_PACKED, self.PACKEDANCESTRYMAP])
+
+	def test_hash_test2_packedancestrymap_transpose(self):
+		self.convertf_checks('test2', [self.PACKEDANCESTRYMAP, self.TRANSPOSE_PACKED])
 
 	def test_hash_test3_packedancestrymap(self):
-		self.convertf_checks('test3', self.PACKEDANCESTRYMAP)
+		self.convertf_checks('test3', [self.PACKEDANCESTRYMAP])
 
 	def test_hash_test3_transpose(self):
-		self.convertf_checks('test3', self.TRANSPOSE_PACKED)
+		self.convertf_checks('test3', [self.TRANSPOSE_PACKED])
+
+	def test_hash_test3_transpose_packedancestrymap(self):
+		self.convertf_checks('test3', [self.TRANSPOSE_PACKED, self.PACKEDANCESTRYMAP])
+
+	def test_hash_test3_packedancestrymap_transpose(self):
+		self.convertf_checks('test3', [self.PACKEDANCESTRYMAP, self.TRANSPOSE_PACKED])
 
 	def _convert_to_transpose_packed(self, input_stem_names, temp_directory):
 		transposed_stems = []

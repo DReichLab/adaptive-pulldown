@@ -34,7 +34,7 @@ def extract_single_sample_stem(input_stem, output_stem, single_id, geno_single_e
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="Extract a single sample from a genotype file. ")
 
-	parser.add_argument('-s', '--single_id', help='Individual identier from .ind file', required=True)
+	parser.add_argument('-s', '--single_id', help='Individual identifier from .ind file', required=True)
 	parser.add_argument('-i', '--input_stem', help='Stem of genotype and ind file', required=True)
 	parser.add_argument('-o', '--output_stem', help='Stem of genotype and ind file', required=True)
 	parser.add_argument('-e', '--geno_single_exec', help='geno_single executable', default=Path(__file__).parent.parent.resolve() / 'geno_single') # executable is up one level
