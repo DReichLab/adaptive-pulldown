@@ -2562,6 +2562,7 @@ outpack (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
   ZALLOC (buff, rlen, unsigned char);
   sprintf ((char *) buff, "GENO %7d %7d %x %x", nind, nsnp, ihash, shash);
 
+  checkwrite(genooutfilename) ;
   ridfile (genooutfilename);
   fdes = open (genooutfilename, O_CREAT | O_TRUNC | O_RDWR, 0666);
 
@@ -3509,6 +3510,11 @@ outfiles (char *snpname, char *indname, char *gname, SNP ** snpm,
   int nsnp = 0 ;
 
   // Squeeze out individuals with ignore flag set
+  checkwrite(snpname) ; 
+  checkwrite(indname) ; 
+  checkwrite(gname) ; 
+
+// OK if any of these are NULL
   numind = rmindivs (snpm, numsnps, indiv, numindx);
   if (snpname == NULL) {
     printf ("*** warning output snpname NULL\n");
@@ -3592,6 +3598,7 @@ outprobx (char *pname, SNP ** snpm,  Indiv ** indiv, int numsnps, int numindivs,
   ZALLOC (buff, rl1, unsigned char);
   sprintf ((char *) buff, "PROB %7d %7d %x %x", numindivs, numsnps, ihash, shash);
 
+  checkwrite(pname) ;
   ridfile (pname);
   fdes = open (pname, O_CREAT | O_TRUNC | O_RDWR, 0666);
 
@@ -3649,6 +3656,7 @@ outprob (char *pname, SNP ** snpm,  Indiv ** indiv, int numsnps)
   ZALLOC (buff, rl1, unsigned char);
   sprintf ((char *) buff, "PROB %7d %7d %x %x", numind, numsnps, ihash, shash);
 
+  checkwrite(pname) ;
   ridfile (pname);
   fdes = open (pname, O_CREAT | O_TRUNC | O_RDWR, 0666);
 

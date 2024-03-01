@@ -1542,3 +1542,14 @@ int strcmpreg(char *a, char *b)
 
 }
 
+void checkwrite(char *fname) 
+{
+  if (fname == NULL) return ; 
+  if (canwrite(fname) == YES) return ;
+
+  fatalx("file %s can not be written.  check file permissions!\n", fname) ;  
+
+
+
+}
+

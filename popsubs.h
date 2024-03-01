@@ -100,6 +100,7 @@ int qcpg1(int pos, char *regstring, int reglen ) ;
 int qcpg2(int pos, char *regstring, int reglen, char ca, char cb) ;
 int atop(int a, int nump)  ;
 int ptoa(int p, int nump)  ;
+int split1rx (char *strin, char *strpt[], char splitc, char stopc) ; 
 void mkfname2(char *fname2, char *fname) ;
 void printhistx(int ultmode) ;
 int fixindels(READ *rpt, READ *rptx)  ;

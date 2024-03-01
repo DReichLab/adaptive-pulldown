@@ -15,7 +15,7 @@
 #include "mcio.h"
 #include "nicksam.h"
 
-#define WVERSION   "3111"
+#define WVERSION   "3130"
 #define MAXFL  50
 
 // phasedmode added
@@ -157,14 +157,14 @@ main (int argc, char **argv)
     printf ("polarmode set!\n");
   }
 
-  nums1 = getsnps (snp1, &snpm1, 0.0, NULL, &nignore, numrisks);
+  nums1 = getsnps (snp1, &snpm1, 0.0, badsnpname, &nignore, numrisks);
 
   sorder[0] = getsnpordered ();
   putped (1);
   freeped ();
 
   sorder[1] = getsnpordered ();
-  nums2 = getsnps (snp2, &snpm2, 0.0, NULL, &nignore, numrisks);
+  nums2 = getsnps (snp2, &snpm2, 0.0, badsnpname, &nignore, numrisks);
 
   putped (2);
   freeped ();
@@ -457,6 +457,7 @@ readcommands (int argc, char **argv)
   getstring (ph, "geno2:", &geno2);
   getstring (ph, "snp2:", &snp2);
   getstring (ph, "ind2:", &ind2);
+  getstring (ph, "badsnpname:", &badsnpname);
 
   getstring (ph, "indoutfilename:", &indoutfilename);
   getstring (ph, "snpoutfilename:", &snpoutfilename);

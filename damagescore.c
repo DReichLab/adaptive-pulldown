@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "520" 
+#define WVERSION   "525" 
 
 // printcount added
 // meandepth added
@@ -716,6 +716,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "bamname:", &bamname) ;  
    getstring(ph, "cramname:", &bamname) ;  
    getstring(ph, "outbam:", &outbam) ;  
+   getstring(ph, "newbam:", &outbam) ;  
    getstring(ph, "outcram:", &outbam) ;  
    getstring(ph, "sampname:", &sampname) ;  
    getstring(ph, "refname:", &refname) ;  

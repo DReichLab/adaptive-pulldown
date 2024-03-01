@@ -17,7 +17,7 @@
 #include "exclude.h"
 #include "h2d.h"
 
-#define WVERSION   "8511"
+#define WVERSION   "8520" 
 /** 
  reformats files.             
  pedfile junk (6, 7 cols, ACGT added)

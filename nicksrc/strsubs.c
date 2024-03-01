@@ -2365,3 +2365,20 @@ char *strstrr(char *stack, char *needle)
   sx = sb+1 ;
  }
 }
+
+int canwrite(char *fname) 
+// OK if file does not exist or is writable
+{
+
+ int x ; 
+ 
+ x = access(fname, F_OK) ; 
+ if (x<0) return YES ;
+ x = access(fname, W_OK) ; 
+ if (x >= 0) return YES ;
+ 
+ return NO ;
+
+
+}
+

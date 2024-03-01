@@ -2189,6 +2189,42 @@ int getrgcat(int *rgcats, char **rgclist, int numrgc, char *rggroup)
 
           
 
+int split1rx (char *strin, char *strpt[], char splitc, char stopc)
+
+/*
+take a string and break it into 2 substrings separated by splitc ;
+splitc is last occurrence in strin.  stop scannning if we find stopc. 
+soptc = CNULL avoids stop
+numpt is number of words returned  (1 or 2) 
+*/
+{
+  char rest[MAXSTR], str[MAXSTR], ww[MAXSTR];
+  int len, i, l;
+
+  strncpy (str, strin, MAXSTR);
+  len = strlen (strin);
+  for (i = len-1; i >= 0; i--) {
+    if (str[i] == stopc) break ;
+    if (str[i] == splitc) {
+      l = i;
+      strncpy (ww, str, l);
+      ww[l] = '\0';
+      strpt[0] = strdup (ww);
+      l = len - (i + 1);
+      if (l <= 0)
+        return 1;
+      strncpy (rest, str + i + 1, l);
+      rest[l] = '\0';
+      strpt[1] = strdup (rest);
+      return 2;
+    }
+  }
+  strpt[0] = strdup (strin);
+  strpt[1] = NULL;
+  return 1;
+}
+
+
 void mkfname2(char *fname2, char *fname) 
 {
   int n ; 
@@ -2196,7 +2232,7 @@ void mkfname2(char *fname2, char *fname)
 
 
   strcpy(fname2, fname) ; 
-  n = split1(fname, spt, '.') ;
+  n = split1rx(fname, spt, '.', '/') ;
   
   strcpy(fname2, spt[0]) ; 
   strcat(fname2, ":indel") ;
