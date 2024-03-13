@@ -17,11 +17,11 @@ def individual_index(ind_filename, output_filename, single_id):
 				return index
 		raise ValueError(f'{single_id} not found in individuals file')
 
-def extract_single_sample_stem(input_stem, output_stem, single_id, geno_single_exec):
+def extract_single_sample_stem(input_stem, output_stem, single_id, geno_single_exec, input_geno_extension='geno'):
 	input_stem_str = str(input_stem)
 	output_stem_str = str(output_stem)
 	input_ind = input_stem_str + '.ind'
-	input_geno = input_stem_str + '.geno'
+	input_geno = input_stem_str + '.' + input_geno_extension
 	output_ind = output_stem_str + '.ind'
 	output_geno = output_stem_str + '.geno'
 
@@ -39,11 +39,13 @@ if __name__ == "__main__":
 	parser.add_argument('-o', '--output_stem', help='Stem of genotype and ind file', required=True)
 	parser.add_argument('-e', '--geno_single_exec', help='geno_single executable', default=Path(__file__).parent.parent.resolve() / 'geno_single') # executable is up one level
 	parser.add_argument('-x', '--hash_ignore', action='store_true', help='skip ind and snp hash checks')
+	parser.add_argument('-t', '--tgeno', action='store_true', help='skip ind and snp hash checks')
 
 	args = parser.parse_args()
 
+	input_geno_extension = 'tgeno' if args.tgeno else 'geno'
 	if not args.hash_ignore:
-		hash_checks(args.input_stem + '.geno', args.input_stem + '.ind', args.input_stem + '.snp')
+		hash_checks(args.input_stem + '.' + input_geno_extension, args.input_stem + '.ind', args.input_stem + '.snp')
 
-	extract_single_sample_stem(args.input_stem, args.output_stem, args.single_id, args.geno_single_exec)
+	extract_single_sample_stem(args.input_stem, args.output_stem, args.single_id, args.geno_single_exec, input_geno_extension)
 
