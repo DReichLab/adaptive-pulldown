@@ -199,7 +199,10 @@ int genotype_matrix_write_packed_file(const genotype_matrix *this, const char *f
 
 	// if matrix is in same orientation, we simply write it out
 	if(this->transpose == transpose){
-		fwrite(this->genotypes, sizeof(unsigned char), genotype_matrix_byte_size(this), output);
+		bytes_written = fwrite(this->genotypes, sizeof(unsigned char), genotype_matrix_byte_size(this), output);
+		if (bytes_written != genotype_matrix_byte_size(this)){
+			genotype_matrix_fail("write failure");
+		}
 	}
 	else{ // need to switch rows and columns for output
 		size_t output_row_size = padded_bytes_needed(this->num_rows);
