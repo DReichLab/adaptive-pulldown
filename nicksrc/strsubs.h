@@ -104,6 +104,7 @@ int getlist(char *name, char **list)  ;
 char *runcmd(char *cmd)  ;
 void printcmdline(int argc, char **argv)  ;
 char *strstrr(char *stack, char *needle) ;
+int canwrite(char *fname) ;
 
 
 #define ZALLOC(item,n,type)      if ((item = (type *)calloc((n),sizeof(type))) == NULL) \

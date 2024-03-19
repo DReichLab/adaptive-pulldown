@@ -17,7 +17,7 @@
 #include "exclude.h"
 #include "h2d.h"
 
-#define WVERSION   "8520" 
+#define WVERSION   "8550"
 /** 
  reformats files.             
  pedfile junk (6, 7 cols, ACGT added)
@@ -114,10 +114,12 @@
  randomhetfix
 
  support for TGENO
+ instem outstem added
 */
 
 
 #define MAXFL  50
+#define MAXSTR  512
 
 char *trashdir = "/var/tmp";
 int qtmode = NO;
@@ -148,6 +150,7 @@ char  *genooutfilename = NULL;
 char *tgenooutfilename = NULL;
 char *indivname = NULL;
 char *newindivname = NULL;
+char *instem = NULL, *outstem = NULL ;
 
 char *probfilename = NULL;
 char *proboutfilename = NULL;
@@ -328,6 +331,9 @@ main (int argc, char **argv)
   }
   if (outputall) memorymap = NO ;  // need to read in all data 
   if (memorymap) setmemorymap(YES) ;
+
+  if (instem != NULL) setinfiles(&indivname, &snpname, &genotypename, instem) ;
+  if (outstem != NULL) setoutfiles(&indoutfilename, &snpoutfilename, &genooutfilename, outstem) ;
 
   setomode (&outputmode, omode);
   packmode = YES;
@@ -881,6 +887,8 @@ output:        eurout
   getstring (ph, "tgenooutfilename:", &tgenooutfilename);
   getstring (ph, "genotypeoutname:", &genooutfilename);	/* changed 11/02/06 */
   getstring (ph, "tgenotypeoutname:", &tgenooutfilename) ;
+  getstring (ph, "instem:", &instem) ;
+  getstring (ph, "outstem:", &outstem) ;
   getstring (ph, "outputformat:", &omode);
   getstring (ph, "outputmode:", &omode);
   getstring (ph, "polarize:", &polarid);

@@ -1,4 +1,4 @@
-#include <stdlib.h>
+
 #include <unistd.h>
 #include <string.h>
 #include <stdio.h>
@@ -27,6 +27,8 @@ extern int printtable ;
  
 static int striprc = NO ;
 
+extern char *dstag  ; 
+extern char *rctag  ; 
 
 static char ***bonetable ;
 static int numbline = 0 ; 
@@ -85,6 +87,16 @@ void printrghit()
    t = rgpops[k] ; 
    printf("rghits: %20s %20s %d\n", rgclist[k], poplist[t], rghits[k]) ;
   }
+
+}
+
+int setoldtags() 
+{
+  strcpy(dstag, "DS:Z:") ;
+  strcpy(rctag, "RC:Z:") ;
+
+  printf("oldtags set!\n") ; 
+  printf("dstag %s rctag %s\n", dstag, rctag) ;
 
 }
 
@@ -1009,7 +1021,7 @@ int rcindex(char **spt, int nsplit)
   int t, x ;
 
   for (x=nsplit-1; x>=0 ; --x) { 
-   t = strncmp(spt[x], "RC:Z:", 5) ;
+   t = strncmp(spt[x], rctag, 5) ;
    if (t==0) return x ;  
   }
 
@@ -1024,7 +1036,7 @@ int dsindex(char **spt, int nsplit)
   int t, x ;
 
   for (x=nsplit-1; x>=0 ; --x) { 
-   t = strncmp(spt[x], "DS:Z:", 5) ;
+   t = strncmp(spt[x], dstag, 5) ;
 // printf("zzds %d %s %d\n", x, spt[x], t) ; 
    if (t==0) return x ;
   }

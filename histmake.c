@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "550" 
+#define WVERSION   "600" 
 
 // printcount added
 // meandepth added
@@ -54,6 +54,7 @@
 // cadjustname added
 // maxcl fixed (calcudg) 
 // empty hists not written 
+// mqclip 
 
 int ***LC, ***RC ;
 
@@ -76,6 +77,7 @@ int posbasestats = NO ;
 char *cadjustname = NULL ;
 int ultima = NO ;  
 int bqclip = 999 ;  
+int mqclip = 999 ;  
 long xindels[2] ; 
 int pubcigar = 0 ;
 long badcigar = 0 ;
@@ -86,6 +88,9 @@ int numiub = 0 ;
 int printcount = NO ;
 int usechimp = NO ;
 int rgsplit = NO ;
+
+char *dstag = "ds:f:" ; 
+char *rctag = "rc:i:" ; 
 
 char *iubfile = "/home/np29/tables/hetfap.dblist" ;
 char *dbfile = NULL ;
@@ -319,6 +324,7 @@ int main(int argc, char **argv)
   if (histfilename == NULL) fatalx("no histfile!\n") ;
   printf("histfilename: %s\n", histfilename) ;
   if (bqclip < 900) printf("bqclip: %d\n", bqclip) ;
+  if (mqclip < 900) printf("mqclip: %d\n", mqclip) ;
 
   nreject = nindelx = nindel = 0 ;
   if (cadjustname != NULL) posbasestats = YES ;
@@ -777,6 +783,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "ultima:", &ultima) ;
    getint(ph, "indelaware:", &ultima) ;
    getint(ph, "bqclip:", &bqclip) ;
+   getint(ph, "mqclip:", &mqclip) ;
    getint(ph, "pubcigar:", &pubcigar) ;
 
    getdbl(ph, "pmdlo:", &pmdlo) ;
@@ -1107,6 +1114,7 @@ int countsam(int firstpos, int lastpos)
       ++nxread ; 
       verbose = NO ;
       ++nn ;
+      readpt -> mapq = MIN(readpt -> mapq, mqclip) ;
 
      if (ret == -99) break ;
      if (ret == -98) break ;

@@ -14,6 +14,7 @@ int getxstr(char ***xx, int maxrow, int numcol, char *fname) ;
 int indxsub(char *ss, char **table, int tablen) ;
 int check(char *sa, char *sb) ;
 char *popstring(char **popl, int n) ; // first character
+void setoldtags() ;
 
 void loadfilebase(char *parname) ;
 void unloadfilebase() ;

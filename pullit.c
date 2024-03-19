@@ -19,7 +19,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1000"   
+#define WVERSION   "1100"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -68,6 +68,7 @@
 // mustcover added
 // updated nicksrc;  cksnpdup added 
 // cadj processing 
+// majmode for chrom Y and male X
 
 #define MAXFL  50   
 #define MAXSSS  8192
@@ -96,11 +97,17 @@ int cpgonly = NO ;
 double adaptthresh = 0.01 ;
 int usedamage = NO ;
 int bqclip = 999 ;  
+int mqclip = 999 ;  
+
+char *dstag = "ds:f:" ; 
+char *rctag = "rc:i:" ; 
+int oldtags = NO ;
 
 int *threshlo, *threshhi, *quallo ;
 char *iubpops = NULL ;
 int numiub = 0 ;
-int majmode = NO ;
+int majmode = NO, majx ;
+char gender = 'U' ;
 int jmode = NO ;
 int qmmode = 0 ;  // 1 => UDG treated, 2 => UDG untreated
 int printcount = NO ;
@@ -432,6 +439,7 @@ int main(int argc, char **argv)
   if (fabs(pmdhi) < 100) usedamage = YES ; 
   if (fabs(pmdlo) < 100) usedamage = YES ; 
 
+   if (oldtags) setoldtags() ; 
 
   if (usedamage == NO) { 
    pmdlo = -1000 ;
@@ -950,7 +958,7 @@ int main(int argc, char **argv)
 
  printrkh() ; 
 
-  printf("valid genotypes %d invalids %d , mean error probability %10.4f\n", goodg, badg, errsum/errnum) ;
+  printf("valid genotypes %d invalids %d , mean error probability %12.6f\n", goodg, badg, errsum/errnum) ;
 
   printnl() ;
   ymem = calcmem(1)/1.0e6 ; 
@@ -1078,7 +1086,7 @@ int getgt(int *aa)
 
   if (aa[0]==aa[1]) return 2*ranmod(2) ;
 
-  if (majmode==YES) { 
+  if (majx ==YES) { 
    if(aa[0] > aa[1]) return 2 ; 
    return 0 ;
   }
@@ -1209,8 +1217,12 @@ void readcommands(int argc, char **argv)
    getstring(ph, "genotypeoutname:", &genooutfilename) ; /* changed 11/02/06 */
    getstring(ph, "probtypeoutname:", &proboutfilename) ;
    getstring(ph, "outputformat:", &omode) ;  
-   getstring(ph, "bamname:", &bamname) ;  
-   getstring(ph, "cramname:", &bamname) ;  
+ 
+   getstring(ph, "newbam:", &bamname) ;  
+   getstring(ph, "pullitbam:", &bamname) ;  
+   getstring(ph, "pullitcram:", &bamname) ;  
+   if (bamname == NULL) getstring(ph, "bamname:", &bamname) ;  
+   if (bamname == NULL) getstring(ph, "cramname:", &bamname) ;  
    getstring(ph, "sampname:", &sampname) ;  
    getstring(ph, "newsampname:", &newsampname) ;  
    getstring(ph, "cadjustname:", &cadjustname) ;
@@ -1249,7 +1261,9 @@ void readcommands(int argc, char **argv)
    getint(ph, "indelaware:", &ultima) ;
    getint(ph, "indelsonly:", &indelsonly) ; // cadj 
    getint(ph, "bqclip:", &bqclip) ;
+   getint(ph, "mqclip:", &mqclip) ;
    getint(ph, "basewindow:", &basewindow) ;
+   getint(ph, "oldtags:", &oldtags) ;
 
 
    getdbl(ph, "pmdlo:", &pmdlo) ;
@@ -1450,6 +1464,18 @@ int grabreference(char *reg, int pos, int len, char *refstring)
    return 1 ;
 }
 
+int setmaj(char *regname) 
+{
+ int t ; 
+ if (majmode) return YES ;
+ t = strcmp(regname, xregname) ; 
+ if ((t==0) && (ismale)) return YES ; 
+ t = strcmp(regname, yregname) ; 
+ if (t==0) return YES ;                    
+
+ return NO ;
+ 
+}
 
 void loadreg(char *reg) 
 {
@@ -1469,6 +1495,10 @@ void loadreg(char *reg)
    readfa1(faname, &regstring, &reglen) ;
    printf("+++ reg %s loaded;  length %d\n", rreg, reglen) ;
    if (reglen <= 0) fatalx(" %s fails to load\n", rreg) ;
+
+   majx = setmaj(regname) ; 
+   if (majx) printf("chromosome %s: majmode set\n", regname) ;  
+
 
 /**
    if (polymask) {
@@ -1921,6 +1951,8 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
       ++nxread ; 
       verbose = NO ;
       ++nn ;
+      readpt -> mapq = MIN(readpt -> mapq, mqclip) ;
+
      if (ret == -99) break ;
      if (ret == -98) break ;
 

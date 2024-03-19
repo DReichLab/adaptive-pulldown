@@ -1338,6 +1338,28 @@ int cmap(SNP **snpmarkers, int numsnps)
    return NO ;
 }
 
+
+void setoutfiles(char **pind, char **psnp, char **pgeno, char *stem) 
+{
+  char ss[MAXSTR] ; 
+
+  snprintf(ss, MAXSTR, "%s.ind", stem) ; 
+  checkwrite(ss) ; 
+  *pind = strdup(ss) ; 
+
+  snprintf(ss, MAXSTR, "%s.snp", stem) ; 
+  checkwrite(ss) ; 
+  *psnp = strdup(ss) ; 
+
+
+  snprintf(ss, MAXSTR, "%s.geno", stem) ; 
+  checkwrite(ss) ; 
+  *pgeno = strdup(ss) ; 
+
+  printf("output files set from %s\n", stem) ; 
+
+}
+
 void setinfiles(char **pind, char **psnp, char **pgeno, char *stem) 
 {
   char ss[MAXSTR] ; 
@@ -1414,6 +1436,21 @@ int geteg(char *name, char **list)
   return num ;
 }
 
+int setgklist(Indiv **indm, int numindivs, char **eglist, int numeg)  
+{
+
+ int k, t ; 
+ Indiv *indx ; 
+
+ for (k=0 ; k<numindivs; ++k) { 
+  indx = indm[k] ;
+  indx -> gkode = t ; 
+  t = indxstring(eglist, numeg, indx -> egroup) ;
+  indx -> gkode = t ; // correct when t < 0  
+ }
+
+
+}
 
 int setgk(Indiv **indm, int numindivs, char *pname, char ***peglist, int *pnumeg) 
 {
@@ -1550,6 +1587,39 @@ void checkwrite(char *fname)
   fatalx("file %s can not be written.  check file permissions!\n", fname) ;  
 
 
-
 }
+#define BIGL 40
+
+void testindlen(Indiv **indm, int n) 
+{
+ int k, maxlen = 0 ; 
+ Indiv *indx, *indmax ; 
+
+ if (n==0) return ;
+ for (k=0; k<n; ++k) {
+  indx = indm[k] ;
+  if (strlen(indx -> ID) > maxlen) { 
+   maxlen = strlen(indx -> ID) ;
+   indmax = indx  ;
+  }
+ }
+ if (maxlen > BIGL) printf("deprecated long ID: %s\n", indmax -> ID) ;
+}
+
+void testsnplen(SNP  **snpm, int n) 
+{
+ int k, maxlen = 0 ; 
+ SNP *cupt, *cuptmax ; 
+
+ if (n==0) return ;
+ for (k=0; k<n; ++k) {
+  cupt = snpm[k] ;
+  if (strlen(cupt -> ID) > maxlen) { 
+   maxlen = strlen(cupt -> ID) ;
+   cuptmax = cupt  ;
+  }
+ }
+ if (maxlen > BIGL) printf("deprecated long ID: %s\n", cuptmax -> ID) ;
+}
+
 

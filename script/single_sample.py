@@ -22,6 +22,7 @@ def extract_single_sample_stem(input_stem, output_stem, single_id, geno_single_e
 	output_stem_str = str(output_stem)
 	input_ind = input_stem_str + '.ind'
 	input_geno = input_stem_str + '.' + input_geno_extension
+	print(input_geno) 
 	output_ind = output_stem_str + '.ind'
 	output_geno = output_stem_str + '.geno'
 

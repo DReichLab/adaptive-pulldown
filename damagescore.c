@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "525" 
+#define WVERSION   "600" 
 
 // printcount added
 // meandepth added
@@ -48,6 +48,7 @@
 // minlen, maxlen added
 // pmd_nick  -- new damage routine
 // striprc (old RC, DS codes removed) 
+// mqclip
 
 
 
@@ -68,6 +69,10 @@ int *rgpops, numrg = 0  ;
 char **iublist = NULL ; 
 int flipstrand = NO ;  // debug/test only
 
+char *dstag = "ds:f:" ; 
+char *rctag = "rc:i:" ; 
+int oldtags = NO ;
+
 int *threshlo, *threshhi, *quallo ;
 char *iubpops = NULL ;
 int numiub = 0 ;
@@ -79,6 +84,7 @@ int posverbose = -999999 ;
 int scoremt  = YES ;
 int ultima  = NO ;
 int bqclip = 999 ;  
+int mqclip = 999 ;  
 
 char *iubfile = "/home/np29/tables/hetfap.dblist" ;
 char *samxtra = NULL ;
@@ -341,6 +347,15 @@ int main(int argc, char **argv)
    printf("executable: %s\n", argv[0]) ; 
    printf("version: %s\n", WVERSION) ; 
    printnl() ;
+
+   if (oldtags) setoldtags() ; 
+
+   if (outbam == NULL) { 
+    printf("*** warning.  No output bam or cram specified\n") ;
+   }
+   else { 
+    printf("output bam/cram: %s\n", outbam) ; 
+   }
 
    histfilename = adapthist ;
    if (histfilename == NULL) fatalx("no histfile!\n") ;
@@ -718,6 +733,8 @@ void readcommands(int argc, char **argv)
    getstring(ph, "outbam:", &outbam) ;  
    getstring(ph, "newbam:", &outbam) ;  
    getstring(ph, "outcram:", &outbam) ;  
+   getstring(ph, "pullitbam:", &outbam) ;  
+   getstring(ph, "pullitcram:", &outbam) ;  
    getstring(ph, "sampname:", &sampname) ;  
    getstring(ph, "refname:", &refname) ;  
    getint(ph, "minchrom:", &minchrom) ;
@@ -733,10 +750,12 @@ void readcommands(int argc, char **argv)
    getint(ph, "printrd:", &printrd) ;
    getint(ph, "posverbose:", &posverbose) ;
    getint(ph, "bqclip:", &bqclip) ;
+   getint(ph, "mqclip:", &mqclip) ;
    getint(ph, "basewindow:", &basewindow) ;
    getint(ph, "deletetemp:", &deletetemp) ;
    getstring(ph, "tempfilename:", &tempfilename) ;
    getint(ph, "striprc:", &striprc) ;
+   getint(ph, "oldtags:", &oldtags) ;
 
 // getdbl(ph, "pmdlo:", &pmdlo) ;
 // getdbl(ph, "pmdhi:", &pmdhi) ;
@@ -1075,6 +1094,7 @@ int countsam(int firstpos, int lastpos)
       ++nxread ; 
       verbose = NO ;
       ++nn ;
+      readpt -> mapq = MIN(readpt -> mapq, mqclip) ;
 
      if (ret == -99) break ;
      if (ret == -98) break ;
@@ -1627,10 +1647,11 @@ void writerc(char *buff, int ret, double pmdscore)
      }
 
      if (fabs(pmdscore) < 900) { 
-      fprintf(samout, "%s\tRC:Z:%d\tDS:Z:%.3f\n", buff, ret, pmdscore) ;
+//    fprintf(samout, "%s\tRC:Z:%d\tDS:Z:%.3f\n", buff, ret, pmdscore) ;
+      fprintf(samout, "%s\t%s%d\t%s%.3f\n", buff, rctag, ret, dstag, pmdscore) ;
      }
      else { 
-      fprintf(samout, "%s\tRC:Z:%d\n", buff, ret) ;
+      fprintf(samout, "%s\t%s%d\n", buff, rctag, ret) ;
      }
      ++nrecout ; 
 }
@@ -1984,9 +2005,13 @@ void striprcds(char *buff)
   char *sx1, *sx2, *sp1, *sp2 ;
   char *sx, *sbase ; 
   int k ; 
+  char ss[10] ;
 
-  sx1 = strdup(" RC:Z:") ; 
-  sx2 = strdup(" DS:Z:") ; 
+  sprintf(ss, " %s", rctag) ;  sx1 = strdup(ss) ;
+  sprintf(ss, " %s", dstag) ;  sx2 = strdup(ss) ;
+
+//sx1 = strdup(" RC:Z:") ; 
+//sx2 = strdup(" DS:Z:") ; 
 
   sx1[0] = sx2[0] = CTAB ;
 

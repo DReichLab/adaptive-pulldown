@@ -1,7 +1,7 @@
 #include <ctype.h>
 #include <nicklib.h>
 #include <xsearch.h> 
-#define IDSIZE 40
+#define IDSIZE 129
 
 #ifndef ADMUTILS
 
@@ -18,6 +18,7 @@ typedef struct {
   int idnum ;
   int affstatus;      /* affected status */
   int ignore ;        /* YES => do not use */
+  int flag ; 
   double thetatrue ;
   double Xthetatrue ;
   double lambdatrue ;
@@ -210,9 +211,11 @@ int setfalist(char **poplist, int npops, char *dbfile, char **iublist, char *tab
 int getfalist(char **poplist, int npops, char *dbfile, char **iublist) ;
 int cmap(SNP **snpmarkers, int numsnps)  ;
 void setinfiles(char **pind, char **psnp, char **pgeno, char *stem) ;
+void setoutfiles(char **pind, char **psnp, char **pgeno, char *stem) ;
 int getdbname(char *dbase, char *name, char **pfqname) ;
 int loaddiplike (double *dip, unsigned char *sp)  ;
 int geteg(char *name, char **list) ;
+int setgklist(Indiv **indm, int numindivs, char **eglist, int numeg)   ;
 int setgk(Indiv **indm, int numindivs, char *pname, char ***peglist, int *pnumeg) ;
 void setpopsize(int *popsize, char **poplist, int numeg, Indiv **indivmarkers, int numindivs)  ;
 void atopchrom (char *ss, int chrom) ;
@@ -220,6 +223,8 @@ int ptoachrom (char *ss) ;
 int strcmpreg(char *a, char *b)  ;
 int gkignore(Indiv **indivmarkers, int numindivs) ;
 void checkwrite(char *fname) ;
+void testindlen(Indiv **indm, int n) ;
+void testsnplen(SNP  **snpm, int n) ;
 
 #undef max 
 #define max(A,B)  ((A) > (B) ? (A) : (B))
