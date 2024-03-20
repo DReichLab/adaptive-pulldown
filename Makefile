@@ -95,9 +95,11 @@ buildpost:  buildpost.o
 regvec:     regvec.o  regsubs.o
 
 clean:
+	$(MAKE) -C $(ND) clean
 	rm -f *.o 
 
 clobber: clean
+	$(MAKE) -C $(ND) clobber
 	rm -f $(PROGS)
 
 install:	all 
