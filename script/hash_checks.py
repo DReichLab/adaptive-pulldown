@@ -20,8 +20,8 @@ if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="Inspect ind and snp hashes for genotype file.")
 
 	parser.add_argument('geno', help='Genotype file for hash checks. File should be in packed ancestry map or transpose packed format.')
-	parser.add_argument('-i', '--individual_file')
-	parser.add_argument('-s', '--snp_file')
+	parser.add_argument('-i', '--individual_file', help='Only needed if file name stem is different or filename does not end in .ind')
+	parser.add_argument('-s', '--snp_file', help='Only needed if file name stem is different or filename does not end in .snp')
 
 	args = parser.parse_args()
 
@@ -31,3 +31,4 @@ if __name__ == "__main__":
 	snp_file = args.snp_file if args.snp_file else (geno_path.stem + '.snp')
 
 	hash_checks(args.geno, individual_file, snp_file)
+	print('hashes match')
