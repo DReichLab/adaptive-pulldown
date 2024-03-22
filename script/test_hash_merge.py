@@ -57,8 +57,8 @@ class TestHashMerge(unittest.TestCase):
 		TRANSPOSE_PACKED: TGENO
 	}
 
-	executable_dir = '../'
-	test_file_directory = '../test/'
+	executable_dir = Path(__file__).parent.parent.resolve()
+	test_file_directory = executable_dir / 'test'
 
 	def genotype_file_check(self, geno_stem, expected_file_format, expected_num_samples, expected_num_snps, expected_ind_hash, expected_snp_hash):
 		file_format, num_samples, num_snps, ind_hash, snp_hash = geno_header(geno_stem + '.geno')
@@ -84,9 +84,9 @@ class TestHashMerge(unittest.TestCase):
 		return True
 
 	def _ind_comparison(self, stem1, stem2):
-		stem1_path = str(Path(self.test_file_directory) / stem1)
+		stem1_path = str(self.test_file_directory / stem1)
 		ind_file1 = stem1_path + '.ind'
-		stem2_path = str(Path(self.test_file_directory) / stem2)
+		stem2_path = str(self.test_file_directory / stem2)
 		ind_file2 = stem2_path + '.ind'
 		return self._ind_file_comparison(ind_file1, ind_file2)
 
@@ -116,7 +116,7 @@ class TestHashMerge(unittest.TestCase):
 		if geno_formats[-1] != self.EIGENSTRAT:
 			geno_formats.append(self.EIGENSTRAT)
 		with tempfile.TemporaryDirectory() as temp_directory:
-			input_stem = str(Path(self.test_file_directory) / test_key)
+			input_stem = str(self.test_file_directory / test_key)
 			last_stem = input_stem
 			for index, next_format in enumerate(geno_formats):
 				next_stem = str(Path(temp_directory) / str(index))
@@ -132,7 +132,7 @@ class TestHashMerge(unittest.TestCase):
 						print('checking ' + extension)
 
 	def _transpose(self, stem1, stem2):
-		subprocess.run([self.executable_dir + 'transpose', stem1 + '.geno', stem2 + '.geno'], check=True)
+		subprocess.run([self.executable_dir / 'transpose', stem1 + '.geno', stem2 + '.geno'], check=True)
 
 	def test_hash_test1_packedancestrymap(self):
 		self.convertf_checks('test1', [self.PACKEDANCESTRYMAP])
@@ -174,7 +174,7 @@ class TestHashMerge(unittest.TestCase):
 		transposed_stems = []
 		num_samples = 0
 		for input_stem_name in input_stem_names:
-			input_stem_path = str(Path(self.test_file_directory) / input_stem_name)
+			input_stem_path = str(self.test_file_directory / input_stem_name)
 			transpose_stem = str(Path(temp_directory) / input_stem_name)
 			convertf(self.executable_dir, input_stem_path, transpose_stem, self.TRANSPOSE_PACKED)
 			transposed_stems.append(transpose_stem)
@@ -182,7 +182,7 @@ class TestHashMerge(unittest.TestCase):
 		return transposed_stems, num_samples
 
 	def _merge_transpose_base(self, input_stem_names, expected_stem_name):
-		expected_stem = str(Path(self.test_file_directory) / expected_stem_name)
+		expected_stem = str(self.test_file_directory / expected_stem_name)
 
 		with tempfile.TemporaryDirectory() as temp_directory:
 			# convert input eigenstrat to transpose_packed format
@@ -190,7 +190,7 @@ class TestHashMerge(unittest.TestCase):
 
 			# merge
 			merged_transpose_stem = str(Path(temp_directory) / 'merged_transpose')
-			merge_geno_snp_ind(self.executable_dir + 'merge_transpose', transposed_stems, merged_transpose_stem)
+			merge_geno_snp_ind(self.executable_dir / 'merge_transpose', transposed_stems, merged_transpose_stem)
 			self.genotype_file_check(merged_transpose_stem, self.TGENO, num_samples, self.num_snps, self.ind_hash[expected_stem_name], self.snp_hash)
 
 			# convert back to eigenstrat, first to packedancestrymap
@@ -221,7 +221,7 @@ class TestHashMerge(unittest.TestCase):
 			geno_header(transposed_stems[0] + '.geno', individual_hash='bad123')
 
 			merged_transpose_stem = str(Path(temp_directory) / 'merged_transpose')
-			self.assertRaises(ValueError, merge_geno_snp_ind, self.executable_dir + 'merge_transpose', transposed_stems, merged_transpose_stem)
+			self.assertRaises(ValueError, merge_geno_snp_ind, self.executable_dir / 'merge_transpose', transposed_stems, merged_transpose_stem)
 
 	def test_merge_transpose_12_hash_fail(self):
 		self._hash_ind_failures(['test1', 'test2'])
@@ -253,7 +253,7 @@ class TestHashMerge(unittest.TestCase):
 		self._transpose_base('test3')
 
 	def _single_sample_base(self, input_stem_name, expected_stem_name, ind_identifier):
-		expected_stem = str(Path(self.test_file_directory) / expected_stem_name)
+		expected_stem = str(self.test_file_directory / expected_stem_name)
 		with tempfile.TemporaryDirectory() as temp_directory:
 			# convert input eigenstrat to transpose_packed format
 			transposed_stems, num_samples = self._convert_to_transpose_packed([input_stem_name], temp_directory)
@@ -266,7 +266,7 @@ class TestHashMerge(unittest.TestCase):
 			packedancestrymap_stem = str(Path(temp_directory) / 'packedancestrymap_stem')
 			self._transpose(str(single_stem), packedancestrymap_stem)
 			# convertf back to eigenstrat
-			shutil.copy(self.test_file_directory + input_stem_name + '.snp', packedancestrymap_stem + '.snp')
+			shutil.copy(str(self.test_file_directory / (input_stem_name + '.snp')), packedancestrymap_stem + '.snp')
 			shutil.copy(str(single_stem) + '.ind', packedancestrymap_stem + '.ind')
 			final_stem = str(Path(temp_directory) / 'final')
 			convertf(self.executable_dir, packedancestrymap_stem, final_stem, self.EIGENSTRAT)
@@ -285,6 +285,30 @@ class TestHashMerge(unittest.TestCase):
 
 	def test_single_sample_2_K(self):
 		self._single_sample_base('test2', 'K', 'K')
+
+	# This is a test using convertf ignore feature
+	def ignore_base(self, geno_format, working_directory = None):
+		with tempfile.TemporaryDirectory() as temp_directory:
+			input_stem = str(Path(self.test_file_directory) / 'ignore' / 'start')
+			expected_stem = str(Path(self.test_file_directory) / 'ignore' / 'expected')
+
+			directory = working_directory if working_directory else temp_directory
+			ignore_removed_stem = directory + '/ignore_removed'
+			finished_stem = directory + '/finished'
+
+			convertf(self.executable_dir, input_stem, ignore_removed_stem, geno_format, par_directory=working_directory)
+			expected_header = self.header_format_map[geno_format]
+			self.genotype_file_check(ignore_removed_stem, expected_header, 2, 17, '482', self.snp_hash)
+			convertf(self.executable_dir, ignore_removed_stem, finished_stem, self.EIGENSTRAT)
+			for extension in ['.geno', '.ind']:
+				self.assertTrue(filecmp.cmp(finished_stem + extension, expected_stem + extension, shallow=False))
+				print('checking ' + extension)
+
+	def test_convertf_ignore_packedancestrymap(self):
+		self.ignore_base(self.PACKEDANCESTRYMAP)
+
+	def test_convertf_ignore_transpose(self):
+		self.ignore_base(self.TRANSPOSE_PACKED)
 
 if __name__ == '__main__':
 	unittest.main()
