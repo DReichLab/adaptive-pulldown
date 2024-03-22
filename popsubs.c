@@ -1,4 +1,3 @@
-
 #include <unistd.h>
 #include <string.h>
 #include <stdio.h>
@@ -90,7 +89,7 @@ void printrghit()
 
 }
 
-int setoldtags() 
+void setoldtags() 
 {
   strcpy(dstag, "DS:Z:") ;
   strcpy(rctag, "RC:Z:") ;
@@ -1121,8 +1120,10 @@ int getreadfnorg(READ *readpt, FILE *fff)
   if (ret == 0) { 
     printlong(line) ;
     ++longreads ; 
+    strcpy(readlinebuff, line) ; 
+    readpt -> readbuff = NULL ; 
     return -55 ;
-   
+// read is dropped   At low priority we should clean this up
   } 
 
   ++normalreads ;
@@ -1133,7 +1134,6 @@ int getreadfnorg(READ *readpt, FILE *fff)
 
 
    strcpy(readlinebuff, line) ; 
-   
    readpt -> readbuff = readlinebuff ;
    t = strlen(readlinebuff) ;
 // if (ncall < 100) printf("zzz %d %d %s\n", ncall, t, readlinebuff) ; ;

@@ -1,7 +1,12 @@
 #include "nicksam.h" 
 #include "ultima.h" 
 
+#define MAXFF 100
+#define SSIZE 50 
+#define MAXFPOPS 5000 
+#define HUGELEN  10000
 
+extern int verbose ;
 void printbadrgs()  ;
 void freebonetable()  ;
 int loadbonetable(char *bfname)  ;

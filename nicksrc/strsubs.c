@@ -1585,6 +1585,7 @@ ridfile (char *fname)
 {
   int t;
 
+  if (file_exists(fname) == NO) return -1 ; 
   chmod (fname, 0777);
   t = unlink (fname);
   return t;
@@ -2205,7 +2206,7 @@ getxxq (double **xx, int maxrow, int numcol, char *fname)
 }
 
 
-int copyfs(char *infile, FILE *fff) 
+long copyfs(char *infile, FILE *fff) 
 // copy file  to stream
 {
   char line[MAXSTR];

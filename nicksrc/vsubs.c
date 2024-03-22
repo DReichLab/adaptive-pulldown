@@ -3297,6 +3297,38 @@ void splitlong(unsigned long x, int *pa, int *pb)
 }
 
 
+int visfinite(double *a, int n)  
+// NO if any of a not finite
+{ 
+ int k, ret ; 
+
+ for (k=0; k<n; ++k) { 
+  if (!isfinite(a[k])) return NO ;
+ }
+
+ return YES ;
+
+}
+
+void squish(double *xmat, double *mat, int nrow, int oldc, int newc)
+// in place legal !
+// from regsubs.c  
+{
+  int i ;
+  double *ww ;
+
+  ZALLOC(ww, nrow*newc, double) ;
+
+  for (i=0; i<nrow; i++) {
+   copyarr(mat+i*oldc, ww+i*newc, newc) ;
+  }
+
+  copyarr(ww, xmat, nrow*newc) ;
+  free(ww) ;
+
+}
+
+
 int lcshift (int x, int shft)
 {
   int a, b;
@@ -3341,4 +3373,5 @@ int getbit(int w, int bitnum)
     return x ; 
 
 }
+
 

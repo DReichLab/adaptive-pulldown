@@ -17,7 +17,7 @@
 #include "exclude.h"
 #include "h2d.h"
 
-#define WVERSION   "8550"
+#define WVERSION   "8600"
 /** 
  reformats files.             
  pedfile junk (6, 7 cols, ACGT added)
@@ -112,9 +112,8 @@
  transform hets (1 -> 2) 
  shuffle 
  randomhetfix
-
- support for TGENO
- instem outstem added
+ indivlistname added (overrules poplistname) 
+ instem, outstem added
 */
 
 
@@ -136,7 +135,6 @@ int memorymap = NO ;
 int transformhets = NO ; 
 int randomhetfix = NO ; 
 int shuffle = NO ;
-int ihash, shash ;
 
 int nums2;
 
@@ -150,6 +148,7 @@ char  *genooutfilename = NULL;
 char *tgenooutfilename = NULL;
 char *indivname = NULL;
 char *newindivname = NULL;
+
 char *instem = NULL, *outstem = NULL ;
 
 char *probfilename = NULL;
@@ -169,6 +168,8 @@ int flipreference = YES;
 int remapcheck = YES;
 
 char *poplistname = NULL;
+char *indivlistname = NULL ; 
+
 char *fillmissingpoplistname = NULL ; 
 int haploidfill = NO ;
 char **fpops ;
@@ -261,7 +262,7 @@ main (int argc, char **argv)
 
   int **snppos;
   int *snpindx;
-  char **snpnamelist, **indnamelist;
+  char **snpnames, **indnames;
   char **eglist;
   int lsnplist, lindlist, numeg;
   int i, j;
@@ -334,6 +335,11 @@ main (int argc, char **argv)
 
   if (instem != NULL) setinfiles(&indivname, &snpname, &genotypename, instem) ;
   if (outstem != NULL) setoutfiles(&indoutfilename, &snpoutfilename, &genooutfilename, outstem) ;
+  if (indivlistname != NULL) poplistname = NULL ;
+
+  if (rmcompress == NO) { 
+   fatalx("rmcompress obsolete -- use outputall!\n") ; 
+  }
 
   setomode (&outputmode, omode);
   packmode = YES;
@@ -386,8 +392,6 @@ main (int argc, char **argv)
       fatalx ("polarid %s not found\n", polarid);
   }
 
-  calcishash (snpmarkers, indivmarkers, numsnps, numindivs, &ihash, &shash);
-
   if (poplistname != NULL) {
     ZALLOC (eglist, numindivs, char *);
     numeg = loadlist (eglist, poplistname);
@@ -402,12 +406,26 @@ main (int argc, char **argv)
     setstatus (indivmarkers, numindivs, NULL) ; 
   }
 
+  
   setgk(indivmarkers, numindivs, poplistname, NULL, NULL) ; 
-
 
   inddupcheck (indivmarkers, numindivs);
 
-  cputimes(0, 1) ;
+  if (indivlistname != NULL) { 
+   lindlist = numlines(indivlistname) ; 
+   ZALLOC(indnames, lindlist, char *) ; 
+   lindlist = getlist(indivlistname, indnames) ;
+   for (k=0; k<numindivs; ++k) { 
+    indx = indivmarkers[k] ; 
+    indx -> ignore = YES ; 
+    indx -> gkode = -1 ; 
+    t = indxstring(indnames, lindlist, indx -> ID) ; 
+    if (t>=0) { 
+     indx -> ignore = NO ; 
+     indx -> gkode = 1 ; 
+    }
+   }
+  }
 
   if (genotypelist != NULL) {
     getgenos_list (genotypelist, snpmarkers, indivmarkers,
@@ -419,7 +437,6 @@ main (int argc, char **argv)
     getgenos (genotypename, snpmarkers, indivmarkers,
 	      numsnps, numindivs, nignore);
   }
-  printf("clock 1: %9.3f\n", cputimes(1, 1)) ;
 
   for (i=0; i< numsnps; ++i) { 
    if (transformhets == NO) break ;
@@ -640,15 +657,12 @@ main (int argc, char **argv)
    printf("%10d missing genotypes filled\n", t) ;
   }
 
-  cputimes(0, 2) ;
   if (rmcompress) { 
    printf("before compress: snps: %d indivs: %d\n", numsnps, numindivs) ;
    numsnps = rmsnps (snpmarkers, numsnps, deletesnpoutname);
    numindivs = rmindivs (snpmarkers, numsnps, indivmarkers, numindivs);
    printf("after compress: snps: %d indivs: %d\n", numsnps, numindivs) ;
   }
-  printf("clock 2: %9.3f\n", cputimes(1, 2)) ;
-
   fflush(stdout) ;
   if (shuffle) doshuffle(snpmarkers, numsnps, numindivs) ;
   forcemiss(makemiss) ;
@@ -682,6 +696,7 @@ main (int argc, char **argv)
 
 
   numvalidind = 0;
+  cputimes(0, 1) ;
   for (i = 0; i < numindivs; ++i) {
     indx = indivmarkers[i];
     if (indx->ignore)
@@ -698,11 +713,12 @@ main (int argc, char **argv)
     maxmiss = (int) (maxmissfrac * (double) numvalidind + 1);
   printf ("numvalidind:  %5d  maxmiss: %5d\n", numvalidind, maxmiss);
 
+//   printf("clock 1: %9.3f\n", cputimes(1, 1)) ;
 
   if ((numvalidind == 0) && (probprintname ==  NULL))  
     fatalx ("no samples with valid genotypes!\n");
 
-//cputimes(0, 2) ;
+  cputimes(0, 2) ;
   t = testmisspop(snpmarkers, numsnps, indivmarkers, numindivs, minvalpop) ; 
   if (minvalpop>0) printf("minvalpop: deleted %d   retained %d\n", t, numsnps-t) ;
 
@@ -766,15 +782,13 @@ main (int argc, char **argv)
   numout = outfiles (snpoutfilename, indoutfilename, genooutfilename,
 	    snpmarkers, indivmarkers, numsnps, numindivs, packout, ogmode);
 
-/**
   if (tgenooutfilename != NULL) { 
     settrans(YES) ;
     outpack (tgenooutfilename, snpmarkers, indivmarkers, numsnps, numindivs);
   }
-*/
 
 
-   printf("clock 4: %9.3f\n", cputimes(1, 4)) ;
+//   printf("clock 4: %9.3f\n", cputimes(1, 4)) ;
   printf("numsnps output: %d\n", numout) ;
   fflush(stdout) ;
 
@@ -887,8 +901,6 @@ output:        eurout
   getstring (ph, "tgenooutfilename:", &tgenooutfilename);
   getstring (ph, "genotypeoutname:", &genooutfilename);	/* changed 11/02/06 */
   getstring (ph, "tgenotypeoutname:", &tgenooutfilename) ;
-  getstring (ph, "instem:", &instem) ;
-  getstring (ph, "outstem:", &outstem) ;
   getstring (ph, "outputformat:", &omode);
   getstring (ph, "outputmode:", &omode);
   getstring (ph, "polarize:", &polarid);
@@ -953,6 +965,9 @@ output:        eurout
   getdbl (ph, "makemiss:", &makemiss) ;
 
   getstring (ph, "poplistname:", &poplistname);
+  getstring (ph, "indivlistname:", &indivlistname);
+  getstring (ph, "instem:", &instem) ;
+  getstring (ph, "outstem:", &outstem) ;
   getstring (ph, "fillmissingpoplistname:", &fillmissingpoplistname);
   getstring (ph, "newsnpname:", &newsnpname);
   getint (ph, "newignore:", &newignore);

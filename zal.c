@@ -123,6 +123,7 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
   char *bamtemp ;
   HISTS histwork, *hwpt ;
   int numdata = 0 ;
+  char *qsampname ;
 
 
   long **data ; 
@@ -164,7 +165,7 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
   free2D(&xx, ncols) ;
 
   maxmq = 50, bq = 50, nump = 10 ; // nump is number of special cols at start and end of read
-  sampname = strdup("???") ;  
+  qsampname = strdup("???") ;  
   bamtemp  = strdup("???") ; 
   numrgcats = 1 ;
 
@@ -174,7 +175,7 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
    maxmq = atoi(spt[1]) ;
    maxbq = atoi(spt[2]) ;
    nump = atoi(spt[4]) ; 
-   sampname = strdup(spt[6]) ;
+   qsampname = strdup(spt[6]) ;
    bamtemp = strdup(spt[8]) ;
    if (ncols>20) numrgcats = atoi(spt[nsplit-1]) ;
   }
@@ -183,6 +184,8 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
   } 
 
   if (bamname == NULL) bamname = strdup(bamtemp) ;
+  t = strcmp(qsampname, sampname) ;  
+  if (t!=0) printf("*** warning *** sampname does nut match\n")  ; 
 
   printf("numrgcats (getadapt): %d\n", numrgcats) ;  
   fflush(stdout) ; 

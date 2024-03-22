@@ -259,6 +259,8 @@ int visnan(double *a, int n) ;
 int numintmatch (int *a, int len, int val) ;
 int nips2bytes(int nips)    ;  
 void splitlong(unsigned long x, int *pa, int *pb) ;
+int visfinite(double *a, int n)  ;
+void squish(double *xmat, double *mat, int nrow, int oldc, int newc) ;
 int lcshift (int x, int shft) ;
 int rcshift (int x, int shft) ;
 int putbit(int *pw, int bitnum, int v) ;

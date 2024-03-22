@@ -1,4 +1,3 @@
-#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 #include <math.h>
@@ -19,7 +18,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "600" 
+#define WVERSION   "750" 
 
 // printcount added
 // meandepth added
@@ -49,6 +48,7 @@
 // pmd_nick  -- new damage routine
 // striprc (old RC, DS codes removed) 
 // mqclip
+// write_unmapped  closesam works with pipes
 
 
 
@@ -85,6 +85,9 @@ int scoremt  = YES ;
 int ultima  = NO ;
 int bqclip = 999 ;  
 int mqclip = 999 ;  
+int write_unmapped = NO ;
+
+long gxread = 0, gxwrite = 0  ; 
 
 char *iubfile = "/home/np29/tables/hetfap.dblist" ;
 char *samxtra = NULL ;
@@ -96,6 +99,7 @@ char *bamname = NULL, *sampname = NULL ;
 char *readdepthname = NULL ;
 int  singlebam = YES ;
 //int maxread = 1000*1000*1000 ; // debug
+int debug = NO ;
 int maxread = -1 ;
 char xregname[10], yregname[10], mtregname[10] ;
 char **reglist ; 
@@ -349,6 +353,10 @@ int main(int argc, char **argv)
    printnl() ;
 
    if (oldtags) setoldtags() ; 
+   if (writeall == NO) {
+    scoremt = NO ;
+    write_unmapped = NO ;
+   }
 
    if (outbam == NULL) { 
     printf("*** warning.  No output bam or cram specified\n") ;
@@ -424,6 +432,7 @@ int main(int argc, char **argv)
    makergcats(rgcatsname, bamname) ;
   }
 
+  
 
   numrgcats = 1 ;  
   if (rgcatsname != NULL) {  
@@ -471,16 +480,13 @@ int main(int argc, char **argv)
   nsamps = 1 ;
   ZALLOC(samplist, nsamps, char *) ;
   if (sampname == NULL) fatalx("no sampname!\n") ;
+   printf("zz6 sampname: %s\n", sampname) ;
   samplist[0] = strdup(sampname) ;
 
   poplist = samplist ;
   if ((singlebam) && (nsamps != 1)) fatalx("singlebam set but nsamps !=  1\n") ;
   if ((singlebam) && (sampname == NULL)) fatalx("singlebam set but no sampname\n") ; 
   
-  
-  
-  printf("samplist:\n") ;
-  printstrings(samplist, nsamps) ;
   
   fflush(stdout) ;
 
@@ -507,13 +513,7 @@ int main(int argc, char **argv)
    ZALLOC(rawpoplist, npops, char *) ;
    ZALLOC(fullpoplist, MAXPOPS, char *) ;
 
-   if (sampname == NULL) {
-    fatalx("no sampname!\n") ;
-    npops = loadlist(rawpoplist, poplistname) ;
-   }
-   else {
-    fullpoplist[0] = poplist[0] = rawpoplist[0] = strdup(sampname) ; 
-   }
+   fullpoplist[0] = poplist[0] = rawpoplist[0] = strdup(sampname) ; 
 
    ZALLOC(dsum, nsamps, int) ;
    ZALLOC(dnum, nsamps, int) ;
@@ -607,6 +607,7 @@ int main(int argc, char **argv)
  closesam(bamname, outbam) ;
 
  printf("outbam written; badcigar: %ld:\n", badcigar) ;
+ printf("records read: %ld  written: %ld\n", gxread, gxwrite) ;
 
  printf("Histogram of read lengths\n") ; 
   for (k=0; k <= toplength; ++k) { 
@@ -736,6 +737,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "pullitbam:", &outbam) ;  
    getstring(ph, "pullitcram:", &outbam) ;  
    getstring(ph, "sampname:", &sampname) ;  
+   printf("zz1 sampname: %s\n", sampname) ;
    getstring(ph, "refname:", &refname) ;  
    getint(ph, "minchrom:", &minchrom) ;
    getint(ph, "maxchrom:", &maxchrom) ;
@@ -756,6 +758,8 @@ void readcommands(int argc, char **argv)
    getstring(ph, "tempfilename:", &tempfilename) ;
    getint(ph, "striprc:", &striprc) ;
    getint(ph, "oldtags:", &oldtags) ;
+   getint(ph, "debug:", &debug) ;
+   getint(ph, "write_unmapped:", &write_unmapped) ;
 
 // getdbl(ph, "pmdlo:", &pmdlo) ;
 // getdbl(ph, "pmdhi:", &pmdhi) ;
@@ -791,8 +795,12 @@ void readcommands(int argc, char **argv)
    getint(ph, "ultima:", &ultima) ;
    getint(ph, "indelaware:", &ultima) ;
 
+   printf("zz2 sampname: %s\n", sampname) ;
    writepars(ph) ;
    closepars(ph) ;
+
+   printf("zz3 sampname: %s\n", sampname) ;
+// enuf("for now") ;
 
 }
 
@@ -1058,6 +1066,17 @@ int isgood(READ *readpt, int i)
 
  return YES  ;
 }
+int checkrpos(READ *readpt, int firstpos, int lastpos)
+{
+
+  int lpos ; 
+  if (readpt -> pos < firstpos) return NO ;
+  lpos = readpt -> pos + readpt -> readlen -1 ; 
+  if (lpos > lastpos) return NO ; 
+
+  return YES ;
+
+}
 
 int countsam(int firstpos, int lastpos)   
 {
@@ -1071,12 +1090,13 @@ int countsam(int firstpos, int lastpos)
   char ca, cb ;
   char cseq ;
   SNP *cupt ;
-  static long nxread = 0, nrgood = 0  ; 
+  static long nxread = 0, nrgood = 0, nxwrite = 0  ; 
   double ypmd, qpmd ; 
   int rgcat, skippmd ; 
   int zret ;
   int iswitch = NO ;
   int isdel ;
+  int badpos ; 
 
 
    if (lastpos < firstpos) return nn ; 
@@ -1091,7 +1111,17 @@ int countsam(int firstpos, int lastpos)
 
      if ((maxread >0) && (nn >= maxread)) break ;
       else ret = getreadfnorg(readpt, samstream) ;
+
+      badpos = NO ;
+      if (debug) { 
+       t = ranmod(100*1000) ; 
+       if (t == 0) readpt -> pos = -999 ;
+      }
       ++nxread ; 
+      if (ret == -55) { 
+       writerc(NULL, ret, -999) ;
+       continue ;
+      }
       verbose = NO ;
       ++nn ;
       readpt -> mapq = MIN(readpt -> mapq, mqclip) ;
@@ -1099,6 +1129,7 @@ int countsam(int firstpos, int lastpos)
      if (ret == -99) break ;
      if (ret == -98) break ;
 
+      ++gxread ; 
 
 //   if (nxread > maxread) enuf("%ld reads processed!\n",  nxread) ;
      if (printrd) printread(readpt) ;
@@ -1147,17 +1178,19 @@ int countsam(int firstpos, int lastpos)
 
      ++nraw ;
 
-     if (readpt -> pos < firstpos) continue ;
-
      rgcat = readpt -> rgcat = 0 ;
      if (hasrggroup) rgcat = readpt -> rgcat = getrgcat(rgcats, rgclist, numrg, readpt -> rgstring) ;
 
      ret = checkread(readpt) ;
+     if (checkrpos(readpt, firstpos, lastpos) == NO) { 
+      ret = -22 ;
+      writerc(readpt -> readbuff, ret, -999) ;  
+      continue ; 
+     }
          
      if (htable == htableu) fatalx("zzquit3\n") ;
      pos = readpt -> pos ;
      if (pos == posverbose) printf("pos: %d  checkread: %d\n", posverbose, ret) ;  
-     if (pos > lastpos) break ;
 
      if (flipstrand) readpt -> strand = 1 - readpt -> strand ;
 
@@ -1166,7 +1199,10 @@ int countsam(int firstpos, int lastpos)
      }
 
      skippmd = NO ;
-     if (ret == -8) skippmd = YES ;
+     if (ret == -133) skippmd = YES ;
+     if (ret == -55) skippmd = YES ;
+     if (ret == -22) skippmd = YES ;
+     if (ret == -8)  skippmd = YES ;
      if (ret == -14) skippmd = YES ; // no damagescore for indels
      if (ret == -3) skippmd = YES ; // mq out of range 
 
@@ -1523,33 +1559,53 @@ int iclip(int x, int lo, int hi)
 void closesam(char *inbam, char *outbam) 
 {
 
-  char ss[MAXSTR];
+  char ss[MAXSTR], line[HUGELEN+1];
   char *tmpname ; 
   char *reg ; 
   int rnum ; 
+  long nread ;
+  FILE *samstreamx ;
+  
 
 
   if (outbam == NULL) return ; 
-  tmpname = mytemp("tmpbam") ; 
 
   if (writeall) { 
    for (rnum = 0; rnum < nreglist ; ++rnum) { 
     if (regprocessed[rnum] == 1) continue ; 
     reg = reglist[rnum] ;
-    sprintf(ss, "%s view %s %s > %s", samtoolspath, inbam, reg, tmpname) ; 
-    system(ss) ; 
-    copyfs(tmpname, samout) ; 
-    printf("chromosome %s copied to output\n", reg) ;
+    nread = 0 ;
+    sprintf(ss, "%s view %s %s", samtoolspath, inbam, reg) ; 
+    samstreamx = popen(ss, "r") ;  
+    while (fgets (line, HUGELEN, samstreamx) != NULL) {
+     line[HUGELEN-1] = CNULL ;
+     fprintf(samout, "%s", line) ;
+     ++nread ;
+    }
+    pclose(samstreamx) ; 
+    printf("chromosome %s copied to output; reads: %ld\n", reg, nread) ;
+    fflush(stdout) ;
    }
-  }
 
-  pclose(samout) ;
-  printf("outbam: %ld records written\n", nrecout) ;
+   if (write_unmapped) { 
+    nread = 0 ;
+    sprintf(ss, "%s view -f 4 %s\n", samtoolspath, inbam) ; 
+    samstreamx = popen(ss, "r") ;  
+    while (fgets (line, HUGELEN, samstreamx) != NULL) {
+     line[HUGELEN] = CNULL ;
+     fprintf(samout, "%s", line) ;
+     ++nread ;
+    }
+  pclose(samstreamx) ; 
+  printf("unmapped reads copied; reads: %ld\n", nread) ;
+  fflush(stdout) ;
+ }}  // end writeall
+
+  pclose(samout) ; 
 
   sprintf(ss, "%s index %s\n", samtoolspath, outbam) ; 
   system(ss) ; 
 
-  ridfile(tmpname) ;
 
 }
 
@@ -1630,6 +1686,7 @@ void writerc(char *buff, int ret, double pmdscore)
 // uninitialized pmdscores not output
 
      if (outbam == NULL) return ; 
+     if (buff == NULL) return ;
      ++ncall ;
      if (onlygoodout && (ret < 0)) return ; 
 
@@ -1654,6 +1711,8 @@ void writerc(char *buff, int ret, double pmdscore)
       fprintf(samout, "%s\t%s%d\n", buff, rctag, ret) ;
      }
      ++nrecout ; 
+     ++gxwrite ;   
+
 }
 
 int checkread(READ *readpt) 
@@ -1727,10 +1786,13 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -197, "rgstring unknown") ;  ++x ; 
    loadkh(khlist, index, x, -155, "excessively long read") ;  ++x ;
    loadkh(khlist, index, x, -133, "No RG group but should be ") ;  ++x ;
+   loadkh(khlist, index, x, -122, "Read outside range of reference ") ;  ++x ;
    loadkh(khlist, index, x, -109, "Can't determine population from RG string") ; ++x ; 
    udgtype = 10 ;
    loadkh(khlist, index, x, -77, "qm mode check fails") ;  ++x ; 
    loadkh(khlist, index, x, -166,"read past last position in SNP array") ; ++x ; 
+   loadkh(khlist, index, x, -55, "excessively long read") ;  ++x ;
+   loadkh(khlist, index, x, -22, "Read outside range of reference ") ;  ++x ;
    loadkh(khlist, index, x, -15, "Weird Cigar\n") ;  ++x ; 
    loadkh(khlist, index, x, -14, "Cigar has unsupported character or I/D at end") ; ++x ; 
    loadkh(khlist, index, x, -12, "Paired read set but not pair") ;  ++x ; 

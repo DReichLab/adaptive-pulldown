@@ -183,6 +183,7 @@ int necat = 6 ;
 int numsnpvalids ; 
 int ismale = NO  ; 
 
+long gxread = 0 ; 
 
 HISTS ***bighistlist  = NULL;  
 HISTS ***bighistlistu  = NULL;  
@@ -903,6 +904,7 @@ int main(int argc, char **argv)
  getnumreads(&lr, &tr) ;  
  printf("## total reads: %ld  long reads: %ld\n", tr, lr) ;
   
+ printf("gxread: %ld\n", gxread) ; 
 
   if (readdepthname != NULL) { 
    fclose(readdfff) ;
@@ -1956,6 +1958,8 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
      if (ret == -99) break ;
      if (ret == -98) break ;
 
+     ++gxread ;
+
 
      isdel = isindel(readpt -> cigar) ;
   
@@ -2982,6 +2986,7 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -33, "No RG group but should be ") ;  ++x ;
 // defensive programming;  some kodes have 100 subtracted.  Should clean this up
    loadkh(khlist, index, x, -23, "RG category had empty histogram") ;  ++x ; 
+   loadkh(khlist, index, x, -22, "Read outside range of reference ") ;  ++x ;
    loadkh(khlist, index, x, -15, "Weird Cigar\n") ;  ++x ; 
    loadkh(khlist, index, x, -14, "Cigar has unsupported character or I/D at end") ; ++x ; 
    loadkh(khlist, index, x, -13, "No indel (indelsonly set)") ; ++x ; 

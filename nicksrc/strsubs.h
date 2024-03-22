@@ -93,7 +93,7 @@ char *mytemp (char *qqq) ;
 int getchromlist(char **list, char *bamname) ;
 void printslurmenv ()  ; 
 int getfline(char *ss, char *fname, int maxstr) ;
-int copyfs(char *infile, FILE *fff)  ;
+long copyfs(char *infile, FILE *fff)  ;
 int getxxq(double **xx, int maxrow, int numcol, char *fname) ; 
 int numcolsq (char *name) ;
 int getdata(char *buff, int nbytes, char *fname)  ;
@@ -104,7 +104,7 @@ int getlist(char *name, char **list)  ;
 char *runcmd(char *cmd)  ;
 void printcmdline(int argc, char **argv)  ;
 char *strstrr(char *stack, char *needle) ;
-int canwrite(char *fname) ;
+int canwrite(char *fname)  ;
 
 
 #define ZALLOC(item,n,type)      if ((item = (type *)calloc((n),sizeof(type))) == NULL) \
