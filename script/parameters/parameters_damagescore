@@ -3,8 +3,9 @@ sampname:					GENETICID
 pmdscore:					YES
 pmdadapt:					YES
 posbasestats:				YES
-bamname:					BAMDIRECTORY/BAMFILENAME
-outbam:						GENETICID.bam
+bamname:					ALIGNMENTFILEDIRECTORY/ALIGNMENTFILENAME
+outbam:						GENETICID.ALIGNMENTEXTENSION
 udgmode:					nick22
 writeall:					YES
+write_unmapped:				YES
 tempfilename:				temp_damagescore

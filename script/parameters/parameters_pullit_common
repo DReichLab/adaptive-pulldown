@@ -5,4 +5,4 @@ outputformat:	transpose_packed
 printsymscore:	NO
 printahist:		NO
 majmode:		NO
-bamname:		GENETICID.bam
+bamname:		GENETICID.ALIGNMENTEXTENSION
