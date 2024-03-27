@@ -6,3 +6,5 @@ printsymscore:	NO
 printahist:		NO
 majmode:		NO
 bamname:		GENETICID.ALIGNMENTEXTENSION
+mqclip:			50
+bqclip:			50
