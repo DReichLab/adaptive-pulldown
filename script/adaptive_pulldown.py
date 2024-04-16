@@ -71,7 +71,7 @@ output: log files, histogram and geno, ind, snp files go here
 
 	parser.add_argument('-b', '--bam', required=True, help='Alignment file containing reads. Format can also be cram.')
 	parser.add_argument('--extension', default='bam', choices=['bam', 'cram'], help='Format of damage score output alignment file.')
-	parser.add_argument('--exe', help=f"path to directory containing executables", default=Path(__file__).parent.parent.resolve())
+	parser.add_argument('--exe', help=f"path to directory containing executables", default=Path(__file__).resolve().parent.parent)
 	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/twist_plus.v6.snp')
 	parser.add_argument('--snp_lists', help="Two column file containing SNP panel names in the first column and SNP files in the second column. These files should be subsets of the SNP file for pulldown. Coverage is computed for these SNP sets in addition to the main set.", default='/n/groups/reich/matt/pipeline/static/snp_subsets_for_coverage')
 	parser.add_argument('-p', '--parameters', help="directory containing parameter files", default=(Path(__file__).parent/'parameters').resolve())

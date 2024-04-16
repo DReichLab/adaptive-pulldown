@@ -57,7 +57,7 @@ class TestHashMerge(unittest.TestCase):
 		TRANSPOSE_PACKED: TGENO
 	}
 
-	executable_dir = Path(__file__).parent.parent.resolve()
+	executable_dir = Path(__file__).resolve().parent.parent
 	test_file_directory = executable_dir / 'test'
 
 	def genotype_file_check(self, geno_stem, expected_file_format, expected_num_samples, expected_num_snps, expected_ind_hash, expected_snp_hash):
