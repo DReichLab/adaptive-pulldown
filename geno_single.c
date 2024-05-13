@@ -21,7 +21,7 @@ int main(int argc, char **argv){
 
 	size_t num_snps = genotype_matrix_num_snps(&geno);
 	size_t num_ind = genotype_matrix_num_samples(&geno);
-	if (ind >= num_ind){
+	if (ind < 0 || ind >= num_ind){
 		fprintf(stderr, "Bad index %ull. There are %ull samples.", ind, num_ind);
 	}
 

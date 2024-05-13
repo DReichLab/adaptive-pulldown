@@ -90,7 +90,6 @@ size_t genotype_matrix_byte_size(const genotype_matrix *this){
 int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype_filename, int flags, const int  *individual_file_hash, const int *snp_file_hash){
 	genotype_matrix_initialize(this);
 	struct stat sb;
-	int individual_header_hash, snp_header_hash;
 	size_t num_samples, num_snps;
 
 	int fd = open(genotype_filename, O_RDONLY);
@@ -133,11 +132,11 @@ int genotype_matrix_read_file(genotype_matrix *this, const char * const genotype
 	if(!this->transpose){
 		header_size = this->row_size_bytes;
 	}
-	this->genotypes = this->memory_map_start + header_size;
+	this->genotypes = (unsigned char *) this->memory_map_start + header_size;
 	// verify size
 	size_t expected_size = header_size + genotype_matrix_byte_size(this);
 	if (this->memory_map_length != expected_size){
-		fprintf(stderr, "Unexpected %s size. Expected %d was %d\n", matrix_type, expected_size, this->memory_map_length);
+		fprintf(stderr, "Unexpected %s size. Expected %ld was %ld\n", matrix_type, expected_size, this->memory_map_length);
 		return -4;
 	}
 
@@ -172,7 +171,7 @@ void genotype_matrix_header(const genotype_matrix *this, bool transpose, char *d
 	char *matrix_type = transpose ? "TGENO" : "GENO";
 	size_t num_samples = this->transpose ? this->num_rows : this->num_columns;
 	size_t num_snps = this->transpose ? this->num_columns : this->num_rows;
-	sprintf(dest, "%s %7d %7d %x %x", matrix_type, num_samples, num_snps, this->individual_file_hash, this->snp_file_hash);
+	sprintf(dest, "%s %7ld %7ld %x %x", matrix_type, num_samples, num_snps, this->individual_file_hash, this->snp_file_hash);
 }
 
 int genotype_matrix_write_packed_file(const genotype_matrix *this, const char *filename, bool transpose){
@@ -218,8 +217,8 @@ int genotype_matrix_write_packed_file(const genotype_matrix *this, const char *f
 				bit_array_position read_position;
 				row_position(column, &read_position);
 				read_position.byte_index += row * this->row_size_bytes;
-				char genotype = genotype_matrix_get_genotype_internal(this, &read_position);
-				array_set_genotype(buffer, row, genotype);
+				unsigned char genotype = genotype_matrix_get_genotype_internal(this, &read_position);
+				array_set_genotype((unsigned char *) buffer, row, genotype);
 			}
 			bytes_written = fwrite(buffer, sizeof(unsigned char), output_row_size, output);
 			if(bytes_written != output_row_size){
@@ -250,7 +249,7 @@ void transpose_position(const genotype_matrix *this, size_t sample, size_t snp, 
 	position->byte_index += (this->row_size_bytes * sample);
 }
 
-char genotype_matrix_get_genotype_internal(const genotype_matrix *this, const bit_array_position *position){
+unsigned char genotype_matrix_get_genotype_internal(const genotype_matrix *this, const bit_array_position *position){
 	unsigned char genotype_byte = this->genotypes[position->byte_index];
 	return (genotype_byte >> position->bit_shift) & 0x3;
 }
@@ -280,7 +279,7 @@ size_t genotype_matrix_num_samples(const genotype_matrix *this){
 	return (this->transpose) ? this->num_rows : this->num_columns;
 }
 
-char genotype_matrix_get_genotype(const genotype_matrix *this, size_t sample, size_t snp){
+unsigned char genotype_matrix_get_genotype(const genotype_matrix *this, size_t sample, size_t snp){
 	bit_array_position position;
 	this->get_position(this, sample, snp, &position);
 

@@ -83,9 +83,9 @@ size_t genotype_matrix_byte_size(const genotype_matrix *this);
 size_t genotype_matrix_num_snps(const genotype_matrix *this);
 size_t genotype_matrix_num_samples(const genotype_matrix *this);
 
-char genotype_matrix_get_genotype_internal(const genotype_matrix *this, const bit_array_position *position);
+unsigned char genotype_matrix_get_genotype_internal(const genotype_matrix *this, const bit_array_position *position);
 // simple accessor for 2 bit genotype data for a sample at particular SNP
-char genotype_matrix_get_genotype(const genotype_matrix *this, size_t sample, size_t snp);
+unsigned char genotype_matrix_get_genotype(const genotype_matrix *this, size_t sample, size_t snp);
 
 void array_set_genotype(unsigned char *genotypes, size_t offset, char value);
 // set a genotype for the requested sample and snp
