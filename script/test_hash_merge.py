@@ -24,7 +24,7 @@ from convertf import convertf
 from geno_header import geno_header
 from hash_checks import hash_checks
 import nick_hash_file
-from merge_adaptive_pulldown import merge_geno_snp_ind
+from merge_transpose import merge_geno_snp_ind
 from single_sample import extract_single_sample_stem
 
 class TestHashMerge(unittest.TestCase):

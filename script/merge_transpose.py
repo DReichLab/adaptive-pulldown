@@ -144,13 +144,13 @@ def merge_geno_snp_ind_file(merge_transpose, input_stem_file, output_stem):
 	print('ind, SNP file hash checks successful.', file=sys.stderr)
 
 if __name__ == "__main__":
-	parser = argparse.ArgumentParser(description="Merge pulldown transpose_packed results with non-overlapping individuals. SNP sets must be the same.")
+	parser = argparse.ArgumentParser(description="Merge transpose_packed results with non-overlapping individuals. SNP sets must be the same.")
 
 	parser.add_argument('--merge_transpose_executable', help='binary executable for merge_transpose', default=(Path(__file__).resolve().parent.parent / 'merge_transpose'))
 	
 	input_group = parser.add_mutually_exclusive_group(required=True)
 	input_group.add_argument('-i', "--input_stems", help="List of stems, with each stem having three files, for example: a0.{geno,snp,ind} or b0.b1.{geno,snp,ind}.", nargs='+')
-	input_group.add_argument('-f', "--file_input", help="List of stems, with each stem having three files, for example: a0.{geno,snp,ind} or b0.b1.{geno,snp,ind}.")
+	input_group.add_argument('-f', "--file_input", help="Read from given file the List of stems, with each stem having three files, for example: a0.{geno,snp,ind} or b0.b1.{geno,snp,ind}.")
 
 	parser.add_argument('-o', "--output_stem", help="Stem for output files: output.{geno,snp,ind}.", default='out')
 
