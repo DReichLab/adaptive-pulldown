@@ -131,8 +131,12 @@ class TestHashMerge(unittest.TestCase):
 						self.assertTrue(filecmp.cmp(input_stem + extension, next_stem + extension, shallow=False))
 						print('checking ' + extension)
 
-	def _transpose(self, stem1, stem2):
-		subprocess.run([self.executable_dir / 'transpose', stem1 + '.geno', stem2 + '.geno'], check=True)
+	def _transpose(self, stem1, stem2, low_mem=False):
+		transpose_command_array = [self.executable_dir / 'transpose']
+		if low_mem:
+			transpose_command_array += ['--low-mem']
+		transpose_command_array += [stem1 + '.geno', stem2 + '.geno']
+		subprocess.run(transpose_command_array, check=True)
 
 	def test_hash_test1_packedancestrymap(self):
 		self.convertf_checks('test1', [self.PACKEDANCESTRYMAP])
@@ -181,7 +185,7 @@ class TestHashMerge(unittest.TestCase):
 			num_samples += self.num_samples[input_stem_name]
 		return transposed_stems, num_samples
 
-	def _merge_transpose_base(self, input_stem_names, expected_stem_name):
+	def _merge_transpose_base(self, input_stem_names, expected_stem_name, low_mem):
 		expected_stem = str(self.test_file_directory / expected_stem_name)
 
 		with tempfile.TemporaryDirectory() as temp_directory:
@@ -195,7 +199,7 @@ class TestHashMerge(unittest.TestCase):
 
 			# convert back to eigenstrat, first to packedancestrymap
 			merged_packedancestrymap_stem = str(Path(temp_directory) / 'merged_packedancestrymap')
-			self._transpose(merged_transpose_stem, merged_packedancestrymap_stem)
+			self._transpose(merged_transpose_stem, merged_packedancestrymap_stem, low_mem)
 			for extension in ['.ind', '.snp']:
 				shutil.copy(merged_transpose_stem + extension, merged_packedancestrymap_stem + extension)
 
@@ -207,13 +211,22 @@ class TestHashMerge(unittest.TestCase):
 			self.assertTrue(filecmp.cmp(expected_stem + extension, merged_eigenstrat_stem + extension, shallow=False))
 
 	def test_merge_transpose_12(self):
-		self._merge_transpose_base(['test1', 'test2'], 'test12')
+		self._merge_transpose_base(['test1', 'test2'], 'test12', False)
+
+	def test_merge_transpose_12_low_mem(self):
+		self._merge_transpose_base(['test1', 'test2'], 'test12', True)
 
 	def test_merge_transpose_13(self):
-		self._merge_transpose_base(['test1', 'test3'], 'test13')
+		self._merge_transpose_base(['test1', 'test3'], 'test13', False)
+
+	def test_merge_transpose_13_low_mem(self):
+		self._merge_transpose_base(['test1', 'test3'], 'test13', True)
 
 	def test_merge_transpose_123(self):
-		self._merge_transpose_base(['test1', 'test2', 'test3'], 'test123')
+		self._merge_transpose_base(['test1', 'test2', 'test3'], 'test123', False)
+
+	def test_merge_transpose_123_low_mem(self):
+		self._merge_transpose_base(['test1', 'test2', 'test3'], 'test123', True)
 
 	def _hash_ind_failures(self, input_stem_names):
 		with tempfile.TemporaryDirectory() as temp_directory:
