@@ -96,7 +96,7 @@ int add_geno(const char filename[], FILE *merged, genotype_matrix *combined_geno
 	if(combined_geno->num_columns <= 0){
 		combined_geno->num_columns = to_add.num_columns;
 	} else if (combined_geno->num_columns != to_add.num_columns){
-		fprintf(stderr, "SNP mismatch %d %d %s\n", combined_geno->num_columns, to_add.num_columns, file_to_open);
+		fprintf(stderr, "SNP mismatch %zu %zu %s\n", combined_geno->num_columns, to_add.num_columns, file_to_open);
 		exit(-1);
 	}
 	num_samples = to_add.num_rows;
