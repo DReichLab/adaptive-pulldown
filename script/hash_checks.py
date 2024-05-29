@@ -26,9 +26,10 @@ if __name__ == "__main__":
 	args = parser.parse_args()
 
 	geno_path = Path(args.geno)
+	parent_path = geno_path.resolve().parent
 
-	individual_file = args.individual_file if args.individual_file else (geno_path.stem + '.ind')
-	snp_file = args.snp_file if args.snp_file else (geno_path.stem + '.snp')
+	individual_file = args.individual_file if args.individual_file else (parent_path / (geno_path.stem + '.ind'))
+	snp_file = args.snp_file if args.snp_file else (parent_path / (geno_path.stem + '.snp'))
 
 	hash_checks(args.geno, individual_file, snp_file)
 	print('hashes match')
