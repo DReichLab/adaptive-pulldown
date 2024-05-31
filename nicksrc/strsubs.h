@@ -105,6 +105,8 @@ char *runcmd(char *cmd)  ;
 void printcmdline(int argc, char **argv)  ;
 char *strstrr(char *stack, char *needle) ;
 int canwrite(char *fname)  ;
+long numlinesx(char *name)  ;
+int isdata(char *buff, long bufflen) ;
 
 
 #define ZALLOC(item,n,type)      if ((item = (type *)calloc((n),sizeof(type))) == NULL) \
@@ -122,4 +124,5 @@ int canwrite(char *fname)  ;
 #define CNULL  '\0' 
 #define CNL  '\n' 
 #define CTAB  '\t' 
+#define CHASH  '#' 
 

@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "600" 
+#define WVERSION   "615" 
 
 // printcount added
 // meandepth added
@@ -55,6 +55,7 @@
 // maxcl fixed (calcudg) 
 // empty hists not written 
 // mqclip 
+// deaminhistname fixed for indels
 
 int ***LC, ***RC ;
 
@@ -117,7 +118,6 @@ char *oldlogfilename = NULL ;
 
 
 int rgonly = NO ; // yes prints rg group and quits
-int keepdup = NO ; //checkread
 int usepmdscore = NO ; // on read.  Just effects readbam
 int flatbase = NO ;
 
@@ -319,6 +319,7 @@ int main(int argc, char **argv)
 
   printf("executable: %s\n", argv[0]) ; 
   printf("version: %s\n", WVERSION) ; 
+  printf("cwd: %s\n", getcwd(ss, MAXSTR)) ;
   printnl() ;
 
   if (histfilename == NULL) fatalx("no histfile!\n") ;
@@ -632,7 +633,17 @@ int main(int argc, char **argv)
 
   countbasepos()  ;
 
+  deaminfile = stdout ; 
+  if (deaminhistname != NULL) openit(deaminhistname, &deaminfile, "w") ; 
+
   dumphist(histfilename, bighistlist, ultima) ; 
+
+ if (deaminhistname  != NULL) { 
+  fclose(deaminfile) ;
+  deaminfile = NULL ;
+  deaminhistname = NULL ; 
+ }
+
 
   printf("badcigars: %ld\n", badcigar) ;
   y0 = xindels[0] ; 
@@ -1238,7 +1249,7 @@ int checkread(READ *readpt)
   char c ;
   double ypmd ;
 
-  if ((readpt -> isdup) && (!keepdup)) return -7 ;
+  if (readpt -> isdup)  return -7 ;
   if ((ipop = readpt -> ipop) <0) return -9 ;
 
   pthresh = &popthresh[ipop] ; 
@@ -1852,15 +1863,11 @@ void dumphist(char *fname, HIST ***bigh, int ultmode)
    }
   }
 
-
-
-  deaminfile = stdout ; 
-  if (deaminhistname != NULL) openit(deaminhistname, &deaminfile, "w") ; 
-
+//  printf("zzd: %d %d %s\n", calcudgtype, numrgcats, deaminhistname) ;
   for (j=0; j<numrgcats; ++j) { 
    bighist = bigh[j] ;
    if ((calcudgtype) && (deaminhistname != NULL)) { 
-    fprintf(deaminfile, "## deamination probabilities for histogram %d ", j) ; 
+    fprintf(deaminfile, "## deamination probabilities for file %s histogram %d ", fname, j) ; 
     deaminhist(bighist, deaminfile) ;
    }
 
@@ -1888,12 +1895,6 @@ void dumphist(char *fname, HIST ***bigh, int ultmode)
        ++numwrite ;
    }}}}
  }
- if (deaminhistname  != NULL) { 
-  fclose(deaminfile) ;
-  deaminfile = NULL ;
-  deaminhistname = NULL ; 
- }
-
   fclose(fff) ;
   printf("## histfile %s %d data lines written\n", fname, numwrite) ;
 
@@ -1991,11 +1992,13 @@ void deaminhist(HIST **bighist, FILE *fff)
 //   if (pp==99) continue ;
    ww = deamin[x] ; 
    fprintf(fff, "%8d %3d ", strand, pp) ;
-   printmatwxfile(ww, 1, 2, 2, fff) ; 
+   fprintf(fff, " %12.6f", ww[0]) ; 
+   fprintf(fff, " %12.6f", ww[1]) ; 
    fprintf(fff, "  ") ; 
    vvm(ww, ww, dabase, 2) ; 
    vclip(ww, ww, 0, 999, 2) ;
-   printmatwxfile(ww, 1, 2, 2, fff) ; 
+   fprintf(fff, " %12.6f", ww[0]) ; 
+   fprintf(fff, " %12.6f", ww[1]) ; 
    fprintf(fff, "\n") ;
   }
  }

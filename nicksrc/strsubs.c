@@ -2383,3 +2383,46 @@ int canwrite(char *fname)
 
 }
 
+
+int isdata(char *buff, long bufflen) 
+{
+ long k ; 
+ char c, *x ; 
+
+ for (k=0; k<bufflen; ++k) { 
+
+  c = buff[k] ; 
+  if (isspace(c)) continue ; 
+  if (c == '#') return NO ; 
+  return YES ;
+ }
+
+ return NO ;
+
+}
+
+long numlinesx(char *name)  
+{
+ FILE *fff ; 
+ char *line = NULL;
+ size_t linecap = 0;
+ ssize_t linelen;
+ long num = 0 ; 
+
+ openit(name, &fff, "r") ;
+
+ while ((linelen = getline(&line, &linecap, fff)) > 0) {
+
+  if (isdata(line, linelen) == NO) continue ; 
+  ++num ;
+
+ }
+
+ fclose(fff) ; 
+ freestring(&line) ;
+ return num ;
+
+
+}
+
+

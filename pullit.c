@@ -19,7 +19,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1100"   
+#define WVERSION   "1106"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -204,7 +204,6 @@ int *****htab  = NULL;
 int tcount = 0 ;
 
 int rgonly = NO ; // yes prints rg group and quits
-int keepdup = NO ; //checkread
 
 double pontus_p = 0.3 ; 
 double pontus_c = 0.01 ; 
@@ -430,6 +429,7 @@ int main(int argc, char **argv)
 
   printf("executable: %s\n", argv[0]) ; 
   printf("version: %s\n", WVERSION) ; 
+  printf("cwd: %s\n", getcwd(ss, MAXSTR)) ;
   printnl() ;
 
   readcommands(argc, argv) ;
@@ -504,7 +504,7 @@ int main(int argc, char **argv)
   SRAND(seed) ; 
   printf("seed: %d\n", seed) ;
 
-  printf("adapthtresh: %10.4f\n", adaptthresh) ; 
+  printf("adapthresh: %10.4f\n", adaptthresh) ; 
   if (reffasta != NULL) printf("reference fasta: %s\n", reffasta) ;
 
   if (numchrom<0) numchrom = 22 ;  
@@ -1256,7 +1256,6 @@ void readcommands(int argc, char **argv)
    getint(ph, "deletetemp:", &deletetemp) ;
    getstring(ph, "tempfilename:", &tempfilename) ;
 
-   getint(ph, "keepdup:", &keepdup) ;
    getint(ph, "mustcover:", &mustcover) ; // read must cover some SNP
    getint(ph, "undersample:", &undersample) ; // cadj 
    getint(ph, "ultima:", &ultima) ; 
@@ -1921,11 +1920,14 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
   int xbreak = NO ;
   int zret ;
   static int printindels = 0 ;
+  int *fpostable ; 
 
   ivzero(www, 40) ;
   cestc = www+20 ;
   numcestg = numcestb = 0 ; 
   lensnp = lastsnp - firstsnp + 1 ;
+  ZALLOC(fpostable, lensnp, int) ;
+  ivclear(fpostable, -9999999, lensnp) ;
   lastpos = postable[lensnp-1] ;
 
    scheck = numsnps ; 
@@ -2021,7 +2023,6 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
       rckode = readpt -> rckode ; 
       if (rckode < -900) readpt -> rckode = rckode = checkread(readpt) ;
       if (rckode < 0) ret = rckode ; 
-      if (keepdup && (rckode == -7)) ret = 2 ;
      }
 
      if ((ultima == NO) && isdel) {
@@ -2215,6 +2216,7 @@ void calccount(int ***countarr, double *** errstack, int firstsnp, int lastsnp)
    postable[k] = nnint(cupt -> physpos) ;
   }
   callsam() ;
+  isortit(postable, NULL, lensnp) ;
   n = countsam(countarr, errstack, postable, firstsnp, lastsnp) ; 
   printf("reg: %s  reads: %d\n", regname, n) ;
   fflush(stdout) ; 
@@ -2222,7 +2224,9 @@ void calccount(int ***countarr, double *** errstack, int firstsnp, int lastsnp)
   for (k=0; k < lensnp; ++k) { 
    if (printcount == NO) break ;
    cupt = snpmarkers[firstsnp+k] ; 
-   printf("count: %s %9.0f ", cupt -> ID, cupt -> physpos) ;
+   printf("count: %s %3d %9.0f ", cupt -> ID, cupt -> chrom, cupt -> physpos) ;
+   printf("%c ", cupt -> alleles[0]) ; 
+   printf("%c ", cupt -> alleles[1]) ; 
    for (x=0; x<npops; ++x) { 
      printf("  %d %d",  countarr[k][x][0], countarr[k][x][1]) ;
    }
@@ -3019,7 +3023,7 @@ int checkread(READ *readpt)
   char c ;
 
 
-  if ((readpt -> isdup) && (!keepdup)) return -7 ;
+  if (readpt -> isdup)  return -7 ;
   if ((ipop = readpt -> ipop) <0) return -109 ;
 
   pthresh = &popthresh[ipop] ; 
