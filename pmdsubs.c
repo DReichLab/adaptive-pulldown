@@ -427,6 +427,7 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
   
 
   mq = MIN(hinfo -> maxmq, readpt -> mapq) ;
+  if (mq<0) fatalx("bad hinfo  maxmq unset!\n") ;
 
   strand = readpt -> strand ; 
   readedge = hinfo -> nump ;   

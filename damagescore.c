@@ -18,7 +18,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "750" 
+#define WVERSION   "760" 
 
 // printcount added
 // meandepth added
@@ -49,6 +49,7 @@
 // striprc (old RC, DS codes removed) 
 // mqclip
 // write_unmapped  closesam works with pipes
+// bug involving dups fixed
 
 
 
@@ -114,7 +115,7 @@ char *oldlogfilename = NULL ;
 
 
 int rgonly = NO ; // yes prints rg group and quits
-int keepdup = NO ; //checkread
+int keepdup = YES ;
 
 int pmdoff = 0 ;
 double pontus_p = 0.3 ; 
@@ -321,8 +322,7 @@ int main(int argc, char **argv)
   int lastsnp, lensnp ; 
   int ***countarr, depth ;
   char ss[MAXSTR] ;
-  int numreads = 1 ;
-  int *dsum, *dnum, *dcover ;
+
   long *rgcount ;
   int isok, t1, t2 ; 
   double meandepth, ymem ;
@@ -337,6 +337,7 @@ int main(int argc, char **argv)
   int retkode ; 
   int *clist, nclist=0 ; 
   long xlong ;
+  int numreads = 1 ;
 
   cputime(0) ;
   calcmem(0) ;
@@ -480,7 +481,7 @@ int main(int argc, char **argv)
   nsamps = 1 ;
   ZALLOC(samplist, nsamps, char *) ;
   if (sampname == NULL) fatalx("no sampname!\n") ;
-   printf("zz6 sampname: %s\n", sampname) ;
+   printf("sampname: %s\n", sampname) ;
   samplist[0] = strdup(sampname) ;
 
   poplist = samplist ;
@@ -514,10 +515,6 @@ int main(int argc, char **argv)
    ZALLOC(fullpoplist, MAXPOPS, char *) ;
 
    fullpoplist[0] = poplist[0] = rawpoplist[0] = strdup(sampname) ; 
-
-   ZALLOC(dsum, nsamps, int) ;
-   ZALLOC(dnum, nsamps, int) ;
-   ZALLOC(dcover, nsamps, int) ;
 
 // must fix indivmarkers for missings.
   ZALLOC(popthresh, npops, THRESH) ;
@@ -588,7 +585,7 @@ int main(int argc, char **argv)
     sprintf(ss, "%d", chrom) ;
     loadreg(ss) ;
 
-    printf("calling sam\n") ; fflush(stdout) ; 
+    printf("calling sam chrom:%s\n", ss) ; fflush(stdout) ; 
     retkode = callsam() ; 
     if (retkode < 0) {
       printf("*** warning chromosome %s not in bam!\n", chrom) ;
@@ -760,6 +757,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "oldtags:", &oldtags) ;
    getint(ph, "debug:", &debug) ;
    getint(ph, "write_unmapped:", &write_unmapped) ;
+   getint(ph, "keepdup:", &keepdup) ;
 
 // getdbl(ph, "pmdlo:", &pmdlo) ;
 // getdbl(ph, "pmdhi:", &pmdhi) ;
@@ -799,7 +797,8 @@ void readcommands(int argc, char **argv)
    writepars(ph) ;
    closepars(ph) ;
 
-   printf("zz3 sampname: %s\n", sampname) ;
+   printnl() ;
+   printf("sampname: %s\n", sampname) ;
 // enuf("for now") ;
 
 }
@@ -1111,6 +1110,8 @@ int countsam(int firstpos, int lastpos)
 
      if ((maxread >0) && (nn >= maxread)) break ;
       else ret = getreadfnorg(readpt, samstream) ;
+//    printread(readpt) ; fflush(stdout) ;
+      
 
       badpos = NO ;
       if (debug) { 
@@ -1198,10 +1199,13 @@ int countsam(int firstpos, int lastpos)
       ++rgmiss ;
      }
 
+
+
      skippmd = NO ;
      if (ret == -133) skippmd = YES ;
      if (ret == -55) skippmd = YES ;
      if (ret == -22) skippmd = YES ;
+     if (ret == -7)  skippmd = YES ;
      if (ret == -8)  skippmd = YES ;
      if (ret == -14) skippmd = YES ; // no damagescore for indels
      if (ret == -3) skippmd = YES ; // mq out of range 
@@ -1672,7 +1676,7 @@ void writerc(char *buff, int ret, double pmdscore)
  -23     no slice for RG group
  -11     RG in badrglist 
  -10     paired read set but not pair 
- -7      Dup read
+ -7      Dulicatep read
  -6      rgcat < 0 
  -5      No pulldown SNP covered by read
  -4      pmdscore out of range
@@ -1689,6 +1693,7 @@ void writerc(char *buff, int ret, double pmdscore)
      if (buff == NULL) return ;
      ++ncall ;
      if (onlygoodout && (ret < 0)) return ; 
+     if ((ret == -7) && (keepdup == NO)) return ;
 
      if (ncall < -1) {
       printf("zzwt1 %s\n", buff) ;
@@ -1723,7 +1728,7 @@ int checkread(READ *readpt)
 
 
   if (readpt -> rckode == -14)  return readpt -> rckode ;
-  if ((readpt -> isdup) && (!keepdup)) return -7 ;
+  if (readpt -> isdup) return -7 ;
   if ((ipop = readpt -> ipop) <0) return -109 ;
 
   pthresh = &popthresh[ipop] ; 
@@ -1792,7 +1797,7 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -77, "qm mode check fails") ;  ++x ; 
    loadkh(khlist, index, x, -166,"read past last position in SNP array") ; ++x ; 
    loadkh(khlist, index, x, -55, "excessively long read") ;  ++x ;
-   loadkh(khlist, index, x, -22, "Read outside range of reference ") ;  ++x ;
+   loadkh(khlist, index, x, -22, "Read outside range of reference") ;  ++x ;
    loadkh(khlist, index, x, -15, "Weird Cigar\n") ;  ++x ; 
    loadkh(khlist, index, x, -14, "Cigar has unsupported character or I/D at end") ; ++x ; 
    loadkh(khlist, index, x, -12, "Paired read set but not pair") ;  ++x ; 

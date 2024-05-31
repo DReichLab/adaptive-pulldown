@@ -185,7 +185,7 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
 
   if (bamname == NULL) bamname = strdup(bamtemp) ;
   t = strcmp(qsampname, sampname) ;  
-  if (t!=0) printf("*** warning *** sampname does nut match\n")  ; 
+  if (t!=0) printf("*** warning *** sampname does not match\n")  ; 
 
   printf("numrgcats (getadapt): %d\n", numrgcats) ;  
   fflush(stdout) ; 
