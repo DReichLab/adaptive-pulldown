@@ -110,6 +110,10 @@ class TestHashMerge(unittest.TestCase):
 	def test_ind_2_123(self):
 		self.assertFalse(self._ind_comparison('test2', 'test123'))
 
+	def test_eigenstrat_geno_header_fail(self):
+		eigenstrat_geno_file = str(self.test_file_directory / 'test1.geno')
+		self.assertRaises(ValueError, geno_header, eigenstrat_geno_file)
+
 	# Now that convertf supports the transpose_packed format use two-way (convert to one format and back) transpose tests
 	def convertf_checks(self, test_key, geno_formats):
 		# end with eigenstrat format to check against inputs

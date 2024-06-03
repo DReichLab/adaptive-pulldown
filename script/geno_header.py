@@ -13,6 +13,9 @@ def geno_header(filename, individual_hash=None, snp_hash=None, header_size=48, *
 		truncated_header = original_header.decode('utf-8').strip('\x00')
 		fields = truncated_header.split()
 		file_format = fields[0]
+		if file_format != 'GENO' and file_format != 'TGENO':
+			raise ValueError(f'Unsupported file format {file_format}. Only GENO and TGENO are supported.')
+
 		num_samples = int(fields[1])
 		num_snps = int(fields[2])
 		individual_hash_int = int(fields[3], 16)
