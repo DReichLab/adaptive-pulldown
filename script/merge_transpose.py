@@ -46,36 +46,41 @@ def check_snp_file(snp_filename):
 			count += 1
 	return count
 
-# combine the contents of multiple individual files into one
+# combine the contents of multiple individual files into one, starting from a file list
 def merge_ind_files(output_filename, input_stem_file, max_overlap=1):
+	with open(input_stem_file) as f:
+		input_stems = f.readlines()
+		merge_ind_files_list(output_filename, input_stems, max_overlap)
+
+# combine the contents of multiple individual files into one, starting from a python list
+def merge_ind_files_list(output_filename, input_stems, max_overlap=1):
 	ind_counts = [] # individual counts for each individual file
 	individuals_geno_offsets_dict = OrderedDict() # mapping of geno sets to individuals by geno offset, treating geno data as one array
 	VALID_SEX = frozenset('MFU')
 	with open(output_filename, 'w') as out:
 		overall_line_count = 0
-		with open(input_stem_file) as input_stems:
-			for line in input_stems:
-				ind_filename = line.strip() + '.ind'
-				prior_files_total = 0 if len(ind_counts) == 0 else overall_line_count
-				with open(ind_filename, 'r') as ind_file:
-					for line in ind_file:
-						fields = line.split()
-						if len(fields) > 0:
-							individual = fields[0]
-							if individual not in individuals_geno_offsets_dict:
-								out.write(line)
-								individuals_geno_offsets_dict[individual] = [overall_line_count]
+		for input_stem in input_stems:
+			ind_filename = input_stem.strip() + '.ind'
+			prior_files_total = 0 if len(ind_counts) == 0 else overall_line_count
+			with open(ind_filename, 'r') as ind_file:
+				for line in ind_file:
+					fields = line.split()
+					if len(fields) > 0:
+						individual = fields[0]
+						if individual not in individuals_geno_offsets_dict:
+							out.write(line)
+							individuals_geno_offsets_dict[individual] = [overall_line_count]
+						else:
+							# make sure there are no duplicate entries for an individual
+							if len(individuals_geno_offsets_dict[individual]) >= max_overlap:
+								raise ValueError('individual {} appears too many times'.format(individual))
 							else:
-								# make sure there are no duplicate entries for an individual
-								if len(individuals_geno_offsets_dict[individual]) >= max_overlap:
-									raise ValueError('individual {} appears too many times'.format(individual))
-								else:
-									individuals_geno_offsets_dict[individual].append(overall_line_count)
-							overall_line_count += 1
-							# sex is one of M,F,U
-							sex = fields[1]
-							if sex not in VALID_SEX:
-								raise ValueError('invalid sex {} in {}'.format(sex, line))
+								individuals_geno_offsets_dict[individual].append(overall_line_count)
+						overall_line_count += 1
+						# sex is one of M,F,U
+						sex = fields[1]
+						if sex not in VALID_SEX:
+							raise ValueError('invalid sex {} in {}'.format(sex, line))
 
 				ind_counts.append(overall_line_count - prior_files_total)
 	individuals_geno_offsets = [individuals_geno_offsets_dict[x] for x in individuals_geno_offsets_dict]

@@ -25,7 +25,7 @@ from geno_header import geno_header
 from hash_checks import hash_checks
 import nick_hash_file
 from merge_transpose import merge_geno_snp_ind
-from single_sample import extract_single_sample_stem
+from extract_individuals import extract_single_sample_stem, extract_multiple_individuals
 
 class TestHashMerge(unittest.TestCase):
 	# all test cases use the same SNP file
@@ -293,7 +293,6 @@ class TestHashMerge(unittest.TestCase):
 			extension = '.geno'
 			self.assertTrue(filecmp.cmp(expected_stem + extension, final_stem + extension, shallow=False))
 
-
 	def test_single_sample_2_H(self):
 		self._single_sample_base('test2', 'H', 'H')
 
@@ -302,6 +301,35 @@ class TestHashMerge(unittest.TestCase):
 
 	def test_single_sample_2_K(self):
 		self._single_sample_base('test2', 'K', 'K')
+
+	def _extract_base(self, input_stem_name, individuals_list, expected_stem_name):
+		with tempfile.TemporaryDirectory() as temp_directory:
+			# convert to transpose packed
+			input_stem = str(self.test_file_directory / input_stem_name)
+			expected_stem = str(self.test_file_directory / expected_stem_name)
+			transpose_stem = temp_directory + '/transpose'
+			extracted_stem = temp_directory + '/extracted'
+			final_stem = temp_directory + '/final'
+			convertf(self.executable_dir, input_stem, transpose_stem, self.TRANSPOSE_PACKED)
+			# extract samples
+			geno_single = self.executable_dir / 'geno_single'
+			merge_transpose = self.executable_dir / 'merge_transpose'
+			extract_multiple_individuals(transpose_stem, extracted_stem, individuals_list, geno_single, merge_transpose)
+			# convert back to eigenstrat
+			convertf(self.executable_dir, extracted_stem, final_stem, self.EIGENSTRAT)
+			# check
+			self._ind_comparison(final_stem, expected_stem)
+			extension= '.geno'
+			self.assertTrue(filecmp.cmp(final_stem + extension, expected_stem + extension, shallow=False))
+
+	def test_extract_1(self):
+		self._extract_base('test123', ['A', 'B', 'C', 'D', 'E'], 'test1')
+
+	def test_extract_2(self):
+		self._extract_base('test123', ['F', 'G', 'H', 'I', 'J', 'K', 'L'], 'test2')
+
+	def test_extract_3(self):
+		self._extract_base('test123', ['M', 'N', 'O', 'P'], 'test3')
 
 	# This is a test using convertf ignore feature
 	def ignore_base(self, geno_format, working_directory = None):
