@@ -46,8 +46,8 @@ else {
  system "grepcolf 0 $indlist < $instem.ind | xtractcol 0 > $INDLIST" ;
 }
 
-$S = "$X/single_sample.py" ;
-$SG = "$X/single_sample.py -t" ;
+$S = "$X/extract_individuals.py" ;
+$SG = "$X/extract_individuals.py -t" ;
 $M = "$X/merge_transpose.py" ;
 
 open (I1, $INDLIST) || die ("bad $INDLIST\n") ;
@@ -61,8 +61,8 @@ foreach $line (<I1>) {
  ($id) = split " ", $line ;
 ## system "python3 $S -i $instem -s $id -o $dir/$id >& /dev/null" ; 
 ## system "grepcol 0 $id < $smallind > $dir.$id.ind" ;
- system "python3 $SX -x -i $instem -s $id -o $dir/$id "  if (defined $verbose); 
- system "python3 $SX -x -i $instem -s $id -o $dir/$id >& /dev/null" unless (defined $verbose); 
+ system "python3 $SX -x -i $instem -o $dir/$id $id"  if (defined $verbose);
+ system "python3 $SX -x -i $instem -o $dir/$id $id >& /dev/null" unless (defined $verbose);
  print "$id extracted\n" ; 
 }
 
