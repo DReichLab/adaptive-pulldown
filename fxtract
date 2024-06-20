@@ -1,6 +1,8 @@
 #!/usr/bin/perl -w
 
 use Getopt::Std ;
+use Cwd 'abs_path';
+use File::Basename;
 
 getopts('p:V',\%opts) ;
 
@@ -13,7 +15,7 @@ $dir = `mktmp ddd 71` ;
 $tname  = "tname.$$" ;
 $ttname  = "ttname.$$" ;
 $pwd = `pwd` ; 
-$X = "/n/groups/reich/matt/pipeline/code/nick/pull_jan08/script"  ; 
+$X = dirname(abs_path(__FILE__)) . "/script";
 
 chomp ($pwd, $dir, $tname) ; 
 
@@ -45,8 +47,8 @@ else {
 }
 
 $S = "$X/single_sample.py" ;
-$SG = "$X/single_sample_tgeno.py" ;
-$M = "$X/merge_adaptive_pulldown.py" ; 
+$SG = "$X/single_sample.py -t" ;
+$M = "$X/merge_transpose.py" ;
 
 open (I1, $INDLIST) || die ("bad $INDLIST\n") ;
 
