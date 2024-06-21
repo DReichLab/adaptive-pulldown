@@ -19,7 +19,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1106"   
+#define WVERSION   "1110"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -69,6 +69,7 @@
 // updated nicksrc;  cksnpdup added 
 // cadj processing 
 // majmode for chrom Y and male X
+// forwards_only
 
 #define MAXFL  50   
 #define MAXSSS  8192
@@ -98,6 +99,7 @@ double adaptthresh = 0.01 ;
 int usedamage = NO ;
 int bqclip = 999 ;  
 int mqclip = 999 ;  
+int forwards_only = NO ; 
 
 char *dstag = "ds:f:" ; 
 char *rctag = "rc:i:" ; 
@@ -498,6 +500,7 @@ int main(int argc, char **argv)
   fclose(fjunk) ;
 
   if (majmode) printf("majmode set\n") ;
+  if (forwards_only) printf("forwards_only set\n") ;
   if (adapthist != NULL) adaptmode = YES ; 
 
   if (seed == 0) seed = filehash(parname) ; 
@@ -1305,6 +1308,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "snppanellist:", &snppanellistname) ;
    getstring(ph, "snppanels:", &snppanellistname) ;
    getstring(ph, "panellistname:", &snppanellistname) ;
+   getint(ph, "forwards_only:", &forwards_only) ;
 
 
    writepars(ph) ;
@@ -2028,6 +2032,8 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
      if ((ultima == NO) && isdel) {
       ret = -1 ;
      }
+
+     if (forwards_only && (readpt -> strand == 1)) ret = rckode = -17 ;
          
      if (ret<0) { 
        writerc(readpt -> readbuff, ret) ;
@@ -2577,6 +2583,7 @@ void writerc(char *buff, int ret)
       -55, "excessively long read"
       -33, "No RG group but should be "
       -23, "Missing histogram"   
+      -17, "Forwards_only set and reverse strand"
       -14, "Cigar has unsupported character I/D at end"
       -13, "No indel (indelonly set)"
       -12, "Paired read set but not pair"
@@ -2991,6 +2998,7 @@ void addkhist(int kode, int val)
 // defensive programming;  some kodes have 100 subtracted.  Should clean this up
    loadkh(khlist, index, x, -23, "RG category had empty histogram") ;  ++x ; 
    loadkh(khlist, index, x, -22, "Read outside range of reference ") ;  ++x ;
+   loadkh(khlist, index, x, -17, "Forwards_only set and reverse strand") ; ++x ;
    loadkh(khlist, index, x, -15, "Weird Cigar\n") ;  ++x ; 
    loadkh(khlist, index, x, -14, "Cigar has unsupported character or I/D at end") ; ++x ; 
    loadkh(khlist, index, x, -13, "No indel (indelsonly set)") ; ++x ; 
@@ -3022,9 +3030,15 @@ int checkread(READ *readpt)
   int t, strand, ipop, ispair ; 
   char c ;
 
+/**
+  t = ranmod(1000) ; 
+  if (t==0) printf("zzstr %d\n", readpt -> strand) ;
+*/
 
   if (readpt -> isdup)  return -7 ;
   if ((ipop = readpt -> ipop) <0) return -109 ;
+  if (forwards_only && (readpt -> strand == 1)) return -17 ;
+
 
   pthresh = &popthresh[ipop] ; 
   if (readpt -> mapq < pthresh -> lomapthresh) return -3 ;
