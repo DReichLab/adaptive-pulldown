@@ -59,7 +59,8 @@ def extract_multiple_individuals(input_stem, output_stem, individuals_list, geno
 			if not output_snp_file.samefile(input_snp_file):
 				raise FileExistsError(output_snp_file)
 		else:
-			output_snp_file.symlink_to(input_snp_file)
+			input_snp_file_fullpath = Path(input_snp_file).resolve()
+			output_snp_file.symlink_to(input_snp_file_fullpath)
 		# geno
 		transpose_packed_merge(merge_transpose_exec, component_stems, output_stem, ind_file_hash_str=individual_hash_str, snp_file_hash_str=snp_hash_str)
 
@@ -84,7 +85,7 @@ if __name__ == "__main__":
 		with open(args.file_list) as f:
 			for line in f:
 				individual_id = line.strip().split()[0]
-				if len(individual_id) > 0:
+				if len(individual_id) > 0 and not individual_id.startswith('#'):
 					individuals_list += [individual_id]
 
 	input_geno_extension = 'tgeno' if args.tgeno else 'geno'
