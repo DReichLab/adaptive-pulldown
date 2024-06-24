@@ -1,38 +1,29 @@
 import argparse
-import nick_hash
+import subprocess
+from pathlib import Path
 
-def ind_hash(filename):
-	identifiers = []
-	with open(filename) as f:
-		for line in f:
-			identifier, sex, group = line.split()
-			identifiers.append(identifier)
-	return nick_hash.nick_hasharr(identifiers)
+inferred_executable = Path(__file__).resolve().parent.parent / 'nickhash'
 
-def snp_hash(filename):
-	identifiers = []
-	with open(filename) as f:
-		for line in f:
-			snp_name, chromosome, genetic_position, sequence_position, value1, value2 = line.split()
-			identifiers.append(snp_name)
-	return nick_hash.nick_hasharr(identifiers)
+# Nick's implementation hashes the first column and ignores everything else
+def hash_single_file(filename, executable=inferred_executable):
+	result = subprocess.run([executable, '-i', filename], check=True, stdout=subprocess.PIPE, universal_newlines=True)
+	hash_str = result.stdout.strip()
+	hash_value = int(hash_str, 16)
+	return f'{hash_value:x}'
+
+def ind_hash(filename, executable=inferred_executable):
+	return hash_single_file(filename, executable)
+
+def snp_hash(filename, executable=inferred_executable):
+	return hash_single_file(filename, executable)
 
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="Compute Nick's custom hash on a ind or snp file.")
-
-	file_group = parser.add_mutually_exclusive_group(required=True)
-	file_group.add_argument('-i', '--ind_file', help="Individual (ind) file to compute hash", nargs='+')
-	file_group.add_argument('-s', '--snp_file', help="SNP file to compute hash", nargs='+')
+	parser.add_argument('--exe', help=f"path to nickhash executable", default=inferred_executable)
+	parser.add_argument('files', help="Individual (ind) file to compute hash", nargs='+')
 
 	args = parser.parse_args()
 
-	if args.ind_file:
-		for f in args.ind_file:
-			hash_value = ind_hash(f)
-			print(f'{f}\t{hash_value}')
-	elif args.snp_file:
-		for f in args.snp_file:
-			hash_value = snp_hash(f)
-			print(f'{f}\t{hash_value}')
-	else:
-		raise ValueError('unknown hash type')
+	for f in args.files:
+		hash_value = hash_single_file(f, args.exe)
+		print(f'{f}\t{hash_value}')

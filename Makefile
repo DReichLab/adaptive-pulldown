@@ -8,7 +8,7 @@ NLIB = $(ND)/libnick.a
 
 
 override LDLIBS +=  -lm -lgsl -lblas  -lncurses -lz $(NLIB)
-override CFLAGS += -c -g -p  -Wimplicit  $(IDIR)  
+override CFLAGS += -c -g -p  -Wimplicit  $(IDIR)
 
 ## Harvard O2 
 override CFLAGS += -I/n/app/openblas/0.2.19/include -I/n/app/gsl/2.3/include
@@ -17,19 +17,16 @@ override LDFLAGS += -g -L/n/app/openblas/0.2.19/lib -L/n/app/gsl/2.3/lib/
 
 override CFLAGS += -g -pg -DHAVE_CONFIG_H -Wimplicit-int -g -pg -D_IOLIB=2
 
-PROGS = histmake damagescore pullit multimerge merge_transpose transpose convertf mergeit geno_single  grabpars nickhash fxtract
+PROGS = histmake damagescore pullit multimerge merge_transpose transpose convertf mergeit geno_single  grabpars nickhash
 
-all: $(ND) $(PROGS) script
+all: $(ND) $(PROGS)
 
-.PHONY: clean clobber $(ND) script
+.PHONY: clean clobber $(ND)
 
 $(ND):
 	$(MAKE) -C $(ND) 
 
-script:
-	$(MAKE) -C script
-
-TOP = ../bin 
+TOP = ./bin 
 
 histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o cigsubs.o $(NLIB)
 damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o pmdsubs.o cigsubs.o mcio.o geno.o $(NLIB)
@@ -55,8 +52,10 @@ clobber: clean
 	$(MAKE) -C $(ND) clobber
 	rm -f $(PROGS)
 
-install:	all fxtract
+install:	all
+	mkdir -p $(TOP)
 	cp $(PROGS) $(TOP)
+	cp fxtract $(TOP)
 	cp -r script $(TOP) 
 
 uninstall:
