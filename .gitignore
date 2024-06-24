@@ -11,3 +11,5 @@ merge_transpose
 transpose
 .vscode/settings.json
 *.swp
+grabpars
+nickhash

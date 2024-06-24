@@ -9,21 +9,27 @@ getopts('p:V',\%opts) ;
 $parname = $opts{"p"} ;
 $verbose = $opts{"V"} ; 
 
+$MM = "/n/groups/reich/matt/pipeline/code/nick/pull_may31/script" ;
+$mm = $ENV{MM} ;  
+$MM = $mm if (defined $mm) ;  
+
+$MB = dirname(abs_path(__FILE__)) ;
+$X  = $MM = $MB . "/script"  ;
+
 die ("Usage: fxtract -p <parname>") unless (defined $parname) ;
 
-$dir = `mktmp ddd 71` ; 
+$dir = `$MM/mktmp ddd 71` ; 
 $tname  = "tname.$$" ;
 $ttname  = "ttname.$$" ;
 $pwd = `pwd` ; 
-$X = dirname(abs_path(__FILE__)) . "/script";
 
 chomp ($pwd, $dir, $tname) ; 
 
-$instem = `grabpars -p $parname -x "instem:" ` ;
-$outstem = `grabpars -p $parname -x "outstem:" ` ; 
-$poplist = `grabpars -p $parname -x "poplistname:" ` ; 
-$tempdir = `grabpars -p $parname -x "tempdir:" ` ; 
-$indlist = `grabpars -p $parname -x "indivlistname:" ` ; 
+$instem = `$MB/grabpars -p $parname -x "instem:" ` ;
+$outstem = `$MB/grabpars -p $parname -x "outstem:" ` ; 
+$poplist = `$MB/grabpars -p $parname -x "poplistname:" ` ; 
+$tempdir = `$MB/grabpars -p $parname -x "tempdir:" ` ; 
+$indlist = `$MB/grabpars -p $parname -x "indivlistname:" ` ; 
 
 chomp $tempdir if (defined $tempdir) ; 
 undef ($tempdir) if ($tempdir =~ /NOTFOUND/) ; 
@@ -40,10 +46,10 @@ $INDLIST = "$dir/$ilist" ;
 
 if ($indlist =~ /NOTFOUND/) { 
  die "no poplist or indlist\n" if ($poplist =~ /NOTFOUND/) ;
- system "grepcolf 2 $poplist < $instem.ind | xtractcol 0 > $INDLIST" ;
+ system "$MM/grepcolf 2 $poplist < $instem.ind | $MM/xtractcol 0 > $INDLIST" ;
 }
 else {
- system "grepcolf 0 $indlist < $instem.ind | xtractcol 0 > $INDLIST" ;
+ system "$MM/grepcolf 0 $indlist < $instem.ind | $MM/xtractcol 0 > $INDLIST" ;
 }
 
 $S = "$X/extract_individuals.py" ;
@@ -56,11 +62,30 @@ $SX = $S ;
 $tgfile = "$instem.tgeno" ;
 $SX = $SG if (-e $tgfile) ;
 print "$tgfile\n$SX\n" ; 
+
+if (-e $tgfile) { 
+ $gfile = $tgfile ; 
+}
+else {
+ $gfile = "$instem.geno" ;
+}
+
+open (BB, $gfile) || die "can't find $SX\n" ;
+read(BB, $chk, 4) ;
+close BB ;
+
+##print "check: $SX $chk\n" ; 
+if (($chk ne "GENO") && ($chk ne "TGEN")) {
+ die "only tgeno and geno formats supported\n"  ; 
+}
+
+
+
 system "cp  $instem.snp $dir/$tname.snp" ;
 foreach $line (<I1>) {
  ($id) = split " ", $line ;
 ## system "python3 $S -i $instem -s $id -o $dir/$id >& /dev/null" ; 
-## system "grepcol 0 $id < $smallind > $dir.$id.ind" ;
+## system "$MM/grepcol 0 $id < $smallind > $dir.$id.ind" ;
  system "python3 $SX -x -i $instem -o $dir/$id $id"  if (defined $verbose);
  system "python3 $SX -x -i $instem -o $dir/$id $id >& /dev/null" unless (defined $verbose);
  print "$id extracted\n" ; 
