@@ -9,10 +9,6 @@ getopts('p:V',\%opts) ;
 $parname = $opts{"p"} ;
 $verbose = $opts{"V"} ; 
 
-$MM = "/n/groups/reich/matt/pipeline/code/nick/pull_may31/script" ;
-$mm = $ENV{MM} ;  
-$MM = $mm if (defined $mm) ;  
-
 $MB = dirname(abs_path(__FILE__)) ;
 $X  = $MM = $MB . "/script"  ;
 
