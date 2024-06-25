@@ -26,7 +26,7 @@ all: $(ND) $(PROGS)
 $(ND):
 	$(MAKE) -C $(ND) 
 
-TOP = ./bin 
+BIN = ./bin 
 
 histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o cigsubs.o $(NLIB)
 damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o pmdsubs.o cigsubs.o mcio.o geno.o $(NLIB)
@@ -53,11 +53,11 @@ clobber: clean
 	rm -f $(PROGS)
 
 install:	all
-	mkdir -p $(TOP)
-	cp $(PROGS) $(TOP)
-	cp fxtract $(TOP)
-	cp -r script $(TOP) 
+	mkdir -p $(BIN)
+	cp $(PROGS) $(BIN)
+	cp fxtract $(BIN)
+	cp -r script $(BIN) 
 
 uninstall:
-	rm -f $(TOP)/*
+	rm -f $(BIN)/*
 

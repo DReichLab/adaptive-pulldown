@@ -50,13 +50,12 @@ When a file triplet (geno, ind, snp) is generated, the genotype file contains ha
 You can run hash checks manually using script/hash_checks.py
 
 If you want to rename the IDs in the ind or snp file, you will need to update the corresponding hash in the genotype file. You can compute the hash for a file using
-script/nick_hash_file.py
-This script has separate options for individual and SNP files because there are distinct hash functions for these file types. For individual files, the hash is applied to sample identifiers and ignores sex and group labels. For SNP files, the hash is applied to SNP names only.
+nick/nick_hash_file.py
 
-	python3 script/nick_hash_file.py -i example.ind
+	python3 script/nick_hash_file.py example.ind
 		example.ind     4de9c1
 
-	python3 script/nick_hash_file.py -s example.snp
+	python3 script/nick_hash_file.py example.snp
 		example.snp     f888b349
 
 1. geno_header.py This tools allows you to inspect the header of a packed ancestry map or transpose packed genotype file and optionally to rewrite hash fields.
