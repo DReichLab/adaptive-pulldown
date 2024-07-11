@@ -154,6 +154,7 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
 
   xx = initarray_2Ddouble(ncols, nrows, 0) ; 
   nrows = getxxq(xx, nrows, ncols, iname) ;  
+  if (nrows<0) fatalx("bad format in %s\n", iname) ;
 
   data = initarray_2Dlong(nrows, ncols, 0) ; 
   for (a=0; a<nrows; ++a) { 

@@ -18,7 +18,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "760" 
+#define WVERSION   "800" 
 
 // printcount added
 // meandepth added
@@ -104,6 +104,7 @@ int debug = NO ;
 int maxread = -1 ;
 char xregname[10], yregname[10], mtregname[10] ;
 char **reglist ; 
+char **fareglist ; 
 int nreglist = 0, *regprocessed ; 
 int maxreglist = 10000 ;  
 int printrd = NO ;
@@ -301,6 +302,7 @@ int rgnum(long *dd, int n) ;
 void writerc(char *buff, int ret, double pmdscore)  ;
 int getreglist(char **reglist, int maxreg, char *bamname)  ;
 void  printrgc(char **rgclist, int *rgcats, long *rgcount, int numrg) ; 
+int getfareglist(char **fareglist, char *fname) ;
 void striprcds(char *buff) ;
  
 FILE *samstream, *samout ;
@@ -309,7 +311,7 @@ FILE *samstream, *samout ;
 int main(int argc, char **argv)
 {
 
-  int i, j, k, d, n, kk, g, s, t, tt, ccheck, x ; 
+  int i, j, k, d, n, kk, g, s, t, tt, ccheck, x, isbad ; 
   int pos, isnp, jsnp, gval ;
   SNP *cupt ;
   Indiv *indx ;
@@ -338,6 +340,8 @@ int main(int argc, char **argv)
   int *clist, nclist=0 ; 
   long xlong ;
   int numreads = 1 ;
+  int nfareglist  ;  
+  char *sx ;
 
   cputime(0) ;
   calcmem(0) ;
@@ -423,8 +427,10 @@ int main(int argc, char **argv)
    fclose(fjunk) ;
 
    ZALLOC(reglist, maxreglist, char *) ;   
+   ZALLOC(fareglist, maxreglist, char *) ;   
    nreglist = getreglist(reglist, maxreglist, bamname) ;
    printf("reglist:\n") ; printstringsw(reglist, nreglist, 12, 5) ;
+
    ZALLOC(regprocessed, nreglist, int) ;
    
 
@@ -502,6 +508,20 @@ int main(int argc, char **argv)
     getfalist(&polyname, 1, iubfile, polyref) ;  
     printf("polymask: %s\n", polyref[0]) ; 
    }
+// check that all bam chromosoms in refereme  
+   nfareglist = getfareglist(fareglist, reffasta)  ;  
+   isbad = NO ; 
+   for (k=0; k<nreglist; ++k) { 
+    sx = reglist[k] ;
+    t = indxstring(fareglist, nfareglist, sx) ; 
+    if (t<0) {
+     printf("contig %s not in reference\n", sx) ;
+     isbad = YES ;
+    }
+   }
+   if (isbad == YES) fatalx("exiting -- missing contig\n") ; 
+  
+   
   
   ZALLOC(khlist, 1000, KINFO *) ; 
   for (i=0; i<1000; ++i) { 
@@ -605,6 +625,7 @@ int main(int argc, char **argv)
 
  printf("outbam written; badcigar: %ld:\n", badcigar) ;
  printf("records read: %ld  written: %ld\n", gxread, gxwrite) ;
+ if (gxread != gxwrite) printf("mismatch in records read and written\n") ; 
 
  printf("Histogram of read lengths\n") ; 
   for (k=0; k <= toplength; ++k) { 
@@ -1583,8 +1604,10 @@ void closesam(char *inbam, char *outbam)
     samstreamx = popen(ss, "r") ;  
     while (fgets (line, HUGELEN, samstreamx) != NULL) {
      line[HUGELEN-1] = CNULL ;
+     ++gxread ;
      fprintf(samout, "%s", line) ;
      ++nread ;
+     ++gxwrite ; 
     }
     pclose(samstreamx) ; 
     printf("chromosome %s copied to output; reads: %ld\n", reg, nread) ;
@@ -1597,8 +1620,10 @@ void closesam(char *inbam, char *outbam)
     samstreamx = popen(ss, "r") ;  
     while (fgets (line, HUGELEN, samstreamx) != NULL) {
      line[HUGELEN] = CNULL ;
+     ++gxread ;
      fprintf(samout, "%s", line) ;
      ++nread ;
+     ++gxwrite ;
     }
   pclose(samstreamx) ; 
   printf("unmapped reads copied; reads: %ld\n", nread) ;
@@ -2063,6 +2088,22 @@ void sqz(char *buff, char *spp)
   strcpy(spp, sss) ; 
   freestring(&sss) ;
   return ;
+}
+int getfareglist(char **fareglist, char *fname) 
+{
+  char ss[MAXSTR+1] ; 
+  int n  ; 
+
+  sprintf(ss, "%s.fai", fname) ;
+ 
+  n = loadlist(fareglist, ss) ;
+/**
+  printf("faregs:\n") ;
+  printstrings(fareglist, n) ;
+*/
+
+  return n ;
+
 }
 void striprcds(char *buff) 
 {

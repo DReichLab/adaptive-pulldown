@@ -178,6 +178,9 @@ getxstr(char ***xx, int maxrow, int numcol, char *fname)
    ++num ;
   }
   if (fname != NULL) fclose(fff) ;
+  if (nbad > 0) {  
+    return -nbad ;
+  }
   return num ;
 }
 int indxsub(char *ss, char **table, int tablen) 
@@ -843,6 +846,7 @@ int loadrdtable(char *rdname)
    }
 
    numrline = getxstr(rdtable, t, 4, rdname) ;
+   if (numrline < 0) fatalx("(loadrdtable) bad lines in %s\n", rdtable) ;
 
    ZALLOC(rdhdrlist, numrline, char *) ;
    ZALLOC(rdliblist, numrline, char *) ;

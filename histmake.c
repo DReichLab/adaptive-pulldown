@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "615" 
+#define WVERSION   "620" 
 
 // printcount added
 // meandepth added
@@ -107,7 +107,7 @@ char *deaminhistname = NULL ;
 FILE *deaminfile = NULL;  
 int  singlebam = YES ;
 // int maxread = 1000*1000*1000 ; // debug
-int maxread = -1 ;
+long maxread = -1 ;
 char xregname[10], yregname[10] ;
 
 char *parname = NULL ;
@@ -782,7 +782,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "pmdscore:", &usepmdscore) ;
    getint(ph, "rgonly:", &rgonly) ;
    getint(ph, "flipstrand:", &flipstrand) ;
-   getint(ph, "maxread:", &maxread) ;
+   getlong(ph, "maxread:", &maxread) ;
    getint(ph, "seed:", &seed) ;
    getint(ph, "numchrom:", &numchrom) ;
    getint(ph, "printthreshtable:", &printthreshtable) ;
@@ -1101,7 +1101,8 @@ int countsam(int firstpos, int lastpos)
 {
   char line[MAXSSS+1] ;
   static int n=0 ;
-  int nn=0, nprint = 0, ret, nraw = 0  ;
+  int nprint = 0, ret, nraw = 0  ;
+  long nn = 0 ; 
   int maxprint = 100 ;
   int ipop, refmatch, k, pp, t, tt, s, rr, x ;
   int pos, ntri = 0, nread = 0   ;
@@ -1116,11 +1117,14 @@ int countsam(int firstpos, int lastpos)
   int isdel, oldisdel ;
 
     for (;;) {
-     readpt = readlist[0] ;  
+
      readptx = readlist[1] ; 
      oldreadpt = readlist[2] ; 
      readpt -> parent =  readpt ;     // dangerous bend parent is (void) * ;
-     if ((maxread >0) && (nn >= maxread)) break ;
+     if ((maxread >0) && (nn >= maxread)) {
+      printf("maxread limit reached;  rest of data ignored!\n") ; 
+      break ;
+     }
       else ret = getreadfnorg(readpt, samstream) ;
       ++nxread ; 
       verbose = NO ;

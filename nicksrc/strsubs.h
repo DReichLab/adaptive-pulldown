@@ -38,6 +38,7 @@ int  ftest(char *aname) ;
 void fcheckr(char *name) ;
 void fcheckw(char *name) ; 
 int fdescwd() ;
+int getjj(int **xx, int maxrow, int numcol, char *fname) ;
 int getxx(double **xx, int maxrow, int numcol, char *fname) ;
 int getss(char  **ss, char *fname) ;
 int  loadlist(char **list, char *listname)    ;  // with dup check

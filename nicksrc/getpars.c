@@ -243,6 +243,34 @@ getint (phandle * pp, char *parname, int *kret)
 }
 
 int
+getlong (phandle * pp, char *parname, long *kret)
+{
+
+  char *field[MAXFIELD];
+  char str[MAXSTR];
+  int n, kode;
+
+  kode = findpname (pp, parname);
+  if (kode < 0)
+    return kode;
+  n = splitup (pp->pdata[kode], field, MAXFIELD);
+  strcpy (str, field[0]);
+  freeup (field, n);
+  if (strcmp (str, "YES") == 0) {
+    *kret = YES;
+    return 1;
+  }
+  if (strcmp (str, "NO") == 0) {
+    *kret = NO;
+    return 1;
+  }
+
+  *kret = atol (str);
+  return 1;
+}
+
+
+int
 getints (phandle * pp, char *parname, int *aint, int nint)
 {
   char *field[MAXFIELD];

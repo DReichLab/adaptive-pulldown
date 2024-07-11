@@ -849,6 +849,57 @@ int fdescwd()
 
 
 int
+getjj (int **xx, int maxrow, int numcol, char *fname)
+{
+
+  char line[MAXSTR];
+  char *spt[MAXFF];
+  char *sx;
+  int nsplit, i, j, num = 0, maxff;
+  FILE *fff;
+  int nbad = 0;
+
+  if (fname == NULL)
+    fff = stdin;
+  else {
+    openit (fname, &fff, "r");
+  }
+  maxff = MAX (MAXFF, numcol);
+
+  while (fgets (line, MAXSTR, fff) != NULL) {
+    nsplit = splitup (line, spt, maxff);
+    if (nsplit == 0) {
+      freeup (spt, nsplit);
+      continue;
+    }
+    sx = spt[0];
+    if (sx[0] == '#') {
+      freeup (spt, nsplit);
+      continue;
+    }
+    if (nsplit < numcol) {
+      ++nbad;
+      if (nbad < 10)
+        printf ("+++ bad line: nsplit: %d numcol: %d\n%s\n", nsplit, numcol,
+                line);
+      continue;
+    }
+    if (num >= maxrow)
+      fatalx ("too much data\n");
+    for (i = 0; i < numcol; i++) {
+      xx[i][num] = atoi (spt[i]);
+    }
+    freeup (spt, nsplit);
+    ++num;
+  }
+  if (fname != NULL)
+    fclose (fff);
+  if (nbad>0) return -nbad ;
+  return num;
+}
+
+
+int
 getxx (double **xx, int maxrow, int numcol, char *fname)
 {
 
@@ -894,6 +945,7 @@ getxx (double **xx, int maxrow, int numcol, char *fname)
   }
   if (fname != NULL)
     fclose (fff);
+  if (nbad>0) return -nbad ;
   return num;
 }
 
@@ -993,6 +1045,7 @@ getnamesstripcolon (char ****pnames, int maxrow, int numcol, char *fname,
   }
   if (fname != NULL)
     fclose (fff);
+  if (nbad>0) return -nbad ;
   return num;
 }
 
@@ -1052,6 +1105,7 @@ getnameslohi (char ****pnames, int maxrow, int numcol, char *fname, int lo,
   }
   if (fname != NULL)
     fclose (fff);
+  if (nbad>0) return -nbad ;
   return num;
 }
 
@@ -1101,6 +1155,7 @@ getnames (char ****pnames, int maxrow, int numcol, char *fname)
   }
   if (fname != NULL)
     fclose (fff);
+  if (nbad>0) return -nbad ;
   return num;
 }
 
@@ -1219,6 +1274,7 @@ like getxxnames but file already open
       xx[i][num] = atof (sstt) ;      
     }
     freeup (spt, nsplit);
+  if (nbad>0) return -nbad ;
     ++num;
   }
   return num;
@@ -1709,6 +1765,7 @@ getjjnames (char ***pnames, int **jj, int maxrow, int numcol, char *fname)
   }
   if (fname != NULL)
     fclose (fff);
+  if (nbad>0) return -nbad ;
   return num;
 }
 
@@ -2202,6 +2259,7 @@ getxxq (double **xx, int maxrow, int numcol, char *fname)
   }
   if (fname != NULL)
     fclose (fff);
+  if (nbad>0) return -nbad ;
   return num;
 }
 
