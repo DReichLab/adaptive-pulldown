@@ -19,7 +19,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1110"   
+#define WVERSION   "1130"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -70,6 +70,7 @@
 // cadj processing 
 // majmode for chrom Y and male X
 // forwards_only
+// check on rgcats added
 
 #define MAXFL  50   
 #define MAXSSS  8192
@@ -374,6 +375,7 @@ void addkhist(int kode, int val)  ;
 void addkbhist(int kode, int val)  ;
 void printkinfo(KINFO **kh, int len)  ; 
 int callsam()  ;
+void checkbam(char *samtoolspath, char *bamname) ;
 void printmem(char *str) ;
 
 double maxeprob(HISTS *hpt, int r1, int r2)  ;
@@ -418,6 +420,9 @@ int main(int argc, char **argv)
   int gadapt ;  
   int *ahist ;  
   int ccount[3] ; 
+
+  int xnumrgcats ; 
+   
   pmdqlo = -5 ; 
   pmdqhi = 5 ; 
   npmdhist = (pmdqhi-pmdqlo) / pmdquant ; 
@@ -494,10 +499,13 @@ int main(int argc, char **argv)
   if (threshtable == NULL) fatalx("no threshtable\n") ;
   if (outputname != NULL) openit(outputname, &ofile, "w") ;
 
+  printf("zz1threshtable: %s\n", threshtable) ;
+
   if (bamname == NULL) fatalx("no bamname!\n") ;
   t = openit_trap(bamname, &fjunk, "r") ; 
   if (t==NO) fatalx("failed to open %s\n", bamname) ;
   fclose(fjunk) ;
+  checkbam(samtoolspath, bamname) ;
 
   if (majmode) printf("majmode set\n") ;
   if (forwards_only) printf("forwards_only set\n") ;
@@ -529,6 +537,7 @@ int main(int argc, char **argv)
   fflush(stdout) ;
 
   if (snppanellistname != NULL) { 
+
    numpanels = numlines(snppanellistname) ; 
    ZALLOC(spanels, numpanels, char *) ;
    ZALLOC(spaneltags, numpanels, char *) ;
@@ -651,6 +660,7 @@ int main(int argc, char **argv)
 // must fix indivmarkers for missings.
   ZALLOC(popthresh, npops, THRESH) ;
 
+  printf("zz2threshtable: %s\n", threshtable) ;
   readthresh(threshtable, npops) ;
   ppthresh = &popthresh[0] ;  
  for (k=0; k<npops; ++k) {
@@ -696,6 +706,8 @@ int main(int argc, char **argv)
 
 
   numrgcats = 1 ;  
+  xnumrgcats = getadaptinfo(&histinfo, adapthist, 0) ;          
+
   if (rgcatsname != NULL) {  
    t = numlines(rgcatsname) ;  
    ZALLOC(rgclist, t, char *) ; 
@@ -716,9 +728,10 @@ int main(int argc, char **argv)
   }
   else hasrggroup = NO ;
 
+  if (numrgcats > xnumrgcats) fatalx("rgcats has stack number too large for histogram\n") ; 
+  numrgcats = xnumrgcats ;
 
-
-    numrgcats = getadaptinfo(&histinfo, adapthist, 0) ;          
+   printf("number of stacks: %d\n", numrgcats) ; 
 
     if (ultima) { 
      mkfname2(histf2, histfilename) ;
@@ -2996,6 +3009,7 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -55, "excessively long read") ;  ++x ;
    loadkh(khlist, index, x, -33, "No RG group but should be ") ;  ++x ;
 // defensive programming;  some kodes have 100 subtracted.  Should clean this up
+   loadkh(khlist, index, x, -29, "Read aligned but unmap flag set") ;  ++x ;
    loadkh(khlist, index, x, -23, "RG category had empty histogram") ;  ++x ; 
    loadkh(khlist, index, x, -22, "Read outside range of reference ") ;  ++x ;
    loadkh(khlist, index, x, -17, "Forwards_only set and reverse strand") ; ++x ;
@@ -3205,6 +3219,18 @@ calccover(SNP **snpmarkers, int numsnps, int panel, int *ccount)
   }
   ivvp(ccount, ccount, cupt -> bcount, 3) ;
  }
+}
+
+void checkbam(char *samtoolspath, char *bamname) 
+{
+ char ss[MAXSTR] ; 
+ int ret ; 
+
+ sprintf(ss, "%s quickcheck %s", samtoolspath, bamname) ; 
+ ret = system(ss) ; 
+
+ if (ret != 0) fatalx("samtools quickcheck fails for %s\n", bamname) ;
+
 }
 void
 printcover(char *tag, int *ccount) 

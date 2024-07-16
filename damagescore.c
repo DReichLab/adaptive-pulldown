@@ -18,7 +18,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "800" 
+#define WVERSION   "900" 
 
 // printcount added
 // meandepth added
@@ -304,6 +304,7 @@ int getreglist(char **reglist, int maxreg, char *bamname)  ;
 void  printrgc(char **rgclist, int *rgcats, long *rgcount, int numrg) ; 
 int getfareglist(char **fareglist, char *fname) ;
 void striprcds(char *buff) ;
+int writeunmapped(char *inbam, FILE *samout)   ;
  
 FILE *samstream, *samout ;
 
@@ -342,18 +343,19 @@ int main(int argc, char **argv)
   int numreads = 1 ;
   int nfareglist  ;  
   char *sx ;
+  int xnumrgcats ;
 
   cputime(0) ;
   calcmem(0) ;
 
   ofile = stdout; 
   readcommands(argc, argv) ;
+
    if (parname == NULL) { 
     printf("version: %s\n", WVERSION) ; 
     return 0 ;
    }
 
-   printf("executable: %s\n", argv[0]) ; 
    printf("version: %s\n", WVERSION) ; 
    printnl() ;
 
@@ -442,6 +444,8 @@ int main(int argc, char **argv)
   
 
   numrgcats = 1 ;  
+  xnumrgcats = getadaptinfo(&histinfo, adapthist, 0) ; // sets htable
+
   if (rgcatsname != NULL) {  
    t = numlines(rgcatsname) ;  
    ZALLOC(rgclist, t, char *) ; 
@@ -465,9 +469,12 @@ int main(int argc, char **argv)
 
   else hasrggroup = NO ;
 
-    numrgcats = getadaptinfo(&histinfo, adapthist, 0) ; // sets htable
-    printf("numrgcats: %d\n", numrgcats) ; 
       
+  if (numrgcats > xnumrgcats) fatalx("rgcats has stack number too large for histogram\n") ; 
+  numrgcats = xnumrgcats ;
+
+  printf("number of stacks: %d\n", numrgcats) ; 
+
 
     if (ultima) { 
      mkfname2(histf2, histfilename) ;
@@ -1204,11 +1211,18 @@ int countsam(int firstpos, int lastpos)
      if (hasrggroup) rgcat = readpt -> rgcat = getrgcat(rgcats, rgclist, numrg, readpt -> rgstring) ;
 
      ret = checkread(readpt) ;
-     if (checkrpos(readpt, firstpos, lastpos) == NO) { 
+
+     if ((ret != -29) && checkrpos(readpt, firstpos, lastpos) == NO) { 
       ret = -22 ;
+     }
+
+     if ((ret == -22) || (ret == -29)) { 
       writerc(readpt -> readbuff, ret, -999) ;  
       continue ; 
      }
+
+      
+     ypmd = readpt -> pmdscore ; 
          
      if (htable == htableu) fatalx("zzquit3\n") ;
      pos = readpt -> pos ;
@@ -1225,6 +1239,7 @@ int countsam(int firstpos, int lastpos)
      skippmd = NO ;
      if (ret == -133) skippmd = YES ;
      if (ret == -55) skippmd = YES ;
+     if (ret == -29) skippmd = YES ;
      if (ret == -22) skippmd = YES ;
      if (ret == -7)  skippmd = YES ;
      if (ret == -8)  skippmd = YES ;
@@ -1590,6 +1605,7 @@ void closesam(char *inbam, char *outbam)
   int rnum ; 
   long nread ;
   FILE *samstreamx ;
+  int ret ;
   
 
 
@@ -1615,27 +1631,29 @@ void closesam(char *inbam, char *outbam)
    }
 
    if (write_unmapped) { 
-    nread = 0 ;
-    sprintf(ss, "%s view -f 4 %s\n", samtoolspath, inbam) ; 
+    nread = 0 ; 
+    sprintf(ss, "%s view %s '*' ", samtoolspath, inbam) ; 
     samstreamx = popen(ss, "r") ;  
     while (fgets (line, HUGELEN, samstreamx) != NULL) {
-     line[HUGELEN] = CNULL ;
+     line[HUGELEN-1] = CNULL ;
      ++gxread ;
      fprintf(samout, "%s", line) ;
      ++nread ;
-     ++gxwrite ;
+     ++gxwrite ; 
     }
-  pclose(samstreamx) ; 
-  printf("unmapped reads copied; reads: %ld\n", nread) ;
-  fflush(stdout) ;
- }}  // end writeall
+    pclose(samstreamx) ; 
+    printf("unmapped reads copied to output; reads: %ld\n", nread) ;
+    fflush(stdout) ; 
+   }
+
+ }  // end writeall
 
   pclose(samout) ; 
 
   sprintf(ss, "%s index %s\n", samtoolspath, outbam) ; 
-  system(ss) ; 
-
-
+  ret = system(ss) ; 
+  printf("return code from samtools index: %d\n", ret) ;
+  fflush(stdout) ;
 }
 
 
@@ -1698,7 +1716,9 @@ void writerc(char *buff, int ret, double pmdscore)
  -109    Can't determine population from RG string
  -77     qmmode check fails 
  -66     read past last position in snp array 
+ -29     read aligned but unmapped
  -23     no slice for RG group
+ -22     read oitside ref
  -11     RG in badrglist 
  -10     paired read set but not pair 
  -7      Dulicatep read
@@ -1733,7 +1753,7 @@ void writerc(char *buff, int ret, double pmdscore)
       fflush(stdout) ;
      }
 
-     if (fabs(pmdscore) < 900) { 
+     if (fabs(pmdscore) < 910) { 
 //    fprintf(samout, "%s\tRC:Z:%d\tDS:Z:%.3f\n", buff, ret, pmdscore) ;
       fprintf(samout, "%s\t%s%d\t%s%.3f\n", buff, rctag, ret, dstag, pmdscore) ;
      }
@@ -1752,6 +1772,8 @@ int checkread(READ *readpt)
   char c ;
 
 
+  t = readpt -> flag & 0x4 ; 
+  if (t != 0) return -29 ; 
   if (readpt -> rckode == -14)  return readpt -> rckode ;
   if (readpt -> isdup) return -7 ;
   if ((ipop = readpt -> ipop) <0) return -109 ;
@@ -1818,10 +1840,10 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -133, "No RG group but should be ") ;  ++x ;
    loadkh(khlist, index, x, -122, "Read outside range of reference ") ;  ++x ;
    loadkh(khlist, index, x, -109, "Can't determine population from RG string") ; ++x ; 
-   udgtype = 10 ;
    loadkh(khlist, index, x, -77, "qm mode check fails") ;  ++x ; 
    loadkh(khlist, index, x, -166,"read past last position in SNP array") ; ++x ; 
    loadkh(khlist, index, x, -55, "excessively long read") ;  ++x ;
+   loadkh(khlist, index, x, -29, "Read aligned but unmap flag set") ;  ++x ;
    loadkh(khlist, index, x, -22, "Read outside range of reference") ;  ++x ;
    loadkh(khlist, index, x, -15, "Weird Cigar\n") ;  ++x ; 
    loadkh(khlist, index, x, -14, "Cigar has unsupported character or I/D at end") ; ++x ; 
@@ -2089,6 +2111,38 @@ void sqz(char *buff, char *spp)
   freestring(&sss) ;
   return ;
 }
+
+int writeunmapped(char *inbam, FILE *samout)  
+{
+  char ss[MAXSTR], line[HUGELEN+1];
+  long nread, nwrite ;
+  FILE *samstreamx ;
+  char *xpt[MAXFF] ; 
+  int pos, nsplit ;
+  
+  if (write_unmapped == NO) return 0 ;
+
+    sprintf(ss, "%s view  %s '*' \n", samtoolspath, inbam ) ; 
+    samstreamx = popen(ss, "r") ;  
+
+    nread = nwrite = 0 ; 
+
+    while (fgets (line, HUGELEN, samstreamx) != NULL) {
+     ++nread ; 
+     line[HUGELEN] = CNULL ;
+      nsplit = splitup(line, xpt, MAXFF) ; 
+      if (nsplit<0) fatalx("(writeunmapped) bad line: %s\n", line) ;
+      pos = atoi(xpt[3]) ;
+      freeup(xpt, nsplit) ;
+      if (pos>0) continue ; 
+      fprintf(samout, "%s", line) ;
+      ++nwrite ; 
+    }
+    pclose(samstreamx) ; 
+    printf("unmapped: read: %ld written: %ld\n", nread, nwrite) ;
+    return nwrite ; 
+}
+
 int getfareglist(char **fareglist, char *fname) 
 {
   char ss[MAXSTR+1] ; 
