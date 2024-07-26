@@ -126,8 +126,8 @@ snpsortit (int **spos, int *indx, int n)
   int i, base[3];
 
   base[0] = 1;
-  base[1] = 10 ^ 8;
-  base[2] = 10 ^ 9;
+  base[1] = pow(10.0, 8) ;
+  base[2] = pow(10.0, 9) ;
 
   ZALLOC (lkode, n, long);
   for (i = 0; i < n; i++) {
@@ -968,14 +968,8 @@ loadsnps (SNP ** snpm, SNPDATA ** snpraw,
     cupt->aftrue = cupt->af_freq = fraw;
     cupt->aa_aftrue = cupt->aa_af_freq = fraw;
 
-    if (sdpt->alleles != NULL) {
-      cupt->alleles[0] = sdpt->alleles[0];
-      cupt->alleles[1] = sdpt->alleles[1];
-    }
-    else {
-      cupt->alleles[0] = '1';
-      cupt->alleles[1] = '2';
-    }
+    cupt->alleles[0] = sdpt->alleles[0];
+    cupt->alleles[1] = sdpt->alleles[1];
 
     n0 = sdpt->nn[2];
     n1 = sdpt->nn[3];
@@ -2727,7 +2721,7 @@ ineigenstrat (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps,
   for (k=0 ; k<nsnp; ++k) {
    cupt = snpm[k] ;
    ZALLOC(cupt -> pbuff, rlen, char) ;
-   cclear(cupt -> pbuff, 0XFF, rlen) ;
+   cclear((unsigned char *) cupt -> pbuff, 0XFF, rlen) ;
    if (cupt -> gtypes == NULL) ZALLOC(cupt -> gtypes, 1, int) ;
    cupt -> ngtypes = numind ;
 
@@ -3027,7 +3021,7 @@ inpackt (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
   for (k=0 ; k<nsnp; ++k) { 
    cupt = snpm[k] ; 
    ZALLOC(cupt -> pbuff, rlen, char) ;
-   cclear(cupt -> pbuff, 0XFF, rlen) ;
+   cclear((unsigned char *) cupt -> pbuff, 0XFF, rlen) ;
   }
 
 // +++ main input loop.  
@@ -3048,7 +3042,7 @@ inpackt (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
    for (k=0; k<nsnp; ++k) { 
     cupt = snpm[k] ; 
     t = rbuff(buff, k) ;   // read k-th nip from input buffer
-    wbuff(cupt -> pbuff, j, t) ; // and write to SNP record
+    wbuff((unsigned char *) cupt -> pbuff, j, t) ; // and write to SNP record
    }
   }
 
@@ -4362,7 +4356,7 @@ getbedgenos (char *gname, SNP ** snpmarkers, Indiv ** indivmarkers,
   for (k=0 ; k<nsnp; ++k) {
    cupt = snpmarkers[k] ;
    ZALLOC(cupt -> pbuff, rlen, char) ;
-   cclear(cupt -> pbuff, 0XFF, rlen) ;
+   cclear((unsigned char *) cupt -> pbuff, 0XFF, rlen) ;
    if (cupt -> gtypes == NULL) ZALLOC(cupt -> gtypes, 1, int) ;
    cupt -> ngtypes = numindivs ;
   }
