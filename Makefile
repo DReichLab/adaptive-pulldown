@@ -36,7 +36,7 @@ merge_transpose: merge_transpose.o geno.o
 transpose: transpose.o geno.o
 geno_single: geno_single.o geno.o
 grabpars:	grabpars.o
-nickhash:  nickhash.o admutils.o faidx.o razf.o cigsubs.o  $(NLIB)
+nickhash:  nickhash.o admutils.o $(NLIB)
 ## h2d.o exclude.o
 
 convertf: convertf.o mcio.o admutils.o egsubs.o h2d.o exclude.o geno.o
