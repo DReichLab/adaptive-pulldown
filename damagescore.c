@@ -18,7 +18,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "900" 
+#define WVERSION   "932" 
 
 // printcount added
 // meandepth added
@@ -50,6 +50,7 @@
 // mqclip
 // write_unmapped  closesam works with pipes
 // bug involving dups fixed
+// skipcontiglist added.  bam output only.  bam/cram output now compulsory. 
 
 
 
@@ -69,6 +70,9 @@ char **rglist ;
 int *rgpops, numrg = 0  ;
 char **iublist = NULL ; 
 int flipstrand = NO ;  // debug/test only
+char *skipcontiglist = NULL ;
+char **skipcontigs ;
+int nskipcontigs  = 0 ;
 
 char *dstag = "ds:f:" ; 
 char *rctag = "rc:i:" ; 
@@ -344,6 +348,7 @@ int main(int argc, char **argv)
   int nfareglist  ;  
   char *sx ;
   int xnumrgcats ;
+  int iscram = NO ;
 
   cputime(0) ;
   calcmem(0) ;
@@ -366,10 +371,19 @@ int main(int argc, char **argv)
    }
 
    if (outbam == NULL) { 
-    printf("*** warning.  No output bam or cram specified\n") ;
+    fatalx("*** No output bam or cram specified.  This is now compulsory\n") ;
    }
    else { 
     printf("output bam/cram: %s\n", outbam) ; 
+   }
+   iscram = isitcram(outbam) ;
+
+   nskipcontigs = 0 ;
+   if (skipcontiglist != NULL) { 
+    if (iscram) fatalx("cram output and skipcontiglist not supported!\n") ;
+    nskipcontigs = numlines(skipcontiglist) ; 
+    ZALLOC(skipcontigs, nskipcontigs, char *) ;
+    nskipcontigs  = getlist(skipcontiglist, skipcontigs) ; 
    }
 
    histfilename = adapthist ;
@@ -520,6 +534,8 @@ int main(int argc, char **argv)
    isbad = NO ; 
    for (k=0; k<nreglist; ++k) { 
     sx = reglist[k] ;
+    t = indxstring(skipcontigs, nskipcontigs, sx) ; 
+    if (t==0) continue ;
     t = indxstring(fareglist, nfareglist, sx) ; 
     if (t<0) {
      printf("contig %s not in reference\n", sx) ;
@@ -762,7 +778,6 @@ void readcommands(int argc, char **argv)
    getstring(ph, "pullitbam:", &outbam) ;  
    getstring(ph, "pullitcram:", &outbam) ;  
    getstring(ph, "sampname:", &sampname) ;  
-   printf("zz1 sampname: %s\n", sampname) ;
    getstring(ph, "refname:", &refname) ;  
    getint(ph, "minchrom:", &minchrom) ;
    getint(ph, "maxchrom:", &maxchrom) ;
@@ -820,8 +835,8 @@ void readcommands(int argc, char **argv)
    getint(ph, "maxlength:", &maxlen) ;
    getint(ph, "ultima:", &ultima) ;
    getint(ph, "indelaware:", &ultima) ;
+   getstring(ph, "skipcontiglist:", &skipcontiglist) ;
 
-   printf("zz2 sampname: %s\n", sampname) ;
    writepars(ph) ;
    closepars(ph) ;
 
@@ -957,6 +972,11 @@ int grabreference(char *reg, int pos, int len, char *refstring)
     printf("(grabref) loadreg called\n") ;
    }
    lenx = MIN(len, reglen-pos+1) ; 
+   if (lenx <= 0) { 
+    cclear(refstring, '?', len) ; 
+    refstring[len] = CNULL ;
+    return -1 ;
+   }
    if (lenx>999) fatalx("bad length\n") ;
    strncpy(sss, regstring + pos-1, lenx) ;
    for (k=0; k<len-lenx; ++k) { 
