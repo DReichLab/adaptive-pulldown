@@ -2954,7 +2954,7 @@ inpackt (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
   int fdes, ret;
   char *packit, *pbuff;
   int trlen ; // length of input record
-  int offset ;
+  long offset ;
   int *indmap, x, numoutind ; 
   int numread = 0 ;
   
@@ -3031,7 +3031,7 @@ inpackt (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
 // this is key main program must set Indiv array appropriately 
 // jnum = indmap[j] ;    
    jnum = j ; 
-   offset = j*trlen + GENO_HEADER_SIZE ; 
+   offset = ((long) j) * trlen + GENO_HEADER_SIZE ; 
    lseek(fdes, offset,  SEEK_SET);
    t = read (fdes, buff, trlen);
    if (t != trlen) {
