@@ -26,6 +26,9 @@ all: $(ND) $(PROGS)
 $(ND):
 	$(MAKE) -C $(ND) 
 
+$(NLIB):
+	$(MAKE) -C $(ND) 
+
 BIN = ./bin 
 
 histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o cigsubs.o $(NLIB)
