@@ -954,7 +954,7 @@ void numvalidgtallind(int *x, SNP **snpm, int numsnps, int numind) {
    if (cupt -> ignore) continue ;
    getgall(cupt, z, numind) ;
    for (j=0; j<numind; ++j) { 
-    if (z[j] >=0) ++x[j] ;
+    if (z[j] < 3) ++x[j] ;
    }
   }
   free(z) ;

@@ -17,7 +17,7 @@
 #include "exclude.h"
 #include "h2d.h"
 
-#define WVERSION   "8600"
+#define WVERSION   "8610"
 /** 
  reformats files.             
  pedfile junk (6, 7 cols, ACGT added)
@@ -114,6 +114,8 @@
  randomhetfix
  indivlistname added (overrules poplistname) 
  instem, outstem added
+
+ countvalall added
 */
 
 
@@ -135,6 +137,7 @@ int memorymap = NO ;
 int transformhets = NO ; 
 int randomhetfix = NO ; 
 int shuffle = NO ;
+int countvalidall = NO ;
 
 int nums2;
 
@@ -284,6 +287,7 @@ main (int argc, char **argv)
   double ychi, zscore, zthresh = 20.0;
   double y1, y2, ymem;
   int nignore, numrisks = 1;
+  int *valcount ;
 
   char **genolist;
   int numgenolist;
@@ -626,6 +630,16 @@ main (int argc, char **argv)
     cupt = snpmarkers[i];
     if (downsample)
       downsamp (cupt);
+  }
+
+  if (countvalidall) { 
+   ZALLOC(valcount, numindivs, int) ;
+   numvalidgtallind(valcount, snpmarkers, numsnps, numindivs) ;
+   for (j=0; j<numindivs; ++j) { 
+    indx = indivmarkers[j] ; 
+    if (indx -> ignore) continue ; 
+    printf("valids: %20s %20s %8d\n", indx -> ID, indx-> egroup, valcount[j]) ;
+   }
   }
 
   if (outputall) {
@@ -990,6 +1004,7 @@ output:        eurout
   getint (ph, "transformhets:", &transformhets) ;
   getint (ph, "randomhetfix:", &randomhetfix) ;
   getint (ph, "shuffle:", &shuffle) ;
+  getint (ph, "countvalidall:", &countvalidall) ;
 
   writepars (ph);
   closepars (ph);
