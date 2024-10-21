@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "620" 
+#define WVERSION   "1200" 
 
 // printcount added
 // meandepth added
@@ -56,6 +56,7 @@
 // empty hists not written 
 // mqclip 
 // deaminhistname fixed for indels
+// more careful memory allocation  
 
 int ***LC, ***RC ;
 
@@ -82,6 +83,7 @@ int mqclip = 999 ;
 long xindels[2] ; 
 int pubcigar = 0 ;
 long badcigar = 0 ;
+int lomap = 10, loqual = 20, ispair = NO  ;
 
 int *threshlo, *threshhi, *quallo ;
 char *iubpops = NULL ;
@@ -93,13 +95,12 @@ int rgsplit = NO ;
 char *dstag = "ds:f:" ; 
 char *rctag = "rc:i:" ; 
 
-char *iubfile = "/home/np29/tables/hetfap.dblist" ;
+char *iubfile = NULL ;
 char *dbfile = NULL ;
 char *dbbam = NULL ;
 char *samxtra = NULL ;
 //char *readbam = "/home/np29/bin/readbam" ;  
 char *readbam = NULL ; 
-char *defstring = "default" ; // for threshtable 
 char *bamname = NULL, *sampname = NULL ;
 char *readdepthname = NULL ;
 char *samtoolspath="/home/np29/o2bin/samtools" ; 
@@ -112,8 +113,6 @@ char xregname[10], yregname[10] ;
 
 char *parname = NULL ;
 char *outparname = NULL ;
-char *outthreshtable = NULL ;
-int printthreshtable = NO ;
 char *oldlogfilename = NULL ; 
 
 
@@ -217,8 +216,7 @@ int cpgonly = NO ;
 int stopcount  = NO ;
 
 READ  **readlist, *readpt, *readptx, *oldreadpt ; 
-THRESH *popthresh, *pthresh ;
-char *threshtable = NULL ;
+THRESH *pthresh, ptx ;
 
   HIST ***bighistlist ;  
   HIST ***bighistlistu ;  
@@ -246,10 +244,7 @@ void loadreg(char *reg) ;
 void mkpop (char **rawpops, char **pops, int n) ;
 void calccount(int ***countarr, int firstsnp, int lastsnp) ;
 void fixreg(int chrom) ;
-int  readthresh(char *threshtable, int npops) ;
-void  cleanthresh(THRESH *pthresh)  ;
 int getgt(int *aa) ;
-int okdepth(int depth, THRESH *pthresh)  ;
 int stripindivs(Indiv **indivmarkers, int numindivs) ;
 
 void randomname(char **name) ; 
@@ -273,7 +268,7 @@ char *udgm(int ds, int tt) ;
 void calcudg(HIST **bighist, int *stype, int *utype) ;
 void deaminhist(HIST **bighist, FILE *fff) ;
 void countbasepos () ;
-// void fixbase(READ *readpt, int winlen)  ;
+void  setthreshx(THRESH *pthresh)  ;
  
 FILE *samstream ;
 
@@ -323,7 +318,16 @@ int main(int argc, char **argv)
   printnl() ;
 
   if (histfilename == NULL) fatalx("no histfile!\n") ;
+  if (iubfile == NULL) fatalx("no iubfile!\n") ;
   printf("histfilename: %s\n", histfilename) ;
+
+  hd1 = MIN(mqclip+1, hd1) ;
+  hd2 = MIN(bqclip+1, hd2) ;
+  hd4 = 2*readedge + 1 ;
+
+ maxbighistlen = hd1*hd2*hd3*hd4 ;
+ ++maxbighistlen ;
+
   if (bqclip < 900) printf("bqclip: %d\n", bqclip) ;
   if (mqclip < 900) printf("mqclip: %d\n", mqclip) ;
 
@@ -433,25 +437,11 @@ int main(int argc, char **argv)
    ZALLOC(dcover, numindivs, int) ;
 
 // must fix indivmarkers for missings.
-  ZALLOC(popthresh, npops, THRESH) ;
+  pthresh = &ptx ;
 
- ret =  readthresh(threshtable, npops) ;
+  setthreshx(pthresh) ;    
 
   prntfile(parname, "paramfile") ;
-  if (printthreshtable) prntfile(threshtable, "threshtable") ;
-
- for (k=0; k<npops; ++k) {
-    if (ret == 0) break ; 
-    pthresh = &popthresh[k] ;
-     printf("poplist: %2d %15s %3d %3d   %3d %3d",
-        k, poplist[k], pthresh -> lomapthresh, pthresh -> himapthresh,
-        pthresh -> quallo,  pthresh -> qualhi) ;
-        printf("  %3d %3d", pthresh -> lobasedepth,  pthresh -> hibasedepth) ;
-        printf("  %3d %3d", pthresh -> skiplength,  pthresh -> ispair) ;
-        printnl() ;
-  }
-
- 
 
   ZALLOC(rgpops, MAXRG, int) ;
 
@@ -599,12 +589,13 @@ int main(int argc, char **argv)
          histpt -> pp = pp ;
         } 
         ++t ;
-        if (t>=maxbighistlen) fatalx("overflow\n") ;    
+        if (t>=maxbighistlen) fatalx("overflow (bighist)\n") ;    
        }
       }
      }
     }
     bighistlen = t ;
+    printf("bighistlen: %6d max: %6d\n", bighistlen, maxbighistlen) ;
 
    if (xchrom > 0) minchrom = maxchrom = xchrom ; 
 
@@ -656,23 +647,10 @@ int main(int argc, char **argv)
   printnl() ;
   printf("indel rate: %9.3f\n", yy) ; 
 
-  if ((yy>0.05) && (ultima==0))  printf("*** WARNING indel rate + ultima mismatch??\n") ; 
-  if ((yy<0.05) && (ultima==1))  printf("*** WARNING indel rate + ultima mismatch??\n") ; 
-
   ymem = calcmem(1)/1.0e6 ; 
   printf("##end of histmake: %12.3f seconds cpu %12.3f Mbytes in use\n", cputime(1), ymem) ;
 
   return 0 ;
-}
-int okdepth(int depth, THRESH *pthresh)  
-{
-  if (depth<=0) return NO ;
-  if (depth<0) return NO ;
-  if (depth <  pthresh -> lobasedepth) return NO ;
-  if (depth >  pthresh -> hibasedepth) return NO ;
-  return YES   ;
-
-
 }
 int getgt(int *aa) 
 {
@@ -721,14 +699,10 @@ void readcommands(int argc, char **argv)
   char *tempname ;
   int n ;
 
-  while ((i = getopt (argc, argv, "d:r:p:cvVs")) != -1) {
+  while ((i = getopt (argc, argv, "r:p:cvVs")) != -1) {
 
     switch (i)
       {
-
-      case 'd':
-	threshtable = strdup(optarg) ;
-	break;
 
       case 'p':
 	parname = strdup(optarg) ;
@@ -785,7 +759,6 @@ void readcommands(int argc, char **argv)
    getlong(ph, "maxread:", &maxread) ;
    getint(ph, "seed:", &seed) ;
    getint(ph, "numchrom:", &numchrom) ;
-   getint(ph, "printthreshtable:", &printthreshtable) ;
    getint(ph, "calcudgtype:", &calcudgtype) ;
    getint(ph, "printread:", &printrd) ;
    getint(ph, "printrd:", &printrd) ;
@@ -795,19 +768,22 @@ void readcommands(int argc, char **argv)
    getint(ph, "indelaware:", &ultima) ;
    getint(ph, "bqclip:", &bqclip) ;
    getint(ph, "mqclip:", &mqclip) ;
-   getint(ph, "pubcigar:", &pubcigar) ;
+   getint(ph, "pisubcigar:", &pubcigar) ;
+   getint(ph, "lomap:", &lomap) ;
+   getint(ph, "loqual:", &loqual) ;
+   getint(ph, "pair:", &ispair) ;
+   getint(ph, "ispair:", &ispair) ;
 
    getdbl(ph, "pmdlo:", &pmdlo) ;
    getdbl(ph, "pmdhi:", &pmdhi) ;
 
+   getstring(ph, "dbhetfa:", &iubfile) ;
    getstring(ph, "fadatabase:", &iubfile) ;
    getstring(ph, "samxtra:", &samxtra) ;
    getstring(ph, "samtools:", &samtoolspath) ;
    getstring(ph, "samtoolspath:", &samtoolspath) ;
    getstring(ph, "readbam:", &readbam) ;
    getstring(ph, "badrgname:", &badrgname) ;
-   if (threshtable == NULL) getstring(ph, "threshtable:", &threshtable) ;
-   getstring(ph, "defstring:", &defstring) ;
    getstring(ph, "readdepthname:", &readdepthname) ;
    getstring(ph, "ref:", &reffasta) ;  
    getstring(ph, "polyname:", &polyname) ;
@@ -1074,29 +1050,6 @@ int callsam()
  return n ;
 }
 
-int isgood(READ *readpt, int i) 
-{
- int q, t, skip ;
- char c ; 
- int x0, x1, tt, nprint = 0 ;
-
- c  = readpt -> seq[i] ;
-
- q = readpt -> iqual[i] ;
-
- pthresh = &popthresh[readpt -> ipop] ;
-
- if (goodqualp(readpt, i, pthresh) == NO) return NO ;
-
- skip = pthresh -> skiplength ;
- if (skip <= 0) return YES ;
- if (i<skip) return NO ;
- t = readpt -> readlen - (i+1) ;
- if (t<skip) return NO ;
-
- return YES  ;
-}
-
 int countsam(int firstpos, int lastpos)   
 {
   char line[MAXSSS+1] ;
@@ -1256,12 +1209,12 @@ int checkread(READ *readpt)
   if (readpt -> isdup)  return -7 ;
   if ((ipop = readpt -> ipop) <0) return -9 ;
 
-  pthresh = &popthresh[ipop] ; 
-//  printf("zzr %d %d %d %d\n", ipop, readpt -> mapq, pthresh -> lomapthresh, pthresh -> himapthresh) ;
   if (readpt -> mapq < pthresh -> lomapthresh) return -3 ;
   if (readpt -> mapq > pthresh -> himapthresh) return -3 ;
 
   ispair = pthresh -> ispair ;
+
+  if ((ispair == YES) && (readpt -> ispair == NO)) return -12 ; 
 
   if (readpt -> readlen >   maxlen)   return -2 ;
   if (readpt -> readlen <   minlen)   return -2 ;
@@ -1288,164 +1241,6 @@ int checkread(READ *readpt)
 
   return 1 ;
 }
-
-int grabqline(char *threshtable, char *qline)  
-{
-  FILE *fff ;
-  char line[MAXSSS+1], c ;
-  char *spt[MAXFF], *sx ;
-  int nsplit,  t, k, isqline=0  ;
-
- if (threshtable == NULL) return -1 ; 
- openit(threshtable, &fff, "r") ;
- while (fgets(line, MAXSSS, fff) != NULL)  {
-   nsplit = splitup(line, spt, MAXFF) ;
-   if (nsplit == 0) continue ;
-   sx = spt[0] ; 
-   if (sx[0] == '#')  {  
-    freeup(spt, nsplit) ;
-    continue ;
-   }
-
-  sx = spt[0] ;
-  t = strcmp(sx, defstring) ; 
-  if (t==0) { 
-   strcpy(qline, line) ;
-   isqline = 1 ;   
-  }
-  freeup(spt, nsplit) ;
- }
-
- fclose(fff) ;
- return isqline ;
-
-
-
-}
-
-int  readthresh(char *threshtable, int npops) 
-{
-  FILE *fff ;
-  char line[MAXSSS+1], c, qline[MAXSSS+1] ;
-  char *spt[MAXFF], *sx, *qpt[MAXFF]  ;
-  char **pp ;
-  int nsplit,  t, k, isqline  ;
-
- if (threshtable == NULL) return 0 ; 
-
- for (k=0; k<npops; ++k) {
-  pthresh = &popthresh[k] ;
-  cleanthresh(pthresh) ;
- }
-
- isqline = grabqline(threshtable, qline) ;
- openit(threshtable, &fff, "r") ;
- line[MAXSSS] = '\0' ;
- while (fgets(line, MAXSSS, fff) != NULL)  {
-   nsplit = splitup(line, spt, MAXFF) ;
-   if (nsplit == 0) continue ;
-   sx = spt[0] ; 
-   if (sx[0] == '#')  {  
-    freeup(spt, nsplit) ;
-    continue ;
-   }
-
-  sx = spt[0] ;
-  k = indxstring(poplist, npops, sx) ;
-  if (k<0) continue ; 
-  pthresh = &popthresh[k] ;
-
-   t = 1 ;
-   pthresh -> lomapthresh = atoi(spt[t]); ++t ;
-   pthresh -> himapthresh = atoi(spt[t]); ++t ;
-   pthresh -> quallo = atoi(spt[t]); ++t ;
-   pthresh -> qualhi = atoi(spt[t]); ++t ;
-   pthresh -> lobasedepth = atoi(spt[t]); ++t ;
-   pthresh -> hibasedepth = atoi(spt[t]); ++t ;
-   pthresh -> skiplength = atoi(spt[t]); ++t ;
-   pthresh -> ispair = atoi(spt[t]); ++t ;
-   pthresh -> setthresh = YES ;
-   freeup(spt, nsplit) ;
-  } 
-  fclose(fff) ;
-  for (k=0; k<npops; ++k) { 
-   if (isqline == NO) break ;
-   pthresh = &popthresh[k] ;
-   if (pthresh -> setthresh) continue ;
-   nsplit = splitup(qline, spt, MAXFF) ;
-   if (nsplit == 0) continue ;
-   t = 1 ;
-   pthresh -> lomapthresh = atoi(spt[t]); ++t ;
-   pthresh -> himapthresh = atoi(spt[t]); ++t ;
-   pthresh -> quallo = atoi(spt[t]); ++t ;
-   pthresh -> qualhi = atoi(spt[t]); ++t ;
-   pthresh -> lobasedepth = atoi(spt[t]); ++t ;
-   pthresh -> hibasedepth = atoi(spt[t]); ++t ;
-   pthresh -> skiplength = atoi(spt[t]); ++t ;
-   pthresh -> ispair = atoi(spt[t]); ++t ;
-   pthresh -> setthresh = YES ;
-   printf("default thresholds set for %s (using %s)\n", poplist[k], defstring) ;
-   freeup(spt, nsplit) ;
-  }
-  printf("threshtable: %s loaded\n", threshtable) ;
-  return 1 ;
-}
-void  cleanthresh(THRESH *pthresh) 
-{
-  FILE *fff ;
-  char line[MAXSSS+1], c ;
-  char *spt[MAXFF], *sx  ;
-  char **pp ;
-  int nsplit,  t, k  ;
-
-/**
-   pthresh -> lomapthresh =  0 ; 
-   pthresh -> himapthresh =  99 ; 
-   pthresh -> quallo =  0 ; 
-   pthresh -> qualhi = 999 ; 
-   pthresh -> lobasedepth =  0 ; 
-   pthresh -> hibasedepth = 999 ; 
-   pthresh -> skiplength =  0 ; 
-   pthresh -> ispair =  0 ; 
-   pthresh -> setthresh = NO ;
-   pthresh -> pmdlo  = -1000 ;
-   pthresh -> pmdhi  = 1000 ;
-*/
-
- if (threshtable == NULL) return ; 
- openit(threshtable, &fff, "r") ;
- line[MAXSSS] = '\0' ;
- while (fgets(line, MAXSSS, fff) != NULL)  {
-   nsplit = splitup(line, spt, MAXFF) ;
-   if (nsplit == 0) continue ;
-   sx = spt[0] ; 
-   if (sx[0] == '#')  {  
-    freeup(spt, nsplit) ;
-    continue ;
-   }
-
-  sx = spt[0] ;
-  k = indxstring(poplist, npops, sx) ;
-  if (k<0) continue ; 
-  pthresh = &popthresh[k] ;
-
-   pthresh -> lomapthresh =  0 ; 
-   pthresh -> himapthresh =  0 ; 
-   pthresh -> quallo =  0 ; 
-   pthresh -> qualhi = 999 ; 
-   pthresh -> lobasedepth =  0 ; 
-   pthresh -> hibasedepth = 999 ; 
-   pthresh -> skiplength =  0 ; 
-   pthresh -> ispair =  0 ; 
-   pthresh -> setthresh = NO ;
-   pthresh -> pmdlo  = -1000 ;
-   pthresh -> pmdhi  = 1000 ;
-   freeup(spt, nsplit) ;
-  } 
-
-  fclose(fff) ;
-}
-
 
 int stripindivs(Indiv **indivmarkers, int numindivs)   
 {

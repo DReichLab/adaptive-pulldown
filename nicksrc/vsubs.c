@@ -3189,7 +3189,7 @@ void vin(double *a, double *b, int n)
 {
   double y ; 
   y = asum2(b, n) ; 
-  if (y==0.0) fatalx("(inv) zero vectro\n") ;
+  if (y==0.0) fatalx("(vin) zero vector\n") ;
   vst(a, b, 1.0/y, n) ;
 }
 
@@ -3289,7 +3289,7 @@ void splitlong(unsigned long x, int *pa, int *pb)
 
   lx = (la << 32) | lb ; 
   if (lx != x) { 
-   printf("%016lX  %016lX %08X %08X\n", x, lx, la, lb) ;
+   printf("%016lX  %016lX %08lX %08lX\n", x, lx, la, lb) ;
    fatalx("bad split\n") ;
   }
 
@@ -3374,4 +3374,78 @@ int getbit(int w, int bitnum)
 
 }
 
+
+void
+printmatws (double *a, int m, int n, int w, double scale)
+
+/** 
+ print a matrix n wide m rows  w to a row and scale
+*/
+{
+  int i, j, jmod;
+  for (i = 0; i < m; i++) {
+    for (j = 0; j < n; j++) {
+      printf ("%9.3f ", a[i*n+j] * scale);
+      jmod = (j + 1) % w;
+      if ((jmod == 0) && (j < (n - 1))) {
+        printf ("  ...\n");
+      }
+    }
+    printf ("\n");
+  }
+}
+
+void
+printmats (double *a, int m, int n,  double scale)
+{
+ printmatws(a, m, n, 5, scale) ;
+
+}
+  
+void addsdiag(double *mat, double scal, int n) 
+{
+ int i,k ;
+
+  for (i=0; i<n; ++i) { 
+   k = i*n + i ; 
+   mat[k] += scal ; 
+  }
+
+}
+
+int addscaldiag(double *mat, double scal, int n) 
+{
+ double y, ytr ;  
+ int i, k ; 
+
+  ytr = trace(mat, n) ; 
+  if (ytr<=0.0) return -1 ;
+  y = scal * ytr ;
+  addsdiag(mat, y, n) ;
+
+  return 1 ;
+}
+ 
+double log2weight(double *wt, double *a, int n) 
+// exp logs and balance so weighgts sum to 1 
+{
+
+ double *ww ; 
+ double ymax ; 
+
+ ZALLOC(ww, n, double) ;
+ copyarr(a, ww, n) ;
+ vmaxmin(ww, n, &ymax, NULL) ; 
+ vsp(ww, ww, -ymax, n) ; 
+ vexp(ww, ww, n) ; 
+ bal1(ww, n) ; 
+ copyarr(ww, wt, n) ;
+
+
+ free(ww) ;
+
+ return ymax ;
+
+}
+ 
 

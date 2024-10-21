@@ -57,6 +57,8 @@ extern int *rgpops, numrg ;
 extern char **iublist ;
 extern int *iubpops, numiub ;
 
+extern int lomap, loqual, ispair ;
+
 #define MAXBADRGS 1000 
 static  int numbadrgs = 0 ;
 static int maxbadrgs = MAXBADRGS ;
@@ -2348,3 +2350,35 @@ void fixbase(READ *readpt, int winlen)
   return ; 
 }
  
+
+void  setthreshx(THRESH *pthresh) 
+{
+
+ cleanthresh(pthresh) ; 
+  
+   pthresh -> lomapthresh = lomap ;
+   pthresh -> himapthresh = 999 ;
+   pthresh -> quallo = loqual ;
+   pthresh -> qualhi = 999 ;
+   pthresh -> lobasedepth = 0 ;
+   pthresh -> hibasedepth = 9999;
+   pthresh -> ispair = ispair ;
+   pthresh -> setthresh = YES ;
+
+}
+void  cleanthresh(THRESH *pthresh) 
+{
+   pthresh -> himapthresh =  0 ; 
+   pthresh -> quallo =  0 ; 
+   pthresh -> qualhi = 999 ; 
+   pthresh -> lobasedepth =  0 ; 
+   pthresh -> hibasedepth = 999 ; 
+   pthresh -> skiplength =  0 ; 
+   pthresh -> ispair =  0 ; 
+   pthresh -> setthresh = NO ;
+   pthresh -> pmdlo  = -1000 ;
+   pthresh -> pmdhi  = 1000 ;
+
+}
+
+

@@ -115,6 +115,8 @@ void fixbase(READ *readpt, int winlen)  ;
 char *getfaiub(int k) ;
 int isloshlass(char *pop) ;
 void setrcstrip(int mode) ;
+void  setthreshx(THRESH *pthresh)  ; 
+void  cleanthresh(THRESH *pthresh) ; 
 
 #ifndef NJPQINFO
 typedef struct {

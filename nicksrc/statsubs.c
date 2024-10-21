@@ -3478,4 +3478,151 @@ double ess(double *wt, int n)
   return y ; 
 
 }
+
+int
+calccorr (CORR * corrpt, int mode, int ztrans)
+// mode = 1 => do NOT take off mean
+{
+
+  double y, yn, m1, m2, v11, v12, v22, r;
+
+  corrpt->corr = corrpt->Z = 0.0;
+  if (corrpt->S0 < 0.5)
+    return -1;
+
+  yn = corrpt->S0;
+  corrpt->m1 = m1 = corrpt->S1 / corrpt->S0;
+  corrpt->m2 = m2 = corrpt->S2 / corrpt->S0;
+
+  if (mode == 1) {
+    m1 = m2 = 0.0;
+  }
+
+  corrpt->v11 = v11 = (corrpt->S11 - yn * m1 * m1) / yn;
+  corrpt->v12 = v12 = (corrpt->S12 - yn * m1 * m2) / yn;
+  corrpt->v22 = v22 = (corrpt->S22 - yn * m2 * m2) / yn;
+
+
+  y = corrpt->corr = v12 / sqrt (v11 * v22 + 1.0e-20);
+  corrpt->Z = sqrt (yn) * y;
+
+  if (ztrans) {
+
+    if (yn < 4)
+      return -1;
+
+    y = MIN (y, 0.9);
+    y = MAX (y, -0.9);
+
+    r = 0.5 * log ((1 + y) / (1 - y));
+    corrpt->Z = sqrt (yn - 3) * r;
+  }
+  return 1;
+}
+
+void
+printcorr (CORR * corrpt)
+{
+  printf ("S0:   %12.3f\n", corrpt->S0);
+  printf ("S1:   %12.3f\n", corrpt->S1);
+  printf ("S2:   %12.3f\n", corrpt->S2);
+  printf ("S11:  %12.3f\n", corrpt->S11);
+  printf ("S12:  %12.3f\n", corrpt->S12);
+  printf ("S22:  %12.3f\n", corrpt->S22);
+  printf ("m1:   %12.3f\n", corrpt->m1);
+  printf ("m2:   %12.3f\n", corrpt->m2);
+  printf ("v11:  %12.3f\n", corrpt->v11);
+  printf ("v12:  %12.3f\n", corrpt->v12);
+  printf ("v22:  %12.3f\n", corrpt->v22);
+  printf ("corr: %12.3f\n", corrpt->corr);
+  printf ("Z:    %12.3f\n", corrpt->Z);
+}
+
+void
+clearcorr (CORR * corrpt)
+{
+  corrpt->S0 = 0;
+  corrpt->S1 = 0;
+  corrpt->S2 = 0;		// was buggy
+  corrpt->S11 = 0;
+  corrpt->S12 = 0;
+  corrpt->S22 = 0;
+  corrpt->m1 = 0;
+  corrpt->m2 = 0;
+  corrpt->v11 = 0;
+  corrpt->v12 = 0;
+  corrpt->v22 = 0;
+  corrpt->corr = 0;
+  corrpt->Z = 0;
+}
+
+void
+addcorr (CORR * corrpt, double x1, double x2)
+{
+  if (isnan(x1)) fatalx(" bad addcorr\n") ;
+  corrpt->S0 += 1;
+  corrpt->S1 += x1;
+  corrpt->S2 += x2;
+  corrpt->S11 += x1 * x1;
+  corrpt->S12 += x1 * x2;
+  corrpt->S22 += x2 * x2;
+  if (isnan(corrpt->S1)) fatalx("bad 2\n");
+}
+
+void
+addcorr2 (CORR * corrpt, double x0, double x1, double x2, double x12, double x11,  double x22)
+
+{
+  if (isnan(x1)) fatalx(" bad addcorr2\n") ;
+  if (x0>1.0e20) fatalx("bad addcorr2\n") ; 
+  corrpt->S0 += x0;
+  corrpt->S1 += x1;
+  corrpt->S2 += x2;
+  corrpt->S12 += x12;
+  corrpt->S11 += x11;
+  corrpt->S22 += x22;
+}
+
+
+void
+addcorrn (CORR * corrpt, double x1, double x2, double yn)
+{
+
+  if (isnan(x1)) fatalx(" bad addcorrn\n") ;
+  if (isnan(yn)) fatalx(" bad addcorrn\n") ;
+  if (yn>1.0e20) fatalx("bad addcorrn\n") ; 
+
+  corrpt->S0 += yn;
+  corrpt->S1 += x1 * yn;
+  corrpt->S2 += x2 * yn;
+  corrpt->S11 += x1 * x1 * yn;
+  corrpt->S12 += x1 * x2 * yn;
+  corrpt->S22 += x2 * x2 * yn;
+}
+
+void
+pluscorr (CORR * out, CORR * c1, CORR * c2)
+// corr suff stats.  Used in jackknife
+{
+  out->S0 = c1->S0 + c2->S0;
+  out->S1 = c1->S1 + c2->S1;
+  out->S2 = c1->S2 + c2->S2;
+  out->S11 = c1->S11 + c2->S11;
+  out->S12 = c1->S12 + c2->S12;
+  out->S22 = c1->S22 + c2->S22;
+}
+
+void
+minuscorr (CORR * out, CORR * c1, CORR * c2)
+// subtract corr suff stats.  Used in jackknife
+{
+  out->S0 = c1->S0 - c2->S0;
+  if (out->S0 < -1.0e-6)
+    fatalx ("(minuscorr) S0: %15.9f\n", out->S0);
+  out->S1 = c1->S1 - c2->S1;
+  out->S2 = c1->S2 - c2->S2;
+  out->S11 = c1->S11 - c2->S11;
+  out->S12 = c1->S12 - c2->S12;
+  out->S22 = c1->S22 - c2->S22;
+}
    

@@ -522,6 +522,9 @@ ranmultinom (int *samp, int n, double *p, int len)
   }
   m -= samp[k] ; 
  }
+
+ free(pp) ;
+
 }
 
 double

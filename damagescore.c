@@ -18,7 +18,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "932" 
+#define WVERSION   "1200" 
 
 // printcount added
 // meandepth added
@@ -50,7 +50,7 @@
 // mqclip
 // write_unmapped  closesam works with pipes
 // bug involving dups fixed
-// skipcontiglist added.  bam output only.  bam/cram output now compulsory. 
+// skipcontiglist added.  bam output only.  bam/cram output now compulsory.  bugfix 
 
 
 
@@ -81,7 +81,6 @@ int oldtags = NO ;
 int *threshlo, *threshhi, *quallo ;
 char *iubpops = NULL ;
 int numiub = 0 ;
-int qmmode = 0 ;  // 1 => UDG treated, 2 => UDG untreated
 int printcount = NO ;
 int usechimp = NO ;
 int rgsplit = NO ;
@@ -94,12 +93,11 @@ int write_unmapped = NO ;
 
 long gxread = 0, gxwrite = 0  ; 
 
-char *iubfile = "/home/np29/tables/hetfap.dblist" ;
+char *iubfile = NULL ;
 char *samxtra = NULL ;
 char *dbfile = NULL ;
 //char *readbam = "/home/np29/bin/readbam" ;  
 char *readbam = NULL ; 
-char *defstring = "default" ; // for threshtable 
 char *bamname = NULL, *sampname = NULL ;
 char *readdepthname = NULL ;
 int  singlebam = YES ;
@@ -115,7 +113,6 @@ int printrd = NO ;
 
 char *parname = NULL ;
 char *outparname = NULL ;
-char *outthreshtable = NULL ;
 char *oldlogfilename = NULL ; 
 
 
@@ -203,8 +200,7 @@ int killcpg = NO ;
 int cpgonly = NO ;
 
 READ  **readlist, *readpt, *readptx, *rpt ; 
-THRESH *popthresh, *pthresh ;
-char *threshtable = NULL ;
+THRESH *pthresh, ptx ;
 
 
   double pmdquant = 0.1 ;  
@@ -229,6 +225,7 @@ char *refname = "Href" ;
 int mustcover = NO ;
 int printrgcount = NO ; 
 long  badcigar = 0 ;
+int lomap = 10, loqual = 20, ispair = NO  ;
     
 KINFO **khlist, **kbhlist ; 
 int khlen = 0 ; 
@@ -265,7 +262,6 @@ int  mksamplist(char **samplist, Indiv **indivmarkers, int numindivs) ;
 void loadreg(char *reg) ;   
 void mkpop (char **rawpops, char **pops, int n) ;
 void calccount(int ***countarr, int firstsnp, int lastsnp) ;
-int  readthresh(char *threshtable, int npops) ;
 void  cleanthresh(THRESH *pthresh)  ;
 int getgt(int *aa) ;
 int okdepth(int depth, THRESH *pthresh)  ;
@@ -356,6 +352,7 @@ int main(int argc, char **argv)
   ofile = stdout; 
   readcommands(argc, argv) ;
 
+   pthresh = &ptx ;
    if (parname == NULL) { 
     printf("version: %s\n", WVERSION) ; 
     return 0 ;
@@ -388,6 +385,7 @@ int main(int argc, char **argv)
 
    histfilename = adapthist ;
    if (histfilename == NULL) fatalx("no histfile!\n") ;
+   if (iubfile == NULL) fatalx("no fadatabase!\n") ;
 
    setrcstrip(striprc) ;
    udgtype = setudgtype(udgmode) ;
@@ -421,7 +419,6 @@ int main(int argc, char **argv)
   sprintf(mtregname, "%d", 90) ;  
 
   prntfile(parname, "paramfile") ;
-//   prntfile(threshtable, "threshtable") ;  // not in pullad
 
   if (readdepthname != NULL)  openit(readdepthname, &readdfff, "w") ;
 
@@ -535,13 +532,14 @@ int main(int argc, char **argv)
    for (k=0; k<nreglist; ++k) { 
     sx = reglist[k] ;
     t = indxstring(skipcontigs, nskipcontigs, sx) ; 
-    if (t==0) continue ;
+    if (t>=0) continue ;
     t = indxstring(fareglist, nfareglist, sx) ; 
     if (t<0) {
      printf("contig %s not in reference\n", sx) ;
      isbad = YES ;
     }
    }
+  if (writeall == NO) isbad = NO  ;
    if (isbad == YES) fatalx("exiting -- missing contig\n") ; 
   
    
@@ -560,21 +558,8 @@ int main(int argc, char **argv)
    fullpoplist[0] = poplist[0] = rawpoplist[0] = strdup(sampname) ; 
 
 // must fix indivmarkers for missings.
-  ZALLOC(popthresh, npops, THRESH) ;
 
- ret =  readthresh(threshtable, npops) ;
- for (k=0; k<npops; ++k) {
-    if (ret == 0) break ; 
-    pthresh = &popthresh[k] ;
-     printf("poplist: %2d %15s %3d %3d   %3d %3d",
-        k, poplist[k], pthresh -> lomapthresh, pthresh -> himapthresh,
-        pthresh -> quallo,  pthresh -> qualhi) ;
-        printf("  %3d %3d", pthresh -> lobasedepth,  pthresh -> hibasedepth) ;
-        printf("  %3d %3d", pthresh -> skiplength,  pthresh -> ispair) ;
-        printnl() ;
-  }
-
- 
+ setthreshx(pthresh) ;
 
   ZALLOC(rglist, MAXRG, char *) ;
   ZALLOC(rgpops, MAXRG, int) ;
@@ -715,14 +700,10 @@ void readcommands(int argc, char **argv)
   char *tempname ;
   int n ;
 
-  while ((i = getopt (argc, argv, "d:r:p:u:cvVs")) != -1) {
+  while ((i = getopt (argc, argv, "r:p:u:cvVs")) != -1) {
 
     switch (i)
       {
-
-      case 'd':
-	threshtable = strdup(optarg) ;
-	break;
 
       case 'p':
 	parname = strdup(optarg) ;
@@ -802,15 +783,16 @@ void readcommands(int argc, char **argv)
    getint(ph, "write_unmapped:", &write_unmapped) ;
    getint(ph, "keepdup:", &keepdup) ;
 
-// getdbl(ph, "pmdlo:", &pmdlo) ;
-// getdbl(ph, "pmdhi:", &pmdhi) ;
+   getint(ph, "lomap:", &lomap) ;
+   getint(ph, "loqual:", &loqual) ;
+   getint(ph, "pair:", &ispair) ;
+   getint(ph, "ispair:", &ispair) ;
 
    getstring(ph, "histfilename:", &adapthist) ;
+   getstring(ph, "dbhetfa:", &iubfile) ;
    getstring(ph, "fadatabase:", &iubfile) ;
    getstring(ph, "readbam:", &readbam) ;
    getstring(ph, "badrgname:", &badrgname) ;
-   if (threshtable == NULL) getstring(ph, "threshtable:", &threshtable) ;
-   getstring(ph, "defstring:", &defstring) ;
    getstring(ph, "readdepthname:", &readdepthname) ;
    getstring(ph, "ref:", &reffasta) ;  
    getint(ph, "usechimp:", &usechimp) ;
@@ -1093,26 +1075,6 @@ int callsam()
  return kreg ;
 }
 
-int isgood(READ *readpt, int i) 
-{
- int q, t, skip ;
- char c ; 
- int x0, x1, tt, nprint = 0 ;
-
- c  = readpt -> seq[i] ;
-
- pthresh = &popthresh[readpt -> ipop] ;
-
- if (goodqualp(readpt, i, pthresh) == NO) return NO ;
-
- skip = pthresh -> skiplength ;
- if (skip <= 0) return YES ;
- if (i<skip) return NO ;
- t = readpt -> readlen - (i+1) ;
- if (t<skip) return NO ;
-
- return YES  ;
-}
 int checkrpos(READ *readpt, int firstpos, int lastpos)
 {
 
@@ -1230,13 +1192,15 @@ int countsam(int firstpos, int lastpos)
      rgcat = readpt -> rgcat = 0 ;
      if (hasrggroup) rgcat = readpt -> rgcat = getrgcat(rgcats, rgclist, numrg, readpt -> rgstring) ;
 
-     ret = checkread(readpt) ;
+     ret = 9999 ; 
+     if ((rgcat>=0) && (hinfo[rgcat]-> maxmq < 0)) ret = -8 ;
+     if (ret > 0) ret = checkread(readpt) ;
 
      if ((ret != -29) && checkrpos(readpt, firstpos, lastpos) == NO) { 
       ret = -22 ;
      }
 
-     if ((ret == -22) || (ret == -29)) { 
+     if ((ret == -22) || (ret == -29) || (ret == -8)) { 
       writerc(readpt -> readbuff, ret, -999) ;  
       continue ; 
      }
@@ -1346,162 +1310,6 @@ int countsam(int firstpos, int lastpos)
 
    return nn ;
 }
-
-int grabqline(char *threshtable, char *qline)  
-{
-  FILE *fff ;
-  char line[MAXSSS+1], c ;
-  char *spt[MAXFF], *sx ;
-  int nsplit,  t, k, isqline=0  ;
-
- if (threshtable == NULL) return -1 ; 
- openit(threshtable, &fff, "r") ;
- while (fgets(line, MAXSSS, fff) != NULL)  {
-   nsplit = splitup(line, spt, MAXFF) ;
-   if (nsplit == 0) continue ;
-   sx = spt[0] ; 
-   if (sx[0] == '#')  {  
-    freeup(spt, nsplit) ;
-    continue ;
-   }
-
-  sx = spt[0] ;
-  t = strcmp(sx, defstring) ; 
-  if (t==0) { 
-   strcpy(qline, line) ;
-   isqline = 1 ;   
-  }
-  freeup(spt, nsplit) ;
- }
-
- fclose(fff) ;
- return isqline ;
-
-}
-
-int  readthresh(char *threshtable, int npops) 
-{
-  FILE *fff ;
-  char line[MAXSSS+1], c, qline[MAXSSS+1] ;
-  char *spt[MAXFF], *sx, *qpt[MAXFF]  ;
-  char **pp ;
-  int nsplit,  t, k, isqline  ;
-
- if (threshtable == NULL) return 0 ; 
-
- for (k=0; k<npops; ++k) {
-  pthresh = &popthresh[k] ;
-  cleanthresh(pthresh) ;
- }
-
- isqline = grabqline(threshtable, qline) ;
-    
- openit(threshtable, &fff, "r") ;
- line[MAXSSS] = '\0' ;
- while (fgets(line, MAXSSS, fff) != NULL)  {
-   nsplit = splitup(line, spt, MAXFF) ;
-   if (nsplit == 0) continue ;
-   sx = spt[0] ; 
-   if (sx[0] == '#')  {  
-    freeup(spt, nsplit) ;
-    continue ;
-   }
-
-  sx = spt[0] ;
-  k = indxstring(poplist, npops, sx) ;
-  if (k<0) continue ; 
-  pthresh = &popthresh[k] ;
-
-   t = 1 ;
-   pthresh -> lomapthresh = atoi(spt[t]); ++t ;
-   pthresh -> himapthresh = atoi(spt[t]); ++t ;
-   pthresh -> quallo = atoi(spt[t]); ++t ;
-   pthresh -> qualhi = atoi(spt[t]); ++t ;
-   pthresh -> lobasedepth = atoi(spt[t]); ++t ;
-   pthresh -> hibasedepth = atoi(spt[t]); ++t ;
-   pthresh -> skiplength = atoi(spt[t]); ++t ;
-   pthresh -> ispair = atoi(spt[t]); ++t ;
-   pthresh -> setthresh = YES ;
-   freeup(spt, nsplit) ;
-  } 
-  fclose(fff) ;
-  for (k=0; k<npops; ++k) { 
-   if (isqline == NO) break ;
-   pthresh = &popthresh[k] ;
-   if (pthresh -> setthresh) continue ;
-   nsplit = splitup(qline, spt, MAXFF) ;
-   if (nsplit == 0) continue ;
-   t = 1 ;
-   pthresh -> lomapthresh = atoi(spt[t]); ++t ;
-   pthresh -> himapthresh = atoi(spt[t]); ++t ;
-   pthresh -> quallo = atoi(spt[t]); ++t ;
-   pthresh -> qualhi = atoi(spt[t]); ++t ;
-   pthresh -> lobasedepth = atoi(spt[t]); ++t ;
-   pthresh -> hibasedepth = atoi(spt[t]); ++t ;
-   pthresh -> skiplength = atoi(spt[t]); ++t ;
-   pthresh -> ispair = atoi(spt[t]); ++t ;
-   pthresh -> setthresh = YES ;
-   printf("default thresholds set for %s (using %s)\n", poplist[k], defstring) ;
-   freeup(spt, nsplit) ;
-  }
-  printf("threshtable: %s loaded\n", threshtable) ;
-  return 1 ;
-}
-void  cleanthresh(THRESH *pthresh) 
-{
-  FILE *fff ;
-  char line[MAXSSS+1], c ;
-  char *spt[MAXFF], *sx  ;
-  char **pp ;
-  int nsplit,  t, k  ;
-
-/**
-   pthresh -> lomapthresh =  0 ; 
-   pthresh -> himapthresh =  99 ; 
-   pthresh -> quallo =  0 ; 
-   pthresh -> qualhi = 999 ; 
-   pthresh -> lobasedepth =  0 ; 
-   pthresh -> hibasedepth = 999 ; 
-   pthresh -> skiplength =  0 ; 
-   pthresh -> ispair =  0 ; 
-   pthresh -> setthresh = NO ;
-   pthresh -> pmdlo  = -1000 ;
-   pthresh -> pmdhi  = 1000 ;
-*/
-
- if (threshtable == NULL) return ; 
- openit(threshtable, &fff, "r") ;
- line[MAXSSS] = '\0' ;
- while (fgets(line, MAXSSS, fff) != NULL)  {
-   nsplit = splitup(line, spt, MAXFF) ;
-   if (nsplit == 0) continue ;
-   sx = spt[0] ; 
-   if (sx[0] == '#')  {  
-    freeup(spt, nsplit) ;
-    continue ;
-   }
-
-  sx = spt[0] ;
-  k = indxstring(poplist, npops, sx) ;
-  if (k<0) continue ; 
-  pthresh = &popthresh[k] ;
-
-   pthresh -> lomapthresh =  0 ; 
-   pthresh -> himapthresh =  0 ; 
-   pthresh -> quallo =  0 ; 
-   pthresh -> qualhi = 999 ; 
-   pthresh -> lobasedepth =  0 ; 
-   pthresh -> skiplength =  0 ; 
-   pthresh -> ispair =  0 ; 
-   pthresh -> setthresh = NO ;
-   pthresh -> pmdlo  = -1000 ;
-   pthresh -> pmdhi  = 1000 ;
-   freeup(spt, nsplit) ;
-  } 
-
-  fclose(fff) ;
-}
-
 
 int stripindivs(Indiv **indivmarkers, int numindivs)   
 {
@@ -1734,14 +1542,14 @@ void writerc(char *buff, int ret, double pmdscore)
  -133    No RG group but should be 
  -122    read position < 0 
  -109    Can't determine population from RG string
- -77     qmmode check fails 
  -66     read past last position in snp array 
  -29     read aligned but unmapped
  -23     no slice for RG group
  -22     read oitside ref
  -11     RG in badrglist 
  -10     paired read set but not pair 
- -7      Dulicatep read
+ -8      read points to empty histogram
+ -7      Duplicateread
  -6      rgcat < 0 
  -5      No pulldown SNP covered by read
  -4      pmdscore out of range
@@ -1798,7 +1606,6 @@ int checkread(READ *readpt)
   if (readpt -> isdup) return -7 ;
   if ((ipop = readpt -> ipop) <0) return -109 ;
 
-  pthresh = &popthresh[ipop] ; 
   if (readpt -> mapq < pthresh -> lomapthresh) return -3 ;
   if (readpt -> mapq > pthresh -> himapthresh) return -3 ;
   if (readpt -> readlen > maxlen)  return -10 ; 
@@ -1824,7 +1631,7 @@ int checkread(READ *readpt)
    return -5 ;
   }
 
-  if (readpt -> rgcat < 0) return -8 ;
+  if (readpt -> rgcat < 0) return -6 ;
 
 /**
   if (pmdthresh == NO)  return 1 ;
@@ -1860,7 +1667,6 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -133, "No RG group but should be ") ;  ++x ;
    loadkh(khlist, index, x, -122, "Read outside range of reference ") ;  ++x ;
    loadkh(khlist, index, x, -109, "Can't determine population from RG string") ; ++x ; 
-   loadkh(khlist, index, x, -77, "qm mode check fails") ;  ++x ; 
    loadkh(khlist, index, x, -166,"read past last position in SNP array") ; ++x ; 
    loadkh(khlist, index, x, -55, "excessively long read") ;  ++x ;
    loadkh(khlist, index, x, -29, "Read aligned but unmap flag set") ;  ++x ;
@@ -1871,8 +1677,9 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -11, "rgstring in badrglist") ; ++x ; 
    loadkh(khlist, index, x, -10, "Read length too long" ) ; ++x ; 
    loadkh(khlist, index, x, -9,  "Read length too short" ) ; ++x ; 
-   loadkh(khlist, index, x, -8,  "RG group not in RG list") ; ++x ; 
+   loadkh(khlist, index, x, -8,  "RG group points to empty histogram") ; ++x ; 
    loadkh(khlist, index, x, -7,  "Duplicate read") ; ++x ; 
+   loadkh(khlist, index, x, -6,  "RG group not in RG list") ; ++x ; 
    loadkh(khlist, index, x, -5,  "No pulldown SNP covered by read") ; ++x ; 
    loadkh(khlist, index, x, -4,  "PMD score out of range") ; ++x ; 
    loadkh(khlist, index, x, -3,  "MQ lo: out of range") ; ++x ; 
@@ -1998,9 +1805,9 @@ void clearkh(KINFO *kpt)
  -133    No RG group but should be 
  -122    read position < 0 
  -109    Can't determine population from RG string
- -77     qmmode check fails 
  -66     read past last position in snp array 
  -11     Cigar string => indels 
+ -8      read point to empty histogram
  -7      Dup read
  -5      No pulldown SNP covered by read
  -4      pmdscore out of range
