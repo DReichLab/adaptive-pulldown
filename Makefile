@@ -1,21 +1,15 @@
-HOMEL=$(PWD)    
+HOMEL=$(dir $(realpath $(lastword $(MAKEFILE_LIST))))
 BIN=$(HOMEL)//bin
-IDIR=-I.   -Inicksrc
-
 
 ND = nicksrc
 NLIB = $(ND)/libnick.a
 
-
 override LDLIBS +=  -lm -lgsl -lblas  -lncurses -lz $(NLIB)
-override CFLAGS += -c -g -p  -Wimplicit  $(IDIR)
+override CFLAGS += -c -g -pg -Wimplicit -Wimplicit-int -DHAVE_CONFIG_H -D_IOLIB=2 -I. -Inicksrc
 
 ## Harvard O2 
 override CFLAGS += -I/n/app/openblas/0.2.19/include -I/n/app/gsl/2.3/include
-override LDFLAGS += -g -L/n/app/openblas/0.2.19/lib -L/n/app/gsl/2.3/lib/ 
-
-
-override CFLAGS += -g -pg -DHAVE_CONFIG_H -Wimplicit-int -g -pg -D_IOLIB=2
+override LDFLAGS += -L/n/app/openblas/0.2.19/lib -L/n/app/gsl/2.3/lib/ 
 
 PROGS = histmake damagescore pullit multimerge merge_transpose transpose convertf mergeit geno_single  grabpars nickhash
 
@@ -28,8 +22,6 @@ $(ND):
 
 $(NLIB):
 	$(MAKE) -C $(ND) 
-
-BIN = ./bin 
 
 histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o cigsubs.o $(NLIB)
 damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o pmdsubs.o cigsubs.o mcio.o geno.o $(NLIB)

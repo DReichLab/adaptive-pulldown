@@ -98,3 +98,19 @@ ind_2
 ind_3
 
 You should run this only on genotype files in the transpose packed format. You can convert a packed ancestry map genotype file to the transpose packed format using the above transpose utility.
+
+Merging Transpose Packed genotype files
+-
+This script provides a utility to merge (geno, ind, snp) triplets:
+script/merge_transpose.py
+This assumes you have a series of file triplets with the same snp file, and you want to merge them into a single file triplet. 
+python3 script/merge_transpose.py -i example1 example2 example3 -o merged
+This merges files
+example1.{geno,ind,snp}
+example2.{geno,ind,snp}
+example3.{geno,ind,snp}
+into
+merged.{geno,ind,snp}
+
+This is orders of magnitude faster than multimerge for genotype file inputs in the transpose packed format. 
+
