@@ -909,6 +909,7 @@ void fixrgstring(char *rgs)
 {
   char sss[256] ;
   strcpy(sss, rgs+5) ;
+  chomp(sss) ; 
   strcpy(rgs, sss) ;
 }
 

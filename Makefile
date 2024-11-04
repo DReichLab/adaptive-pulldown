@@ -4,14 +4,14 @@ BIN=$(HOMEL)//bin
 ND = nicksrc
 NLIB = $(ND)/libnick.a
 
-override LDLIBS +=  -lm -lgsl -lblas  -lncurses -lz $(NLIB)
+override LDLIBS += -lm -lgsl -lopenblas -lncurses -lz $(NLIB)
 override CFLAGS += -c -g -pg -Wimplicit -Wimplicit-int -DHAVE_CONFIG_H -D_IOLIB=2 -I. -Inicksrc
 
 ## Harvard O2 
 override CFLAGS += -I/n/app/openblas/0.2.19/include -I/n/app/gsl/2.3/include
 override LDFLAGS += -L/n/app/openblas/0.2.19/lib -L/n/app/gsl/2.3/lib/ 
 
-PROGS = histmake damagescore pullit multimerge merge_transpose transpose convertf mergeit geno_single  grabpars nickhash
+PROGS = histmake damagescore pullit multimerge merge_transpose transpose convertf mergeit geno_single grabpars nickhash rgprune
 
 all: $(ND) $(PROGS)
 
@@ -37,6 +37,7 @@ nickhash:  nickhash.o admutils.o $(NLIB)
 convertf: convertf.o mcio.o admutils.o egsubs.o h2d.o exclude.o geno.o
 mergeit: mergeit.o mcio.o admutils.o egsubs.o h2d.o exclude.o geno.o
 mtcount:  mtcount.o popsubs.o admutils.o faidx.o razf.o
+rgprune:  rgprune.o $(NLIB)
 
 
 clean:

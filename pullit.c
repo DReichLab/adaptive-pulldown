@@ -2085,7 +2085,7 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
       x = countarr[tsnp][ipop][refmatch]   ;
       t2 = ranmod(x) ; 
       if (t2==0) errstack[tsnp][ipop][refmatch] = cupt -> aftrue ; 
-// standard trick to randomlu pick item in list 
+// standard trick to randomly pick item in list 
       ++rvcount[mq][refmatch] ; 
      }
     }
