@@ -10,7 +10,10 @@
 #include <getpars.h>
 #include "globals.h"
 
-#define WVERSION   "200" 
+
+#define WVERSION   "201" 
+
+// return codeds fixed
 char *incats = NULL ; 
 char *outcats = NULL ; 
 char *bamname = NULL ; 
@@ -96,7 +99,7 @@ int main(int argc, char **argv)
  printf("nread: %d ngood: %d  nbad: %d\n", nread, ngood, nbad) ; 
  if (ngood<1000) {
    printf("something wrong: %d reads matching rgcats from %d total reads\n", ngood, nread) ; 
-   return 0 ; 
+   return 1 ; 
  }
    
  floatit(rgf, rgcounts, numrg) ; 
@@ -126,7 +129,7 @@ int main(int argc, char **argv)
  if (outcats != NULL) fclose(fff) ;
  printf("## reads with missing or wrong RG group: %d\n", nbad) ;
 
-  return 1 ; 
+  return 0 ; 
 
 }
 void readcommands(int argc, char **argv) 
