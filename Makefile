@@ -11,7 +11,8 @@ override CFLAGS += -c -g -pg -Wimplicit -Wimplicit-int -DHAVE_CONFIG_H -D_IOLIB=
 override CFLAGS += -I/n/app/openblas/0.2.19/include -I/n/app/gsl/2.3/include
 override LDFLAGS += -L/n/app/openblas/0.2.19/lib -L/n/app/gsl/2.3/lib/ 
 
-PROGS = histmake damagescore pullit multimerge merge_transpose transpose convertf mergeit geno_single grabpars nickhash rgprune
+PROGS = histmake damagescore pullit multimerge merge_transpose 
+PROGS += transpose convertf mergeit geno_single grabpars nickhash rgprune mkdeamin
 
 all: $(ND) $(PROGS)
 
@@ -26,6 +27,7 @@ $(NLIB):
 histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o cigsubs.o $(NLIB)
 damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o pmdsubs.o cigsubs.o mcio.o geno.o $(NLIB)
 pullit:  pullit.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o geno.o cigsubs.o $(NLIB)
+mkdeamin:  mkdeamin.o  $(NLIB)
 multimerge: multimerge.o mcio.o admutils.o egsubs.o geno.o $(NLIB)
 merge_transpose: merge_transpose.o geno.o
 transpose: transpose.o geno.o
