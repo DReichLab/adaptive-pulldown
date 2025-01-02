@@ -1,10 +1,5 @@
-#include <string.h>
-#include <unistd.h>
-#include <math.h>
-#include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
-
 #include <nicklib.h>
 #include <globals.h>
 #include <getpars.h>
@@ -18,7 +13,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1200" 
+#define WVERSION   "1300" 
 
 // printcount added
 // meandepth added
@@ -93,7 +88,7 @@ int write_unmapped = NO ;
 
 long gxread = 0, gxwrite = 0  ; 
 
-char *iubfile = NULL ;
+char *iubfile =  NULL ;
 char *samxtra = NULL ;
 char *dbfile = NULL ;
 //char *readbam = "/home/np29/bin/readbam" ;  
@@ -270,7 +265,6 @@ int stripindivs(Indiv **indivmarkers, int numindivs) ;
 
 void randomname(char **name) ; 
 char *prntfile(char *iname, char *tagstring)  ;
-int gtfile(char *bigname, char *outname, char *tagstring)  ;
 int getfalist(char **poplist, int npops, char *dbfile, char **iublist)  ;
 int checkread(READ *readpt)  ;
 int setudgtype(char *mode) ; 
@@ -342,7 +336,7 @@ int main(int argc, char **argv)
   long xlong ;
   int numreads = 1 ;
   int nfareglist  ;  
-  char *sx ;
+  char *sx, *badsx ;
   int xnumrgcats ;
   int iscram = NO ;
 
@@ -352,6 +346,7 @@ int main(int argc, char **argv)
   ofile = stdout; 
   readcommands(argc, argv) ;
 
+  if (sampname == NULL) fatalx("no sampname!\n") ;
    pthresh = &ptx ;
    if (parname == NULL) { 
     printf("version: %s\n", WVERSION) ; 
@@ -385,7 +380,7 @@ int main(int argc, char **argv)
 
    histfilename = adapthist ;
    if (histfilename == NULL) fatalx("no histfile!\n") ;
-   if (iubfile == NULL) fatalx("no fadatabase!\n") ;
+   if (iubfile == NULL) fatalx("no iubfile!\n") ;
 
    setrcstrip(striprc) ;
    udgtype = setudgtype(udgmode) ;
@@ -418,7 +413,7 @@ int main(int argc, char **argv)
   sprintf(yregname, "%d", numchrom+2) ;  
   sprintf(mtregname, "%d", 90) ;  
 
-  prntfile(parname, "paramfile") ;
+//  prntfile(parname, "paramfile") ;
 
   if (readdepthname != NULL)  openit(readdepthname, &readdfff, "w") ;
 
@@ -500,6 +495,9 @@ int main(int argc, char **argv)
    printf("maxbq: %d ", maxbq) ;
    printnl() ;
 
+   if (maxmq > mqclip) fatalx("histogram mismatch: maxmq, mqclip %d %d\n", maxmq, bqclip) ;
+   if (maxbq > bqclip) fatalx("histogram mismatch: maxbq, bqclip %d %d\n", maxbq, bqclip) ;
+
    ivzero(cest, 4) ;  
 
   nsamps = 1 ;
@@ -537,10 +535,11 @@ int main(int argc, char **argv)
     if (t<0) {
      printf("contig %s not in reference\n", sx) ;
      isbad = YES ;
+     badsx = strdup(sx) ;
     }
    }
   if (writeall == NO) isbad = NO  ;
-   if (isbad == YES) fatalx("exiting -- missing contig\n") ; 
+   if (isbad == YES) fatalx("exiting -- missing contig: %s\n", sx) ; 
   
    
   
@@ -698,6 +697,7 @@ void readcommands(int argc, char **argv)
   phandle *ph ;
   char str[5000]  ;
   char *tempname ;
+  char *tparams ;
   int n ;
 
   while ((i = getopt (argc, argv, "r:p:u:cvVs")) != -1) {
@@ -731,9 +731,15 @@ void readcommands(int argc, char **argv)
 	break;
 
       case 'r':
+        printf("zz1\n") ;
 	oldlogfilename = strdup(optarg) ;
-	break;
-
+        randomname(&tempname) ;
+        tparams = mytemp(tempname) ;
+        mkparamfile(oldlogfilename, tparams) ; 
+        parname = strdup(tparams) ;
+        printf("zz2\n") ;
+        fflush(stdout) ;
+        break ; 
 
       case '?':
 	printf ("Usage: bad params.... \n") ;
@@ -741,7 +747,6 @@ void readcommands(int argc, char **argv)
       }
   }
 
-  if (oldlogfilename != NULL) return ; 
          
    if (parname == NULL) { 
     printf("no parameters!\n") ;
@@ -789,7 +794,6 @@ void readcommands(int argc, char **argv)
    getint(ph, "ispair:", &ispair) ;
 
    getstring(ph, "histfilename:", &adapthist) ;
-   getstring(ph, "dbhetfa:", &iubfile) ;
    getstring(ph, "fadatabase:", &iubfile) ;
    getstring(ph, "readbam:", &readbam) ;
    getstring(ph, "badrgname:", &badrgname) ;
@@ -819,7 +823,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "indelaware:", &ultima) ;
    getstring(ph, "skipcontiglist:", &skipcontiglist) ;
 
-   writepars(ph) ;
+   writeparsx(ph) ;
    closepars(ph) ;
 
    printnl() ;
@@ -1336,64 +1340,6 @@ int stripindivs(Indiv **indivmarkers, int numindivs)
   }
 
   return n ;
-
-}
-int gtfile(char *bigname, char *outname, char *tagstring) 
-{
-  char line[MAXSSS+1] ;
-  char ss[MAXSTR] ; 
-  FILE *fff, *ggg ;  
-  int t, n, x=0 ; 
-
-  sprintf(ss, "##start:%s\n", tagstring) ; 
-  n = strlen(ss) ;
-
-  openit(bigname, &fff, "r") ;
-  openit(outname, &ggg, "w") ;
-
-  while (fgets(line, MAXSSS, fff) != NULL)  {
-   t = strncmp(line, ss, n) ; 
-   if (t==0) {  
-    if (x==1) { 
-     fclose(ggg) ; 
-     fclose(fff) ;
-     return 0 ;
-    }
-    sprintf(ss, "##end:%s\n", tagstring) ; 
-    n = strlen(ss) ;
-    x = 1 ; 
-    continue ;
-   }
-   if (x==1) fprintf(ggg, "%s", line) ; 
-  }
-  return -1 ;
-}
-
-
-char *prntfile(char *iname,  char *tagstring)  
-{
- char ss[MAXSTR] ;
- 
- printf("##start:%s\n", tagstring) ; 
- fflush(stdout) ; 
-
- sprintf(ss, "cat < %s ", iname) ;
- system (ss) ;
- printf("##end:%s\n", tagstring) ; 
-
-}
-
-void randomname(char **ans) 
-{
-  char name[128] ;  
-  int pid ; 
-  static int ncall ;
-
-  ++ncall ;
-  pid = getpid() ; 
-  sprintf(name, "/tmp/rrr:%d:%d", pid, ncall) ;
-
-  *ans = strdup(name) ; 
 
 }
 

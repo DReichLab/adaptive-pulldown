@@ -68,6 +68,7 @@ int isindel(char *cigar)
    if (t<0) return NO ;
    if (t==1) continue ;   
    if (t==2) return YES ; 
+   if (t==3) return YES ; 
    if (ftype > 0) return YES ;
    ftype = t ;
    ltype = t ; 

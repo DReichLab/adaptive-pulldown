@@ -506,3 +506,51 @@ dostrsub (phandle * pp)
 
 }
 
+  
+void mkparamfile(char *logfile, char *outparams) 
+{
+  FILE *fff, *fout ; 
+  char line[MAXSTR+1] ;
+  int sw = 0 ; 
+  int nline = 0 ;
+
+  openit(outparams, &fout, "w") ;
+  openit(logfile, &fff, "r") ;
+
+  while (fgets(line, MAXSTR, fff) != NULL)  {
+   if ((sw==0) && (strstr(line, "###start: params") != NULL)) { 
+    sw = 1 ; 
+    continue ; 
+   } 
+   if ((sw==1) && (strstr(line, "###end: params") != NULL)) { 
+    sw = 2 ; 
+    break ;
+   } 
+   if (sw != 1) continue ; 
+   fprintf(fout, "%s", line) ;
+   ++nline ;
+  }
+
+  fclose(fout) ;
+  fclose(fff) ;
+
+  printf("mkparamfile %d output lines\n", nline) ;
+
+}
+
+void writeparsx (phandle * pp)
+{
+  int k;
+  if (pp == NULL)
+    fatalx ("(writeparsx) phandle not open\n");
+
+  printf("###start: params\n") ;
+
+  for (k = 0; k < pp->numpars; k++) {
+    printf ("%s %s\n", pp->ppars[k], pp->pdata[k]);
+  }
+  printf("###end: params\n") ;
+  fflush(stdout) ;
+}
+
+

@@ -91,6 +91,7 @@ char *fgetstrap(char *buff, int maxlen, FILE *fff, int *ret)  ;
 char readtonl(FILE *fff) ; 
 int  filehash(char *name) ;
 char *mytemp (char *qqq) ; 
+void randomname(char **ans) ;
 int getchromlist(char **list, char *bamname) ;
 void printslurmenv ()  ; 
 int getfline(char *ss, char *fname, int maxstr) ;

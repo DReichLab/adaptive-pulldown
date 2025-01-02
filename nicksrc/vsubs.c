@@ -329,8 +329,8 @@ vlmaxmin (double *a, int n, int *pmax, int *pmin)
   double tmax, tmin;
   double lmax, lmin;
 
-  tmax = tmin = a[0];
   lmax = lmin = 0;
+  if (n>0) tmax = tmin = a[0];
   for (i = 1; i < n; i++) {
     if (a[i] > tmax) {
       tmax = a[i];
@@ -397,8 +397,8 @@ lvlmaxmin (long *a, int n, int *pmax, int *pmin)
   long tmax, tmin;
   int lmax, lmin;
 
-  tmax = tmin = a[0];
   lmax = lmin = 0;
+  if (n>0) tmax = tmin = a[0];
   for (i = 1; i < n; i++) {
     if (a[i] > tmax) {
       tmax = a[i];

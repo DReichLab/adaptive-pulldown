@@ -2100,6 +2100,21 @@ char *mytemp (char *qqq)
   return strdup(ss) ;
 }
 
+void randomname(char **ans) 
+{
+  char name[128] ;  
+  int pid ; 
+  static int ncall ;
+
+  ++ncall ;
+  pid = getpid() ; 
+  sprintf(name, "rrr:%d:%d", pid, ncall) ;
+
+  *ans = strdup(name) ; 
+
+}
+
+
 int getchromlist(char **list, char *bamname) 
 { 
  char *tname  ;

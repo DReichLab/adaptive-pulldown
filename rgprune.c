@@ -13,7 +13,7 @@
 
 #define WVERSION   "201" 
 
-// return codeds fixed
+// return codes fixed
 char *incats = NULL ; 
 char *outcats = NULL ; 
 char *bamname = NULL ; 

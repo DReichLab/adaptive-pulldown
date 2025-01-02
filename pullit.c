@@ -1,4 +1,4 @@
-#include <stdio.h>
+
 #include <string.h>
 #include <unistd.h>
 #include <math.h>
@@ -19,7 +19,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1200"   
+	#define WVERSION   "1300"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -68,6 +68,8 @@
 // majmode for chrom Y and male X
 // forwards_only
 // check on rgcats added
+// cpgmiss output 
+// pullcat added
 
 #define MAXFL  50   
 #define MAXSSS  8192
@@ -125,6 +127,7 @@ int printsymscore = YES ;
 int indelsonly = NO ;
 void printrkh() ;   
 int basewindow = 0 ;
+int pullcat = -1 ; 
 
 char **spaneltags, **spanels ; 
 int  numpanels = 0 ;
@@ -147,7 +150,7 @@ int ultima = NO ;
 int pullmode = YES ;  // for pmd
 int nghgood , nghbad ; 
 
-char *iubfile = NULL ; 
+char *iubfile = "/home/np29/tables/hetfap.dblist" ;
 char *dbfile = NULL ;
 char *samxtra = NULL ;
 char *readbam = NULL ; 
@@ -180,6 +183,7 @@ int numsnpvalids ;
 int ismale = NO  ; 
 
 long gxread = 0 ; 
+long cpgmiss = 0 ;
 
 HISTS ***bighistlist  = NULL;  
 HISTS ***bighistlistu  = NULL;  
@@ -330,7 +334,6 @@ int stripindivs(Indiv **indivmarkers, int numindivs) ;
 
 void randomname(char **name) ; 
 char *prntfile(char *iname, char *tagstring)  ;
-int gtfile(char *bigname, char *outname, char *tagstring)  ;
 int getfalist(char **poplist, int npops, char *dbfile, char **iublist)  ;
 int checkread(READ *readpt)  ;
 int setrgcat(int *rgcat, char **rglist, int numrg, char *rggroupname) ;
@@ -435,9 +438,15 @@ int main(int argc, char **argv)
 
   readcommands(argc, argv) ;
 
+  if (seed == 0) seed = filehash(parname) ; 
+  SRAND(seed) ; 
+  printf("seed: %d\n", seed) ;
+  fflush(stdout)  ;
+
+
   histfilename = adapthist ;
   if (histfilename == NULL) fatalx("no histfile!\n") ;
-  if (iubfile == NULL) fatalx("no fadatabase!\n") ;
+  if (sampname == NULL) fatalx("no sampname!\n") ;
 
   pthresh = &ptx ;
 
@@ -453,6 +462,8 @@ int main(int argc, char **argv)
   }
   setomode(&outputmode, omode) ;
   if (cpgonly) killcpg = NO ;
+
+  if (pullcat >= 0) printf("pullcat: %d\n", pullcat) ;
 
   ZALLOC(khlist, 1000, KINFO *) ; 
   for (i=0; i<1000; ++i) { 
@@ -479,16 +490,6 @@ int main(int argc, char **argv)
   cputime(0) ;
   calcmem(0) ;
 
-  if (oldlogfilename != NULL) { 
-    randomname(&outparname) ; 
-//    printf("%s :: %s\n", outparname, outthreshtable) ; 
-    t = gtfile(oldlogfilename, outparname, "paramfile") ;
-    if (t<0) fatalx("failure to make parname from oldlogfile\n") ;
-    sprintf(ss, "%s -p %s ", argv[0], outparname) ;
-    system(ss) ;
-    return 0 ;
-  }
-
   printnl() ;
   if (outputname != NULL) openit(outputname, &ofile, "w") ;
 
@@ -502,10 +503,6 @@ int main(int argc, char **argv)
   if (forwards_only) printf("forwards_only set\n") ;
   if (adapthist != NULL) adaptmode = YES ; 
 
-  if (seed == 0) seed = filehash(parname) ; 
-  SRAND(seed) ; 
-  printf("seed: %d\n", seed) ;
-
   printf("adapthresh: %10.4f\n", adaptthresh) ; 
   if (reffasta != NULL) printf("reference fasta: %s\n", reffasta) ;
 
@@ -514,7 +511,7 @@ int main(int argc, char **argv)
   sprintf(xregname, "%d", numchrom+1) ;  
   sprintf(yregname, "%d", numchrom+2) ;  
 
-  prntfile(parname, "paramfile") ;
+//  prntfile(parname, "paramfile") ;
 
   if (readdepthname != NULL)  openit(readdepthname, &readdfff, "w") ;
 
@@ -735,6 +732,8 @@ int main(int argc, char **argv)
    printf("maxbq: %d ", maxbq) ;
    printnl() ;
 
+   if (maxmq > mqclip) fatalx("histogram mismatch: maxmq, mqclip %d %d\n", maxmq, bqclip) ;
+   if (maxbq > bqclip) fatalx("histogram mismatch: maxbq, bqclip %d %d\n", maxbq, bqclip) ;
    ivzero(cest, 4) ;  
 
    printhistx(0) ;
@@ -950,6 +949,8 @@ int main(int argc, char **argv)
  if (prahist) printahist(snpmarkers, numsnps) ; 
  printzcount()  ; 
 
+ if (killcpg || cpgonly) printf(" cpgmiss: %ld\n", cpgmiss) ;
+
  printrkh() ; 
 
   printf("valid genotypes %d invalids %d , mean error probability %12.6f\n", goodg, badg, errsum/errnum) ;
@@ -957,6 +958,7 @@ int main(int argc, char **argv)
   printnl() ;
   ymem = calcmem(1)/1.0e6 ; 
   printf("##end of pullit: %12.3f seconds cpu %12.3f Mbytes in use\n", cputime(1), ymem) ;
+  fflush(stdout) ;
 
   return 0 ;
 }
@@ -1121,8 +1123,14 @@ void fixreg(int lo, int hi)
      }
 
     t = qcpg2(pos, regstring, len, ca, cb) ; 
-    if (killcpg && (t==YES)) continue ; 
-    if (cpgonly && (t==NO)) continue ; 
+    if (killcpg && (t==YES)) { 
+      ++cpgmiss ;
+      continue ; 
+     }
+    if (cpgonly && (t==NO)) { 
+      ++cpgmiss ; 
+      continue ; 
+     }
 // SNP is in effect killed  
 
     regstring[pos-1] = toupper(regstring[pos-1]) ;
@@ -1147,9 +1155,10 @@ void readcommands(int argc, char **argv)
   phandle *ph ;
   char str[5000]  ;
   char *tempname ;
+  char *tparams ;
   int n ;
 
-  while ((i = getopt (argc, argv, "r:p:cvVs")) != -1) {
+  while ((i = getopt (argc, argv, "z:r:p:s:cvV")) != -1) {
 
     switch (i)
       {
@@ -1166,19 +1175,25 @@ void readcommands(int argc, char **argv)
 	checkmode = YES ;
 	break; 
 
+      case 'z':
+	pullcat =  atoi(optarg) ; 
+	break; 
 
       case 'V':
 	verbose = YES ;
 	break; 
 
       case 's':
-	seed = seednum() ;  // random seed;  No exact replay 
+	seed = atoi(optarg) ;  // 
 	break;
 
       case 'r':
 	oldlogfilename = strdup(optarg) ;
-	break;
-
+        randomname(&tempname) ;
+        tparams = mytemp(tempname) ;
+        mkparamfile(oldlogfilename, tparams) ; 
+        parname = strdup(tparams) ;
+        break ; 
 
       case '?':
 	printf ("Usage: bad params.... \n") ;
@@ -1186,7 +1201,6 @@ void readcommands(int argc, char **argv)
       }
   }
 
-  if (oldlogfilename != NULL) return ; 
          
    if (parname == NULL) { 
     printf("no -p flag\n") ;
@@ -1260,7 +1274,6 @@ void readcommands(int argc, char **argv)
    getstring(ph, "udgmode:", &udgmode) ;  // + 1/2 -
    getstring(ph, "udgtype:", &udgmode) ;  // + 1/2 -
    getstring(ph, "dbhetfa:", &iubfile) ;
-   getstring(ph, "fadatabase:", &iubfile) ;
    getstring(ph, "readbam:", &readbam) ;
    getstring(ph, "samtools:", &samtoolspath) ;
    getstring(ph, "samtoolspath:", &samtoolspath) ;
@@ -1296,10 +1309,13 @@ void readcommands(int argc, char **argv)
    getstring(ph, "snppanels:", &snppanellistname) ;
    getstring(ph, "panellistname:", &snppanellistname) ;
    getint(ph, "forwards_only:", &forwards_only) ;
+   getint(ph, "pullcat:", &pullcat) ;
 
 
-   writepars(ph) ;
+   fflush(stdout) ;
+   writeparsx(ph) ;
    closepars(ph) ;
+   fflush(stdout) ;  
 
 }
 long setgenoblank (SNP **snpmarkers, int numsnps, int numindivs)   
@@ -1998,6 +2014,8 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
      }
 
      if (forwards_only && (readpt -> strand == 1)) ret = rckode = -17 ;
+
+     if ((pullcat>=0) && (rgcat != pullcat)) ret = -34 ;
          
      if (ret<0) { 
        writerc(readpt -> readbuff, ret) ;
@@ -2085,7 +2103,7 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
       x = countarr[tsnp][ipop][refmatch]   ;
       t2 = ranmod(x) ; 
       if (t2==0) errstack[tsnp][ipop][refmatch] = cupt -> aftrue ; 
-// standard trick to randomly pick item in list 
+// standard trick to randomlu pick item in list 
       ++rvcount[mq][refmatch] ; 
      }
     }
@@ -2232,64 +2250,6 @@ int stripindivs(Indiv **indivmarkers, int numindivs)
   return n ;
 
 }
-int gtfile(char *bigname, char *outname, char *tagstring) 
-{
-  char line[MAXSSS+1] ;
-  char ss[MAXSTR] ; 
-  FILE *fff, *ggg ;  
-  int t, n, x=0 ; 
-
-  sprintf(ss, "##start:%s\n", tagstring) ; 
-  n = strlen(ss) ;
-
-  openit(bigname, &fff, "r") ;
-  openit(outname, &ggg, "w") ;
-
-  while (fgets(line, MAXSSS, fff) != NULL)  {
-   t = strncmp(line, ss, n) ; 
-   if (t==0) {  
-    if (x==1) { 
-     fclose(ggg) ; 
-     fclose(fff) ;
-     return 0 ;
-    }
-    sprintf(ss, "##end:%s\n", tagstring) ; 
-    n = strlen(ss) ;
-    x = 1 ; 
-    continue ;
-   }
-   if (x==1) fprintf(ggg, "%s", line) ; 
-  }
-  return -1 ;
-}
-
-
-char *prntfile(char *iname,  char *tagstring)  
-{
- char ss[MAXSTR] ;
- 
- printf("##start:%s\n", tagstring) ; 
- fflush(stdout) ; 
-
- sprintf(ss, "cat < %s ", iname) ;
- system (ss) ;
- printf("##end:%s\n", tagstring) ; 
-
-}
-
-void randomname(char **ans) 
-{
-  char name[128] ;  
-  int pid ; 
-  static int ncall = 0 ;
-
-  ++ncall ;
-  pid = getpid() ; 
-  sprintf(name, "/tmp/rrr:%d:%d", pid, ncall) ;
-
-  *ans = strdup(name) ; 
-
-}
 
 
 int
@@ -2402,6 +2362,7 @@ void writerc(char *buff, int ret)
       -97, "rgstring unknown"
       -66,"Read past last position in SNP array"
       -55, "excessively long read"
+      -34, "RG cat does not match pullcat "
       -33, "No RG group but should be "
       -23, "Missing histogram"   
       -17, "Forwards_only set and reverse strand"
@@ -2813,6 +2774,7 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -97, "rgstring unknown") ;  ++x ; 
    loadkh(khlist, index, x, -66,"Read past last position in SNP array") ; ++x ; 
    loadkh(khlist, index, x, -55, "excessively long read") ;  ++x ;
+   loadkh(khlist, index, x, -34, "RG cat does not match pullcat" ) ; ++x ; 
    loadkh(khlist, index, x, -33, "No RG group but should be ") ;  ++x ;
 // defensive programming;  some kodes have 100 subtracted.  Should clean this up
    loadkh(khlist, index, x, -29, "Read aligned but unmap flag set") ;  ++x ;

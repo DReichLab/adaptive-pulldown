@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1200" 
+#define WVERSION   "1300" 
 
 // printcount added
 // meandepth added
@@ -57,6 +57,7 @@
 // mqclip 
 // deaminhistname fixed for indels
 // more careful memory allocation  
+// cpgmiss counted
 
 int ***LC, ***RC ;
 
@@ -112,7 +113,6 @@ long maxread = -1 ;
 char xregname[10], yregname[10] ;
 
 char *parname = NULL ;
-char *outparname = NULL ;
 char *oldlogfilename = NULL ; 
 
 
@@ -149,8 +149,10 @@ SNP **snpmarkers = NULL ;
 int numsnps, numindivs ; 
 int hasrggroup = YES ;
 int basewindow = 0 ;
+int readsumm = 0, readsummc = 0 ;
 
 long nreject, nindelx, nindel  ;
+long cpgmiss = 0 ;
 
 char  *genotypename = NULL ;
 char  *snpname = NULL ;
@@ -234,6 +236,7 @@ char **rgclist ;
 int *rgcats, *rgcount, rgmiss = 0  ; 
 char *refname = "Href" ;
     
+int *cat2rg, *rg2cat ; 
 
 void readcommands(int argc, char **argv) ;
 long setgenoblank (SNP **snpmarkers, int numsnps, int numindivs)   ;
@@ -249,7 +252,6 @@ int stripindivs(Indiv **indivmarkers, int numindivs) ;
 
 void randomname(char **name) ; 
 char *prntfile(char *iname, char *tagstring)  ;
-int gtfile(char *bigname, char *outname, char *tagstring)  ;
 int getfalist(char **poplist, int npops, char *dbfile, char **iublist)  ;
 int checkread(READ *readpt)  ;
 int setudgtype(char *mode) ; 
@@ -361,7 +363,7 @@ int main(int argc, char **argv)
   sprintf(xregname, "%d", numchrom+1) ;  
   sprintf(yregname, "%d", numchrom+2) ;  
 
-  prntfile(parname, "paramfile") ;
+//  prntfile(parname, "paramfile") ;
 
   if (readdepthname != NULL)  openit(readdepthname, &readdfff, "w") ;
   minlen = MAX(minlen, 2*readedge) ; 
@@ -441,7 +443,7 @@ int main(int argc, char **argv)
 
   setthreshx(pthresh) ;    
 
-  prntfile(parname, "paramfile") ;
+//  prntfile(parname, "paramfile") ;
 
   ZALLOC(rgpops, MAXRG, int) ;
 
@@ -460,24 +462,34 @@ int main(int argc, char **argv)
    makergcats(rgcatsname, bamname) ;
   }
   numrgcats = 1 ;  
+  ZALLOC(rgcount, numrgcats, int) ;
   if (rgcatsname != NULL) {  
    t = numlines(rgcatsname) ;  
    ZALLOC(rgclist, t, char *) ; 
    ZALLOC(rgcats, t, int) ;  
-   ZALLOC(rgcount, t, int) ;  
    rgmiss = 0 ;
    xx = initarray_2Ddouble(1, t, -1) ; 
    numrgc = getxxnames(&rgclist, xx, t, 1, rgcatsname) ;
    fixit(rgcats, xx[0], numrgc) ; 
+    
    free2D(&xx, 1) ; 
    ivmaxmin(rgcats, numrgc, &numrgcats, NULL) ;  
    ++numrgcats ;  
+   ZALLOC(rgcount, numrgcats, int) ;  
+   ZALLOC(cat2rg, numrgcats, int) ;  
+   ZALLOC(rg2cat, numrgc, int) ;  
    printnl() ; 
    printf("rgcats: %d\n", numrgcats) ;  
    hasrggroup = YES ;
    for (k=0; k< numrgc; ++k) { 
+    t = rgcats[k] ;
+    cat2rg[t] = k ;
+    rg2cat[k] = t ;
+   }
+   for (k=0; k< numrgc; ++k) { 
     printf("%30s %3d\n", rgclist[k], rgcats[k]) ;
    }
+
    printnl() ; 
   }
   else hasrggroup = NO ;
@@ -644,6 +656,7 @@ int main(int argc, char **argv)
   printf(" %ld", nreject) ;
   printf(" %ld", nindelx) ;
   printf(" %ld", nindel) ;
+  if (cpgonly || killcpg) printf(" cpgmiss: %ld", cpgmiss) ;
   printnl() ;
   printf("indel rate: %9.3f\n", yy) ; 
 
@@ -689,7 +702,9 @@ void fixreg(int chrom)
     if (pos >= len) continue ;
     regstring[pos-1] = '?' ;
    }
+
 }
+  
 void readcommands(int argc, char **argv) 
 
 {
@@ -697,7 +712,10 @@ void readcommands(int argc, char **argv)
   phandle *ph ;
   char str[5000]  ;
   char *tempname ;
+  char *tparams ; 
   int n ;
+  int targc; 
+  char *targv[5] ; 
 
   while ((i = getopt (argc, argv, "r:p:cvVs")) != -1) {
 
@@ -727,22 +745,23 @@ void readcommands(int argc, char **argv)
 
       case 'r':
 	oldlogfilename = strdup(optarg) ;
-	break;
-
+        randomname(&tempname) ;
+        tparams = mytemp(tempname) ;
+        mkparamfile(oldlogfilename, tparams) ; 
+        parname = strdup(tparams) ;
+        break ; 
 
       case '?':
 	printf ("Usage: bad params.... \n") ;
 	fatalx("bad params\n") ;
       }
   }
-
-  if (oldlogfilename != NULL) return ; 
          
    if (parname == NULL) { 
     printf("no parameters!\n") ;
     return ;
    }
-   printf("parameter file: %s\n", parname) ;
+   printf("##parameter file: %s\n", parname) ;
    ph = openpars(parname) ;
    dostrsub(ph) ;
 
@@ -773,11 +792,11 @@ void readcommands(int argc, char **argv)
    getint(ph, "loqual:", &loqual) ;
    getint(ph, "pair:", &ispair) ;
    getint(ph, "ispair:", &ispair) ;
+   getint(ph, "readsumm:", &readsumm) ;
 
    getdbl(ph, "pmdlo:", &pmdlo) ;
    getdbl(ph, "pmdhi:", &pmdhi) ;
 
-   getstring(ph, "dbhetfa:", &iubfile) ;
    getstring(ph, "fadatabase:", &iubfile) ;
    getstring(ph, "samxtra:", &samxtra) ;
    getstring(ph, "samtools:", &samtoolspath) ;
@@ -808,8 +827,9 @@ void readcommands(int argc, char **argv)
    getstring(ph, "cadjname:", &cadjustname) ;
    getlongstring(ph, "samxtra:", &samxtra) ;
 
-   writepars(ph) ;
+   writeparsx(ph) ;
    closepars(ph) ;
+   fflush(stdout) ;
 
 }
 
@@ -1116,9 +1136,18 @@ int countsam(int firstpos, int lastpos)
       ++xindels[0] ;
      }
 
+    if (readsummc < readsumm) {
+     printf("xread: pos: %d", readpt -> pos) ;
+     printf(" %15s ", readpt -> cigar) ;
+     printf(" %d :: %d %d", isdel, readsummc, readsumm) ;
+     printnl() ;
+     ++readsummc ;
+    }
+
+
+
      if (ultima && isdel) { 
        zret = fixindels(readpt, readptx) ; 
-//     if (isdel != oldisdel) printf("zzqqdel %s %d\n", readpt -> cigar, zret) ;
        if (zret<0) ret = readpt -> rckode = -14 ;
        readptx -> parent = readpt ;  // 
        readpt = readptx ;
@@ -1171,12 +1200,8 @@ int countsam(int firstpos, int lastpos)
        ++rgmiss ;
        continue ; 
      }
-     if (numrg < 1) x = 0 ; 
-     else { 
-      x = indxstring(rgclist, numrgc, readpt -> rgstring) ;
-      if (x<0) x = 0 ;
-      ++ rgcount[x] ; 
-     }
+     ++rgcount[t] ;
+
      bighist = bighistlist[t] ; 
      if (isdel) {
       bighist = bighistlistu[t] ;
@@ -1269,65 +1294,6 @@ int stripindivs(Indiv **indivmarkers, int numindivs)
   return n ;
 
 }
-int gtfile(char *bigname, char *outname, char *tagstring) 
-{
-  char line[MAXSSS+1] ;
-  char ss[MAXSTR] ; 
-  FILE *fff, *ggg ;  
-  int t, n, x=0 ; 
-
-  sprintf(ss, "##start:%s\n", tagstring) ; 
-  n = strlen(ss) ;
-
-  openit(bigname, &fff, "r") ;
-  openit(outname, &ggg, "w") ;
-
-  while (fgets(line, MAXSSS, fff) != NULL)  {
-   t = strncmp(line, ss, n) ; 
-   if (t==0) {  
-    if (x==1) { 
-     fclose(ggg) ; 
-     fclose(fff) ;
-     return 0 ;
-    }
-    sprintf(ss, "##end:%s\n", tagstring) ; 
-    n = strlen(ss) ;
-    x = 1 ; 
-    continue ;
-   }
-   if (x==1) fprintf(ggg, "%s", line) ; 
-  }
-  return -1 ;
-}
-
-
-char *prntfile(char *iname,  char *tagstring)  
-{
- char ss[MAXSTR] ;
- 
- printf("##start:%s\n", tagstring) ; 
- fflush(stdout) ; 
-
- sprintf(ss, "cat < %s ", iname) ;
- system (ss) ;
- printf("##end:%s\n", tagstring) ; 
-
-}
-
-void randomname(char **ans) 
-{
-  char name[128] ;  
-  int pid ; 
-  static int ncall ;
-
-  ++ncall ;
-  pid = getpid() ; 
-  sprintf(name, "/tmp/rrr:%d:%d", pid, ncall) ;
-
-  *ans = strdup(name) ; 
-
-}
-
 void clearhist(HIST *hpt) 
 {
 /**
@@ -1426,8 +1392,14 @@ void counthist (READ *readpt, HIST **bighist)
       p = readpt -> pos + k ;   
       if ((p<=0) || (p>rlen)) continue ;
       t = qcpg1(p, rstring, rlen) ; 
-      if (killcpg && (t==YES)) continue ; 
-      if (cpgonly && (t==NO)) continue ; 
+      if (killcpg && (t==YES)) { 
+       ++cpgmiss ;
+       continue ; 
+      }
+      if (cpgonly && (t==NO)) { 
+       ++cpgmiss ; 
+       continue ; 
+      }
       pp = ppp(k, readpt -> readlen) ; 
       nn = ptoax[pp] ; 
       if (nn < 0) fatalx("bad pp! %d %d\n", pp, nn) ;
@@ -1586,14 +1558,16 @@ void countbasepos  ()
     fprintf(fff, "##rggroup: ") ; 
     fprintf(fff, "%30s ", rgclist[k]) ; 
     fprintf(fff, " %3d", rgcats[k]) ; 
-    fprintf(fff, ":  %8d", rgcount[k]) ; 
+    t = rg2cat[k] ;
+    fprintf(fff, ":  %8d", rgcount[t]) ; 
     fprintf(fff, "\n") ;
    }
    for (k=0; k<numrgc; ++k) { 
     printf( "##rggroup: ") ; 
     printf( "%30s ", rgclist[k]) ; 
     printf( " %3d", rgcats[k]) ; 
-    printf( ":  %8d", rgcount[k]) ; 
+    t = rgcats[k] ;
+    printf(":  %8d", rgcount[t]) ; 
     printf( "\n") ;
    }
   }
@@ -1650,14 +1624,16 @@ void dumphist(char *fname, HIST ***bigh, int ultmode)
     fprintf(fff, "##rggroup: ") ; 
     fprintf(fff, "%30s ", rgclist[k]) ; 
     fprintf(fff, " %3d", rgcats[k]) ; 
-    fprintf(fff, ":  %8d", rgcount[k]) ; 
+    t = rgcats[k] ;
+    fprintf(fff, ":  %8d", rgcount[t]) ; 
     fprintf(fff, "\n") ;
    }
    for (k=0; k<numrgc; ++k) { 
-    printf( "##rggroup: ") ; 
+    printf( "###rggroup: ") ; 
     printf( "%30s ", rgclist[k]) ; 
     printf( " %3d", rgcats[k]) ; 
-    printf( ":  %8d", rgcount[k]) ; 
+    t = rgcats[k] ;
+    printf( ":  %8d", rgcount[t]) ; 
     printf( "\n") ;
    }
   }
@@ -1791,13 +1767,11 @@ void deaminhist(HIST **bighist, FILE *fff)
 //   if (pp==99) continue ;
    ww = deamin[x] ; 
    fprintf(fff, "%8d %3d ", strand, pp) ;
-   fprintf(fff, " %12.6f", ww[0]) ; 
-   fprintf(fff, " %12.6f", ww[1]) ; 
+   printmatwxfile(ww, 1, 2, 2, fff) ; 
    fprintf(fff, "  ") ; 
    vvm(ww, ww, dabase, 2) ; 
    vclip(ww, ww, 0, 999, 2) ;
-   fprintf(fff, " %12.6f", ww[0]) ; 
-   fprintf(fff, " %12.6f", ww[1]) ; 
+   printmatwxfile(ww, 1, 2, 2, fff) ; 
    fprintf(fff, "\n") ;
   }
  }
@@ -1997,3 +1971,4 @@ void crackx(long *bb, HIST *hpt )
  bx[3] = jx[8] ;  // GA 
 
 }
+
