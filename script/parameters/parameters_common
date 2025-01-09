@@ -14,3 +14,6 @@ fadatabase:			/n/groups/reich/matt/pipeline/static/reference/hetfap.minimal.dbli
 samtools:			samtools
 readbam:			/n/groups/reich/matt/pipeline/code/adaptive-pulldown/readbam
 rgonly:				NO
+
+mqclip:			50
+bqclip:			50
