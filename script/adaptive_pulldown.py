@@ -35,7 +35,7 @@ def create_parameters_unique(identifier, output_directory, bam_str, snp_file, sy
 		print(f'OUTPUT:\t{output_directory}', file=f)
 		print(f'ALIGNMENTFILEDIRECTORY:\t{bam_path.parent}', file=f)
 		print(f'ALIGNMENTFILENAME:\t{bam_path.name}', file=f)
-		print(f'SNPSET:\t{snp_file}', file=f)
+		print(f'SNPSET:\t{Path(snp_file).resolve()}', file=f)
 		print(f'ALIGNMENTEXTENSION:\t{extension}', file=f)
 		if snp_lists:
 			print(f'snppanellistname:\t{snp_lists}', file=f)
