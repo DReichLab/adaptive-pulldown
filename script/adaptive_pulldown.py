@@ -148,7 +148,7 @@ output: log files, histogram and geno, ind, snp files go here
 		# sleep for a short time to try to prevent this out-of-order behavior
 		sleep(10)
 		# reduce space for duplicate SNP files
-		link_identical_files(args.snp, [normal_snps, damage_restricted_snps])
+		link_identical_files(Path(args.snp).resolve(), [normal_snps, damage_restricted_snps])
 
 		# outputs for collation
 		anno_file_values = [str(x) for x in [ind, output_path.resolve(), histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem]]
