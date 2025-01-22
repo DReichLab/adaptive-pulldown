@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1300" 
+#define WVERSION   "1400" 
 
 // printcount added
 // meandepth added
@@ -57,7 +57,6 @@
 // mqclip 
 // deaminhistname fixed for indels
 // more careful memory allocation  
-// cpgmiss counted
 
 int ***LC, ***RC ;
 
@@ -100,11 +99,10 @@ char *iubfile = NULL ;
 char *dbfile = NULL ;
 char *dbbam = NULL ;
 char *samxtra = NULL ;
-//char *readbam = "/home/np29/bin/readbam" ;  
 char *readbam = NULL ; 
 char *bamname = NULL, *sampname = NULL ;
 char *readdepthname = NULL ;
-char *samtoolspath="/home/np29/o2bin/samtools" ; 
+char *samtoolspath="samtools" ; 
 char *deaminhistname = NULL ;
 FILE *deaminfile = NULL;  
 int  singlebam = YES ;
@@ -149,9 +147,9 @@ SNP **snpmarkers = NULL ;
 int numsnps, numindivs ; 
 int hasrggroup = YES ;
 int basewindow = 0 ;
-int readsumm = 0, readsummc = 0 ;
 
 long nreject, nindelx, nindel  ;
+int readsumm = 0, readsummc = 0 ;
 long cpgmiss = 0 ;
 
 char  *genotypename = NULL ;
@@ -250,8 +248,6 @@ void fixreg(int chrom) ;
 int getgt(int *aa) ;
 int stripindivs(Indiv **indivmarkers, int numindivs) ;
 
-void randomname(char **name) ; 
-char *prntfile(char *iname, char *tagstring)  ;
 int getfalist(char **poplist, int npops, char *dbfile, char **iublist)  ;
 int checkread(READ *readpt)  ;
 int setudgtype(char *mode) ; 
@@ -363,8 +359,6 @@ int main(int argc, char **argv)
   sprintf(xregname, "%d", numchrom+1) ;  
   sprintf(yregname, "%d", numchrom+2) ;  
 
-//  prntfile(parname, "paramfile") ;
-
   if (readdepthname != NULL)  openit(readdepthname, &readdfff, "w") ;
   minlen = MAX(minlen, 2*readedge) ; 
 
@@ -443,8 +437,6 @@ int main(int argc, char **argv)
 
   setthreshx(pthresh) ;    
 
-//  prntfile(parname, "paramfile") ;
-
   ZALLOC(rgpops, MAXRG, int) ;
 
   nbadrg = 0 ;
@@ -462,7 +454,6 @@ int main(int argc, char **argv)
    makergcats(rgcatsname, bamname) ;
   }
   numrgcats = 1 ;  
-  ZALLOC(rgcount, numrgcats, int) ;
   if (rgcatsname != NULL) {  
    t = numlines(rgcatsname) ;  
    ZALLOC(rgclist, t, char *) ; 
@@ -489,7 +480,6 @@ int main(int argc, char **argv)
    for (k=0; k< numrgc; ++k) { 
     printf("%30s %3d\n", rgclist[k], rgcats[k]) ;
    }
-
    printnl() ; 
   }
   else hasrggroup = NO ;
@@ -652,6 +642,7 @@ int main(int argc, char **argv)
   y0 = xindels[0] ; 
   y1 = xindels[1] ; 
   yy = y1 / (y0 + y1 + 1.0e-6) ; 
+
   printf("indel count (reject, no indel, indel)" ) ;
   printf(" %ld", nreject) ;
   printf(" %ld", nindelx) ;
@@ -659,6 +650,11 @@ int main(int argc, char **argv)
   if (cpgonly || killcpg) printf(" cpgmiss: %ld", cpgmiss) ;
   printnl() ;
   printf("indel rate: %9.3f\n", yy) ; 
+
+  ymem = calcmem(1)/1.0e6 ; 
+  printf("##end of histmake: %12.3f seconds cpu %12.3f Mbytes in use\n", cputime(1), ymem) ;
+
+  return 0 ;
 
   ymem = calcmem(1)/1.0e6 ; 
   printf("##end of histmake: %12.3f seconds cpu %12.3f Mbytes in use\n", cputime(1), ymem) ;
@@ -702,7 +698,6 @@ void fixreg(int chrom)
     if (pos >= len) continue ;
     regstring[pos-1] = '?' ;
    }
-
 }
   
 void readcommands(int argc, char **argv) 
@@ -1136,18 +1131,9 @@ int countsam(int firstpos, int lastpos)
       ++xindels[0] ;
      }
 
-    if (readsummc < readsumm) {
-     printf("xread: pos: %d", readpt -> pos) ;
-     printf(" %15s ", readpt -> cigar) ;
-     printf(" %d :: %d %d", isdel, readsummc, readsumm) ;
-     printnl() ;
-     ++readsummc ;
-    }
-
-
-
      if (ultima && isdel) { 
        zret = fixindels(readpt, readptx) ; 
+//     if (isdel != oldisdel) printf("zzqqdel %s %d\n", readpt -> cigar, zret) ;
        if (zret<0) ret = readpt -> rckode = -14 ;
        readptx -> parent = readpt ;  // 
        readpt = readptx ;
@@ -1294,6 +1280,7 @@ int stripindivs(Indiv **indivmarkers, int numindivs)
   return n ;
 
 }
+
 void clearhist(HIST *hpt) 
 {
 /**
@@ -1767,11 +1754,13 @@ void deaminhist(HIST **bighist, FILE *fff)
 //   if (pp==99) continue ;
    ww = deamin[x] ; 
    fprintf(fff, "%8d %3d ", strand, pp) ;
-   printmatwxfile(ww, 1, 2, 2, fff) ; 
+   fprintf(fff, " %12.6f", ww[0]) ; 
+   fprintf(fff, " %12.6f", ww[1]) ; 
    fprintf(fff, "  ") ; 
    vvm(ww, ww, dabase, 2) ; 
    vclip(ww, ww, 0, 999, 2) ;
-   printmatwxfile(ww, 1, 2, 2, fff) ; 
+   fprintf(fff, " %12.6f", ww[0]) ; 
+   fprintf(fff, " %12.6f", ww[1]) ; 
    fprintf(fff, "\n") ;
   }
  }
@@ -1971,4 +1960,3 @@ void crackx(long *bb, HIST *hpt )
  bx[3] = jx[8] ;  // GA 
 
 }
-

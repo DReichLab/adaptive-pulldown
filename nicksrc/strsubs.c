@@ -807,7 +807,6 @@ openit (char *name, FILE ** fff, char *type)
   if (*fff == NULL) {
     ss = strerror (errno);
     printf ("bad open %s\n", name);
-// system("lsof | fgrep np29") ;
     fatalx ("(openit) can't open file %s of type %s\n error info: %s\n", name, type,
             ss);
   }

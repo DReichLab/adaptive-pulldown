@@ -329,8 +329,8 @@ vlmaxmin (double *a, int n, int *pmax, int *pmin)
   double tmax, tmin;
   double lmax, lmin;
 
+  tmax = tmin = a[0];
   lmax = lmin = 0;
-  if (n>0) tmax = tmin = a[0];
   for (i = 1; i < n; i++) {
     if (a[i] > tmax) {
       tmax = a[i];
@@ -397,8 +397,8 @@ lvlmaxmin (long *a, int n, int *pmax, int *pmin)
   long tmax, tmin;
   int lmax, lmin;
 
+  tmax = tmin = a[0];
   lmax = lmin = 0;
-  if (n>0) tmax = tmin = a[0];
   for (i = 1; i < n; i++) {
     if (a[i] > tmax) {
       tmax = a[i];
@@ -2995,6 +2995,27 @@ printlmat (long *a, int m, int n)
 }
 
 void
+printlmatw (long *a, int m, int n, int w) 
+
+/** 
+ print a matrix n wide m rows  w to a row
+*/
+{
+  int i, j, jmod;
+  for (i = 0; i < m; i++) {
+    for (j = 0; j < n; j++) {
+      printf ( "%10ld ", a[i * n + j]);
+      jmod = (j + 1) % w;
+      if ((jmod == 0) && (j < (n - 1))) {
+        printf ( "  ...\n");
+      }
+    }
+    printf ("\n");
+  }
+}
+
+
+void
 printlmatwfile (long *a, int m, int n, int w, FILE * fff)
 
 /** 
@@ -3427,7 +3448,7 @@ int addscaldiag(double *mat, double scal, int n)
 }
  
 double log2weight(double *wt, double *a, int n) 
-// exp logs and balance so weighgts sum to 1 
+// exp logs and balance so weights sum to 1 
 {
 
  double *ww ; 

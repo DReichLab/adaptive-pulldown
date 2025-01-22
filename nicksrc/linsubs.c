@@ -84,6 +84,32 @@ mulmat (double *a, double *b, double *c, int a1, int a2, int a3)
   free (t);
 
 }
+void
+mulmatf  (double *a, double *b, double *c, int a1, int a2, int a3)
+
+/* b is a1 x a2 , c a2 x a3 so a is a1 x a3  */
+// more efficient for sparse matrices
+{
+  double *t;
+  double y ; 
+  int i, j, k;
+  ZALLOC (t, a1 * a3, double);
+
+  for (i = 0; i < a1; i++) { 
+   for (k = 0; k < a2; k++) { 
+    y = b[i * a2 + k] ; 
+    if (y==0.0) continue ;
+    for (j = 0; j < a3; j++) { 
+        t[i * a3 + j] += y * c[k * a3 + j];
+    } 
+   }} 
+
+  copyarr (t, a, a1 * a3);
+
+  free (t);
+
+}
+
 
 void
 imulmat (int *a, int *b, int *c, int a1, int a2, int a3)

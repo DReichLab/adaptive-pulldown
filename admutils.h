@@ -225,6 +225,7 @@ int gkignore(Indiv **indivmarkers, int numindivs) ;
 void checkwrite(char *fname) ;
 void testindlen(Indiv **indm, int n) ;
 void testsnplen(SNP  **snpm, int n) ;
+int getsnpvals(double *vals,  SNP **snpmarkers, int numsnps, char *vname) ; 
 
 #undef max 
 #define max(A,B)  ((A) > (B) ? (A) : (B))
