@@ -7,7 +7,7 @@
 #define MAXSTR 512
 #define MAXFF 20
 
-char *dir = "/home/np29/broaddata/tables/hg17";
+char *dir = NULL ;
 char *iname = NULL;
 char *oname = NULL;
 

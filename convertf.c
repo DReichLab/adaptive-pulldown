@@ -17,7 +17,7 @@
 #include "exclude.h"
 #include "h2d.h"
 
-#define WVERSION   "8610"
+#define WVERSION   "8620"
 /** 
  reformats files.             
  pedfile junk (6, 7 cols, ACGT added)
@@ -115,7 +115,8 @@
  indivlistname added (overrules poplistname) 
  instem, outstem added
 
- countvalall added
+ countvalidall added
+ defaultegroup added (replace ???)
 */
 
 
@@ -224,6 +225,7 @@ int newignore = YES;		// default ignore snps not in old list
 int polarcheck = NO;
 int copyalleles = NO;
 int rmcompress = YES ; 
+char *defaultegroup = NULL ;
 
 char *usesamples = NULL;
 
@@ -395,6 +397,17 @@ main (int argc, char **argv)
     if (polarindex < 0)
       fatalx ("polarid %s not found\n", polarid);
   }
+
+  for (i = 0; i < numindivs; ++i) {
+   if (defaultegroup == NULL) break ;
+   indx = indivmarkers[i];
+   t = strcmp(indx -> egroup, "???") ;
+   if (t != 0) continue ;
+   freestring(&indx -> egroup) ;
+   indx -> egroup = strdup(defaultegroup) ;
+  }
+
+
 
   if (poplistname != NULL) {
     ZALLOC (eglist, numindivs, char *);
@@ -919,6 +932,7 @@ output:        eurout
   getstring (ph, "outputmode:", &omode);
   getstring (ph, "polarize:", &polarid);
   getstring (ph, "usesamples:", &usesamples);
+  getstring (ph, "defaultegroup:", &defaultegroup);
   getint (ph, "zerodistance:", &zerodistance);
   getint (ph, "memorymap:", &memorymap);
   getint (ph, "mmap:", &memorymap);

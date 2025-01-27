@@ -477,26 +477,31 @@ void getgall(SNP *cupt, int *x, int n)
   int k, t, a ;
   unsigned char b, w ;
 
+  ivclear(x, -1, n) ;
   if (cupt -> gtypes == NULL) {          
-   ivclear(x, -1, n) ;
    return ;
   }
 
   if (!packmode) {  
    copyiarr(cupt-> gtypes, x, n) ;
-   return ;
   }
 
-  k = 0 ;
-  for (a=0; 4*a<n; ++a) {  
-   w = cupt -> pbuff[a] ;
-   for (t = 0; t < 4 ; t++)  { 
-    b = w >> 2*(3-t) ;
-    x[k] = b & 3 ;
-    ++k ; 
-    if (k>=n) break ;
+  if (packmode) {
+   k = 0 ;
+   for (a=0; 4*a<n; ++a) {  
+    w = cupt -> pbuff[a] ;
+    for (t = 0; t < 4 ; t++)  { 
+     b = w >> 2*(3-t) ;
+     x[k] = b & 3 ;
+     ++k ; 
+     if (k>=n) break ;
+    }
    }
   }
+  for (k=0; k<n; ++k) {
+   if (x[k] == 3) x[k] = -1 ;
+  }
+  return ;
 }
 
 int getgtypes(SNP *cupt, int k) 
@@ -954,7 +959,7 @@ void numvalidgtallind(int *x, SNP **snpm, int numsnps, int numind) {
    if (cupt -> ignore) continue ;
    getgall(cupt, z, numind) ;
    for (j=0; j<numind; ++j) { 
-    if (z[j] < 3) ++x[j] ;
+    if (z[j] >=0) ++x[j] ;
    }
   }
   free(z) ;
@@ -1250,8 +1255,17 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist)
  char *scolon ; 
  char **kword, **val ;
  int nn, nu ; 
+ int isempty = -1  ; 
   
-  if (dbfile == NULL) return 0 ;
+
+  for (k=0; k<npops; ++k) { 
+   if (iublist[k] == NULL) isempty = k ;
+  }
+  if (isempty<0) return 2 ;
+  if (dbfile == NULL) {
+   fatalx("no database and file %s not set\n", poplist[isempty]) ;
+  }
+
   openit(dbfile, &fff, "r") ;
 
   nn = numlines(dbfile) ;
@@ -1260,13 +1274,6 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist)
   ZALLOC(val, nn, char *) ;
 
   nu =  mkmaplist(dbfile, kword, val)  ; 
-/**
-  printf("##zz nu: %d\n", nu) ;
-  printstrings(kword, nu) ;
-  printstrings(val, nu) ;
-  printnl() ;
-*/
-  
 
   while (fgets(line, MAXSTR, fff) != NULL)  {
    nsplit = splitup(line, spt, MAXFF) ; 
@@ -1281,6 +1288,7 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist)
     freeup(spt, nsplit) ; 
     continue ;
    }
+   if (iublist[t] != NULL) continue ;
     sx = spt[2] ;
     tt = strcmp(sx, "NULL") ; 
     if (tt == 0) {  
@@ -1449,6 +1457,7 @@ int setgklist(Indiv **indm, int numindivs, char **eglist, int numeg)
   indx -> gkode = t ; // correct when t < 0  
  }
 
+ return 1 ; 
 
 }
 
@@ -1489,6 +1498,7 @@ int setgk(Indiv **indm, int numindivs, char *pname, char ***peglist, int *pnumeg
 
  }
  
+ return 1 ;
 }
 int gkignore(Indiv **indivmarkers, int numindivs)
 {
@@ -1621,5 +1631,49 @@ void testsnplen(SNP  **snpm, int n)
  }
  if (maxlen > BIGL) printf("deprecated long ID: %s\n", cuptmax -> ID) ;
 }
+
+
+int getsnpvals(double *vals,  SNP **snpmarkers, int numsnps, char *vname)
+{
+  char **names, *sx;
+  double **xx ;
+  int n, t, k ;
+  SNP *cupt ;
+  int nvalid = 0 ; 
+  int *iwork ;
+
+  n = numlines(vname) ;
+  ZALLOC(names, n, char *) ;
+  xx = initarray_2Ddouble(1, n, 0) ;
+  n = getxxnames(&names, xx, n, 1, vname) ;
+
+  vzero(vals, numsnps) ;
+  ZALLOC(iwork, numsnps, int) ;
+  
+  for (t=0; t<n; ++t) {
+   sx = names[t]  ;
+   k = snpindex(snpmarkers, numsnps, sx) ;
+// if (t<10) printf("zzv %s %d %d %9.3f\n", sx, t, k, xx[0][t])  ;  
+
+   if (k<0) { 
+    continue ;
+   }
+   vals[k] = xx[0][t] ;
+   iwork[k] = 1 ;
+  }
+  for (k=0; k<numsnps; ++k) { 
+   cupt = snpmarkers[k] ;
+   if (iwork[k] == 0) cupt -> ignore = YES ;
+   if (cupt -> ignore == NO) ++nvalid ; 
+   if (cupt -> ignore) vals[k] = 0 ; 
+  }
+
+  freeup(names, n) ;
+  free(iwork) ;
+  free2D(&xx, 1) ;
+  return nvalid ;
+}
+
+
 
 

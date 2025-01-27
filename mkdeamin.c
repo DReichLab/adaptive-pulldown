@@ -47,7 +47,6 @@ int packmode = NO ;
 // multiple groups supported
 // rgsplit added  
 // outbam added
-// samtools path
 // contamination estimate (Kay's idea) 
 // doprintc
 // doprinth removed
@@ -154,7 +153,6 @@ int ultima = NO ;
 int pullmode = YES ;  // for pmd
 int nghgood , nghbad ; 
 
-char *iubfile = "/home/np29/tables/hetfap.dblist" ;
 char *dbfile = NULL ;
 char *samxtra = NULL ;
 char *readbam = NULL ; 
@@ -175,8 +173,6 @@ int **rvcount= NULL ;  // rvcount by MQ
 char *parname = NULL ;
 char *outparname = NULL ;
 char *oldlogfilename = NULL ; 
-
-char *samtoolspath="/home/np29/o2bin/samtools" ; 
 
 char *adapthist = NULL ;
 char *rggroupname = NULL ; 
@@ -348,7 +344,6 @@ void addkhist(int kode, int val)  ;
 void addkbhist(int kode, int val)  ;
 void printkinfo(KINFO **kh, int len)  ; 
 int callsam()  ;
-void checkbam(char *samtoolspath, char *bamname) ;
 void printmem(char *str) ;
 
 double maxeprob(HISTS *hpt, int r1, int r2)  ;

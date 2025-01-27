@@ -254,6 +254,8 @@ double vn2(double a, double b) ;
 double vnorm(double *a, int n) ; 
 
 void vin(double *a, double *b, int n)  ;
+void addsdiag(double *mat, double scal, int n)  ;
+int addscaldiag(double *mat, double scal, int n)  ;
 
 int visnan(double *a, int n) ; 
 int numintmatch (int *a, int len, int val) ;
@@ -263,5 +265,8 @@ int visfinite(double *a, int n)  ;
 void squish(double *xmat, double *mat, int nrow, int oldc, int newc) ;
 int lcshift (int x, int shft) ;
 int rcshift (int x, int shft) ;
-int putbit(int *pw, int bitnum, int v) ;
-int getbit(int w, int bitnum) ; 
+int putbit (int *pw, int bitnum, int v) ;
+int getbit (int w, int bitnum) ; 
+void printmatws (double *a, int m, int n, int w, double scale) ;
+void printmats (double *a, int m, int n,  double scale) ;
+double log2weight(double *wt, double *a, int n) ;

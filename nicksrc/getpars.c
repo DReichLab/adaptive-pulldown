@@ -512,7 +512,6 @@ void mkparamfile(char *logfile, char *outparams)
   FILE *fff, *fout ; 
   char line[MAXSTR+1] ;
   int sw = 0 ; 
-  int nline = 0 ;
 
   openit(outparams, &fout, "w") ;
   openit(logfile, &fff, "r") ;
@@ -526,15 +525,11 @@ void mkparamfile(char *logfile, char *outparams)
     sw = 2 ; 
     break ;
    } 
-   if (sw != 1) continue ; 
    fprintf(fout, "%s", line) ;
-   ++nline ;
   }
 
   fclose(fout) ;
   fclose(fff) ;
-
-  printf("mkparamfile %d output lines\n", nline) ;
 
 }
 

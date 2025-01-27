@@ -390,17 +390,6 @@ void loadfilebase(char *parname)
 
 }
 
-/**
-
-A1: /groups/reich/nick/broaddata/neander/analysis1 
-Yorubaref: A1/NA18507-half-chimp.fa 
-Koreanrref: A1/SJK-chimp.fa
-Href:  A1/hs2pt.fa // href -> chimp
-Chimp: A1/panTro2.fa
-Map20:  A1/map20.allchr.fa
-Eichler = A1/eichler_safe.fa
-*/
-
 void unloadfilebase() 
 {
 
@@ -416,8 +405,7 @@ static char **fanames = NULL ;
 static char **snames = NULL, *sss ;
 char bname[256] ;
 
-///char *dir = "/nfs/eva/nickp/data/jun09" ;
-char *dir = "/groups/reich/nick/broaddata/neander/analysis1" ;
+char *dir = NULL ; 
 
 char *faname ;
 int t ;
@@ -909,7 +897,7 @@ void fixrgstring(char *rgs)
 {
   char sss[256] ;
   strcpy(sss, rgs+5) ;
-  chomp(sss) ; 
+  chomp(sss) ;
   strcpy(rgs, sss) ;
 }
 
@@ -2135,7 +2123,6 @@ int qcpg1(int pos, char *regstring, int reglen)
 
 
 int qcpg2(int pos, char *regstring, int reglen, char ca, char cb) 
-// checks CT  and GA snps only 
 { 
   int  t ;
   char  c ;
