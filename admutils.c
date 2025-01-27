@@ -477,26 +477,31 @@ void getgall(SNP *cupt, int *x, int n)
   int k, t, a ;
   unsigned char b, w ;
 
+  ivclear(x, -1, n) ;
   if (cupt -> gtypes == NULL) {          
-   ivclear(x, -1, n) ;
    return ;
   }
 
   if (!packmode) {  
    copyiarr(cupt-> gtypes, x, n) ;
-   return ;
   }
 
-  k = 0 ;
-  for (a=0; 4*a<n; ++a) {  
-   w = cupt -> pbuff[a] ;
-   for (t = 0; t < 4 ; t++)  { 
-    b = w >> 2*(3-t) ;
-    x[k] = b & 3 ;
-    ++k ; 
-    if (k>=n) break ;
+  if (packmode) {
+   k = 0 ;
+   for (a=0; 4*a<n; ++a) {  
+    w = cupt -> pbuff[a] ;
+    for (t = 0; t < 4 ; t++)  { 
+     b = w >> 2*(3-t) ;
+     x[k] = b & 3 ;
+     ++k ; 
+     if (k>=n) break ;
+    }
    }
   }
+  for (k=0; k<n; ++k) {
+   if (x[k] == 3) x[k] = -1 ;
+  }
+  return ;
 }
 
 int getgtypes(SNP *cupt, int k) 
@@ -1250,8 +1255,17 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist)
  char *scolon ; 
  char **kword, **val ;
  int nn, nu ; 
+ int isempty = -1  ; 
   
-  if (dbfile == NULL) return 0 ;
+
+  for (k=0; k<npops; ++k) { 
+   if (iublist[k] == NULL) isempty = k ;
+  }
+  if (isempty<0) return 2 ;
+  if (dbfile == NULL) {
+   fatalx("no database and file %s not set\n", poplist[isempty]) ;
+  }
+
   openit(dbfile, &fff, "r") ;
 
   nn = numlines(dbfile) ;
@@ -1260,13 +1274,6 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist)
   ZALLOC(val, nn, char *) ;
 
   nu =  mkmaplist(dbfile, kword, val)  ; 
-/**
-  printf("##zz nu: %d\n", nu) ;
-  printstrings(kword, nu) ;
-  printstrings(val, nu) ;
-  printnl() ;
-*/
-  
 
   while (fgets(line, MAXSTR, fff) != NULL)  {
    nsplit = splitup(line, spt, MAXFF) ; 
@@ -1281,6 +1288,7 @@ int getfalist(char **poplist, int npops, char *dbfile, char **iublist)
     freeup(spt, nsplit) ; 
     continue ;
    }
+   if (iublist[t] != NULL) continue ;
     sx = spt[2] ;
     tt = strcmp(sx, "NULL") ; 
     if (tt == 0) {  

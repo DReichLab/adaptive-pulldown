@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1400" 
+#define WVERSION   "1500" 
 
 // printcount added
 // meandepth added
@@ -232,6 +232,7 @@ int numrgcats = 1, numrgc = 0 ;
 int rgnone = 0 ;
 char **rgclist ; 
 int *rgcats, *rgcount, rgmiss = 0  ; 
+
 char *refname = "Href" ;
     
 int *cat2rg, *rg2cat ; 
@@ -303,7 +304,10 @@ int main(int argc, char **argv)
 
   ofile = stdout; 
   packmode = YES ;
+  ref[0] = polyref[0] = NULL ; 
   readcommands(argc, argv) ;
+
+  if (polyref[0] != NULL) polymask = YES ;
 
    if (parname == NULL) { 
     printf("version: %s\n", WVERSION) ; 
@@ -316,7 +320,6 @@ int main(int argc, char **argv)
   printnl() ;
 
   if (histfilename == NULL) fatalx("no histfile!\n") ;
-  if (iubfile == NULL) fatalx("no iubfile!\n") ;
   printf("histfilename: %s\n", histfilename) ;
 
   hd1 = MIN(mqclip+1, hd1) ;
@@ -341,7 +344,7 @@ int main(int argc, char **argv)
 
   readdepthname = NULL ;
 
-  printf("makehist: version: %s\n", WVERSION) ; 
+  printf("histmake: version: %s\n", WVERSION) ; 
   if (cpgonly) killcpg = NO ;
   if (outputname != NULL) openit(outputname, &ofile, "w") ;
 
@@ -396,10 +399,7 @@ int main(int argc, char **argv)
 
    getfalist(&refname, 1, iubfile, ref) ;  // ref[0] is now reference fasta ;  
    printf("reference: %s\n", ref[0]) ; 
-   if (usechimp) {
-    getfalist(&chimpname, 1, iubfile, chimpref) ;  // ref[0] is now reference fasta ;  
-    printf("chimpseq: %s\n", chimpref[0]) ; 
-   }
+
    if (polymask) {
     getfalist(&polyname, 1, iubfile, polyref) ;  // ref[0] is now reference fasta ;  
     printf("polymask: %s\n", polyref[0]) ; 
@@ -764,6 +764,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "cramname:", &bamname) ;  
    getstring(ph, "sampname:", &sampname) ;  
    getstring(ph, "refname:", &refname) ;  
+   getstring(ph, "referencefile:", &ref[0]) ;  
    getint(ph, "minchrom:", &minchrom) ;
    getint(ph, "maxchrom:", &maxchrom) ;
    getint(ph, "chrom:", &xchrom) ;
@@ -801,7 +802,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "readdepthname:", &readdepthname) ;
    getstring(ph, "ref:", &reffasta) ;  
    getstring(ph, "polyname:", &polyname) ;
-   getint(ph, "usechimp:", &usechimp) ;
+   getstring(ph, "polymaskfile:", &polyref[0]) ;
    getstring(ph, "histfilename:", &histfilename) ;
    getstring(ph, "deaminhistname:", &deaminhistname) ;
    getstring(ph, "deaminhist:", &deaminhistname) ;
@@ -987,13 +988,6 @@ void loadreg(char *reg)
    readfa1(faname, &regstring, &reglen) ;
    printf("+++ reg %s loaded;  length %d\n", rreg, reglen) ;
    if (reglen <= 0) fatalx(" %s fails to load\n", rreg) ;
-
-   if (usechimp) {
-    faname = chimpref[0] ;
-    readfa1(faname, &chimpstring, &chimplen) ;
-    printf("+++ chimp %s loaded;  length %d\n", rreg, chimplen) ;
-    if (chimplen <= 0) fatalx(" %s fails to load\n", rreg) ;
-   }
 
    if (polymask) {
     faname = polyref[0] ;

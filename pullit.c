@@ -19,7 +19,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1400"   
+#define WVERSION   "1550"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -69,6 +69,8 @@
 // forwards_only
 // check on rgcats added
 // pullcat added
+// referencefilename added
+// outstem added
 
 #define MAXFL  50   
 #define MAXSSS  8192
@@ -131,6 +133,7 @@ int basewindow = 0 ;
 char **spaneltags, **spanels ; 
 int  numpanels = 0 ;
 char *snppanellistname = NULL ;
+char *outstem = NULL ; 
 
 char *tempfilename = NULL ;
 int deletetemp = YES ; 
@@ -438,7 +441,7 @@ int main(int argc, char **argv)
 
   histfilename = adapthist ;
   if (histfilename == NULL) fatalx("no histfile!\n") ;
-  if (iubfile == NULL) fatalx("no fadatabase!\n") ;
+  if (outstem != NULL) setoutfiles(&indoutfilename, &snpoutfilename, &genooutfilename, outstem) ;
 
   pthresh = &ptx ;
 
@@ -510,7 +513,7 @@ int main(int argc, char **argv)
   printf("seed: %d\n", seed) ;
 
   printf("adapthresh: %10.4f\n", adaptthresh) ; 
-  if (reffasta != NULL) printf("reference fasta: %s\n", reffasta) ;
+  if (reffasta != NULL) ref[0] = strdup(reffasta) ;
 
   if (numchrom<0) numchrom = 22 ;  
   if (numchrom != 22)  printf("numchrom: %d\n", numchrom) ;
@@ -612,22 +615,9 @@ int main(int argc, char **argv)
   printf("numsnps: %d  numindivs:  %d\n", numsnps, numindivs) ;
   fflush(stdout) ;
 
-  if (reffasta != NULL) {   
-   ref[0] = strdup(reffasta) ;
-  }
-  else {
-   getfalist(&refname, 1, iubfile, ref) ;  // ref[0] is now reference fasta ;  
-   reffasta = strdup(ref[0]) ;
-  }
+  getfalist(&refname, 1, iubfile, ref) ;  // ref[0] is now reference fasta ;  
 
- printf("reference: %s\n", ref[0]) ; 
-
-/**
-   if (polymask) {
-    getfalist(&polyname, 1, iubfile, polyref) ;  // ref[0] is now reference fasta ;  
-    printf("polymask: %s\n", polyref[0]) ; 
-   }
-*/
+  printf("reference: %s\n", ref[0]) ; 
 
   if (poplistname == NULL) poplistname = strdup(indivname) ;
 
@@ -1131,17 +1121,6 @@ void fixreg(int lo, int hi)
     regstring[pos-1] = toupper(regstring[pos-1]) ;
    }
 
-/**
-   if (polymask) { 
-    for (k=0; k<reglen; ++k) {  
-     t = 2  ;
-     if (polystring[k] == '1') t = 1 ; 
-     if (polystring[k] == '0') t = 0 ; 
-     if ((t==1) && (islower(regstring[k])))  regstring[k] = '?' ; 
-    }
-   }  
-*/
-
 }
 
 
@@ -1253,6 +1232,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "usedamage:", &usedamage) ;
    getint(ph, "deletetemp:", &deletetemp) ;
    getstring(ph, "tempfilename:", &tempfilename) ;
+   getstring(ph, "outstem:", &outstem) ;
 
    getint(ph, "mustcover:", &mustcover) ; // read must cover some SNP
    getint(ph, "undersample:", &undersample) ; // cadj 
@@ -1277,7 +1257,8 @@ void readcommands(int argc, char **argv)
    getstring(ph, "samtoolspath:", &samtoolspath) ;
    getstring(ph, "badrgname:", &badrgname) ;
    getstring(ph, "readdepthname:", &readdepthname) ;
-   getstring(ph, "ref:", &reffasta) ;  
+   getstring(ph, "ref:", &reffasta) ;   // upwards compatible
+   getstring(ph, "referencefile:", &ref[0]) ;  
 
    getint(ph, "lomap:", &lomap) ;
    getint(ph, "loqual:", &loqual) ;
@@ -1290,7 +1271,6 @@ void readcommands(int argc, char **argv)
    getstring(ph, "rgcatsname:", &rgcatsname) ;
    getlongstring(ph, "samxtra:", &samxtra) ;
    getint(ph, "readedge:", &readedge) ;
-// getint(ph, "polymask:", &polymask) ;
    getint(ph, "rgsplit:", &rgsplit) ;
    getint(ph, "printz:", &printz) ;
    getstring(ph, "outbam:", &outbam) ;
@@ -1506,16 +1486,6 @@ void loadreg(char *reg)
    if (majx) printf("chromosome %s: majmode set\n", regname) ;  
 
 
-/**
-   if (polymask) {
-    faname = polyref[0] ;
-    readfa1(faname, &polystring, &polylen) ;
-    printf("+++ polymask %s loaded;  length %d\n", rreg, polylen) ;
-    if (polylen <= 0) fatalx(" %s fails to load\n", rreg) ;
-    reglen = MIN(reglen, polylen) ;
-   }
-*/
-
    free(rreg) ;
 
 }
@@ -1566,7 +1536,9 @@ int callsam()
 
  fprintf(stderr, "popen %s\n", sss) ;
  samstream = popen(sss, "r") ;
-// fprintf(stderr, "%s\n", "popen return\n") ;
+ fprintf(stderr, "%s\n", "popen return\n") ; fflush(stderr) ; 
+
+ 
  
  return n ;
 }

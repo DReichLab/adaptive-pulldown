@@ -13,7 +13,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1400" 
+#define WVERSION   "1500" 
 
 // printcount added
 // meandepth added
@@ -160,9 +160,6 @@ char *regname = NULL ;
 char **iublist ;
 char *regstring = NULL ; 
 int reglen ;
-char *chimpstring  = NULL; 
-int  chimplen ;
-
 
 char *rstring ; 
 
@@ -183,7 +180,6 @@ char *fasta ;
 char *histfilename = NULL ;
 char histf2[MAXSTR] ;
 char *ref[1] ;  // ref seq name
-char *chimpref[1] ;  // chimp seq name
 
 char *polyref[1] ;  // poly seq name
 char *polystring  = NULL; 
@@ -307,7 +303,6 @@ int main(int argc, char **argv)
   int pos, isnp, jsnp, gval ;
   SNP *cupt ;
   Indiv *indx ;
-  char *chimpname = "Chimp" ;
   char *polyname = "polymask" ;
 
   int numvind, nignore, numrisks = 1 ;
@@ -341,7 +336,11 @@ int main(int argc, char **argv)
   calcmem(0) ;
 
   ofile = stdout; 
+
+  ref[0] = polyref[0] = NULL ; 
   readcommands(argc, argv) ;
+
+  if (polyref[0] != NULL) polymask = YES ;
 
    pthresh = &ptx ;
    if (parname == NULL) { 
@@ -376,7 +375,6 @@ int main(int argc, char **argv)
 
    histfilename = adapthist ;
    if (histfilename == NULL) fatalx("no histfile!\n") ;
-   if (iubfile == NULL) fatalx("no iubfile!\n") ;
 
    setrcstrip(striprc) ;
    udgtype = setudgtype(udgmode) ;
@@ -507,10 +505,6 @@ int main(int argc, char **argv)
    getfalist(&refname, 1, iubfile, ref) ;  // ref[0] is now reference fasta ;  
    printf("reference: %s\n", ref[0]) ; 
    if (reffasta == NULL) reffasta = strdup(ref[0]) ; 
-   if (usechimp) {
-    getfalist(&chimpname, 1, iubfile, chimpref) ;  
-    printf("chimpseq: %s\n", chimpref[0]) ; 
-   }
    if (polymask) {
     getfalist(&polyname, 1, iubfile, polyref) ;  
     printf("polymask: %s\n", polyref[0]) ; 
@@ -755,6 +749,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "pullitcram:", &outbam) ;  
    getstring(ph, "sampname:", &sampname) ;  
    getstring(ph, "refname:", &refname) ;  
+   getstring(ph, "referencefile:", &ref[0]) ;  
    getint(ph, "minchrom:", &minchrom) ;
    getint(ph, "maxchrom:", &maxchrom) ;
    getint(ph, "chrom:", &xchrom) ;
@@ -789,7 +784,6 @@ void readcommands(int argc, char **argv)
    getstring(ph, "badrgname:", &badrgname) ;
    getstring(ph, "readdepthname:", &readdepthname) ;
    getstring(ph, "ref:", &reffasta) ;  
-   getint(ph, "usechimp:", &usechimp) ;
    getint(ph, "pmdoff:", &pmdoff) ;  // offset to reduce qual by   for example 30 if bam has manu qual = 60
 
    getstring(ph, "udgmode:", &udgmode) ;
@@ -802,6 +796,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "killcpg:", &killcpg) ;
    getint(ph, "cpgonly:", &cpgonly) ;
    getint(ph, "polymask:", &polymask) ;
+   getstring(ph, "polymaskfile:", &polyref[0]) ;
    getint(ph, "rgsplit:", &rgsplit) ;
    getint(ph, "writeall:", &writeall) ;
 
@@ -975,7 +970,6 @@ void loadreg(char *reg)
 
    freestring(&regname) ; 
    freestring(&regstring) ; 
-   freestring(&chimpstring) ; 
  
    regname = strdup(rreg) ;
    faname = ref[0] ;
@@ -984,13 +978,6 @@ void loadreg(char *reg)
    printf("+++ reg %s loaded;  length %d\n", rreg, reglen) ;
    if (reglen <= 0) fatalx(" %s fails to load\n", rreg) ;
    
-
-   if (usechimp) {
-    faname = chimpref[0] ;
-    readfa1(faname, &chimpstring, &chimplen) ;
-    printf("+++ chimp %s loaded;  length %d\n", rreg, chimplen) ;
-    if (chimplen <= 0) fatalx(" %s fails to load\n", rreg) ;
-   }
 
    if (polymask) {
     faname = polyref[0] ;
@@ -1510,11 +1497,6 @@ void writerc(char *buff, int ret, double pmdscore)
      }
 
      striprcds(buff) ; 
-
-     if (ncall < -1) {
-      printf("zzwt2 %s\n", buff) ;
-      fflush(stdout) ;
-     }
 
      if (fabs(pmdscore) < 910) { 
 //    fprintf(samout, "%s\tRC:Z:%d\tDS:Z:%.3f\n", buff, ret, pmdscore) ;
