@@ -1,7 +1,5 @@
-+++	parameters_unique
++++	parameters_from_python
 defstring:			adaptive
-threshtable:		/n/groups/reich/matt/pipeline/static/reference/defaultthresh
-histfilename:		OUTPUT/GENETICID.hist
 usechimp:			NO
 polymask:			YES
 printthreshtable:	NO
@@ -10,10 +8,22 @@ maxlen:				150
 doprintc:			NO
 doprinth:			NO
 seed:				20230816
-fadatabase:			/n/groups/reich/matt/pipeline/static/reference/hetfap.minimal.dblist
 samtools:			samtools
-readbam:			/n/groups/reich/matt/pipeline/code/adaptive-pulldown/readbam
 rgonly:				NO
 
 mqclip:			50
 bqclip:			50
+
+pmdadapt:			YES
+posbasestats:		YES
+udgmode:			nick22
+writeall:			YES
+write_unmapped:		YES
+tempfilename:		temp_damagescore
+
+maxchrom:		24
+snpname:		SNPSET
+outputformat:	transpose_packed
+printsymscore:	NO
+printahist:		NO
+majmode:		NO

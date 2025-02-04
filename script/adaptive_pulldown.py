@@ -1,4 +1,5 @@
 import argparse
+from collections import OrderedDict
 import re
 from pathlib import Path
 import shutil
@@ -18,30 +19,58 @@ def index_bam(samtools, bam_path):
 	# otherwise index the bam
 	else:
 		subprocess.run([samtools, 'index', bam_path], check=True)
+		
+def check_for_file(paths):
+	for path in paths:
+		if path is not None and not Path(path).is_file():
+			raise FileNotFoundError(path)
 
 # put all parameters files in the same location, so include works 
 def copy_parameters_to_working(parameters_directory):
-	for filename in ['parameters_common', 'parameters_histmake', 'parameters_damagescore', 'parameters_pullit_common', 'parameters_pullit_normal', 'parameters_pullit_damagerestricted']:
+	for filename in ['parameters_common', 'parameters_histmake', 'parameters_damagescore', 'parameters_pullit_normal', 'parameters_pullit_damagerestricted']:
 		try:
 			shutil.copyfile(str(Path(parameters_directory) / filename), filename) 
 		except FileExistsError:
 			pass
 
-PARAMETERS_UNIQUE = 'parameters_unique'
-def create_parameters_unique(identifier, output_directory, bam_str, snp_file, sym_threshold, read_groups_file, snp_lists, extension):
-	bam_path = Path(bam_str)
-	with open(PARAMETERS_UNIQUE, 'w') as f:
-		print(f'GENETICID:\t{identifier}', file=f)
-		print(f'OUTPUT:\t{output_directory}', file=f)
-		print(f'ALIGNMENTFILEDIRECTORY:\t{bam_path.parent}', file=f)
-		print(f'ALIGNMENTFILENAME:\t{bam_path.name}', file=f)
-		print(f'SNPSET:\t{Path(snp_file).resolve()}', file=f)
-		print(f'ALIGNMENTEXTENSION:\t{extension}', file=f)
-		if snp_lists:
-			print(f'snppanellistname:\t{snp_lists}', file=f)
-		print(f'adaptthresh:\t{sym_threshold}', file=f)
-		if read_groups_file is not None:
-			print(f'rgcats:\t{read_groups_file}', file=f)
+PARAMETERS_FROM_PYTHON = 'parameters_from_python'
+def create_parameters_from_python(identifier, output_directory, read_groups_file, args):
+	bam_path = Path(args.bam).resolve()
+	# args.bam, args.snp, args.sym_threshold, args.snp_lists, args.extension, args.damage_score_bam_available
+	parameters = OrderedDict()
+	parameters['GENETICID'] = identifier
+	parameters['OUTPUT'] = output_directory
+	parameters['ALIGNMENTFILEDIRECTORY'] = bam_path.parent
+	parameters['ALIGNMENTFILENAME'] = bam_path.name
+	parameters['bamname'] = 'ALIGNMENTFILEDIRECTORY/ALIGNMENTFILENAME'
+	parameters['SNPSET'] =  Path(args.snp).resolve()
+	parameters['ALIGNMENTEXTENSION'] = args.extension
+	parameters['referencefile'] = Path(args.ref).resolve()
+	parameters['polymaskfile'] = Path(args.polymask).resolve()
+	
+	parameters['histfilename'] = 'OUTPUT/GENETICID.hist'
+	
+	if args.snp_lists:
+		parameters['snppanellistname'] = Path(args.snp_lists).resolve()
+	parameters['adaptthresh'] = args.sym_threshold
+	if read_groups_file is not None:
+		parameters['rgcats'] = read_groups_file
+		
+	if not args.damage_score_bam_available:
+		parameters['pullitbam'] = 'GENETICID.ALIGNMENTEXTENSION'
+	parameters['readbam'] = args.readbam
+	
+	with open(PARAMETERS_FROM_PYTHON, 'w') as f:
+		for label, value in parameters.items():
+			print(f'{label}:\t{value}', file=f)
+
+	return parameters
+
+def parameters_substitutions(parameters, s):
+	for label, value in parameters.items():
+		if label in s:
+			s = s.replace(label, value)
+	return s
 
 def create_individual_file(output_filename, individual_name, sex, group_id):
 	with open(output_filename, 'w') as f:
@@ -59,7 +88,7 @@ if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="""Run histmake, damagescore, and pullit for a bam file. 
 This uses 3 directories
 executable (exe): The histmake, damagescore, and pullit binaries are here
-working: Temporary files are created here: parameters, initial ind. Each pulldown should have its own working directory because the parameters_unique file is included. 
+working: Temporary files are created here: parameters, initial ind. Each pulldown should have its own working directory because the parameters_from_python file is included. 
 output: log files, histogram and geno, ind, snp files go here
  """)
 
@@ -73,12 +102,16 @@ output: log files, histogram and geno, ind, snp files go here
 	parser.add_argument('--extension', default='bam', choices=['bam', 'cram'], help='Format of damage score output alignment file.')
 	parser.add_argument('--exe', help=f"path to directory containing executables", default=Path(__file__).resolve().parent.parent)
 	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/twist_plus.v6.snp')
-	parser.add_argument('--snp_lists', help="Two column file containing SNP panel names in the first column and SNP files in the second column. These files should be subsets of the SNP file for pulldown. Coverage is computed for these SNP sets in addition to the main set.", default='/n/groups/reich/matt/pipeline/static/snp_subsets_for_coverage')
+	parser.add_argument('--snp_lists', help="Two column file containing SNP panel names in the first column and SNP files in the second column. These files should be subsets of the SNP file for pulldown. Coverage is computed for these SNP sets in addition to the main set.") # default='/n/groups/reich/matt/pipeline/static/snp_subsets_for_coverage')
 	parser.add_argument('-p', '--parameters', help="directory containing parameter files", default=(Path(__file__).resolve().parent/'parameters'))
 	#parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
 	parser.add_argument('-t', '--sym_threshold', type=float, default=0.02, help="This is the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
 	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is 0-indexed integer for read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 	parser.add_argument('--samtools', default='samtools', help="path to samtools executable for indexing bams")
+	parser.add_argument('--readbam', default=Path(__file__).resolve().parent.parent / 'readbam', help="path to readbam utility")
+	
+	parser.add_argument('-r', '--ref', default='/n/groups/reich/matt/pipeline/static/hs37d5.fa', help="reference genome")
+	parser.add_argument('--polymask', default='/n/groups/reich/matt/pipeline/static/reference/1Kpoly.fa', help="polymask to mask out genome positions with known variation")
 
 	parser.add_argument('--damage_score_bam_available', action='store_true', help='Damage score bam and histogram are available, so skip histmake and damagescore')
 	parser.add_argument('--skip_pullit', action='store_true', help='run histmake and damagescore only and skip pullit')
@@ -96,8 +129,8 @@ output: log files, histogram and geno, ind, snp files go here
 		with open(args.ind_file) as f:
 			ind, sex, group_id = f.readline().strip().split(maxsplit=2)
 
-	if not os.path.isfile(args.bam):
-		raise FileNotFoundError(f"source bam, {args.bam}, not found!")
+	check_for_file([args.bam, args.snp, args.snp_lists, args.ref, args.polymask])
+	
 	index_bam(args.samtools, args.bam)
 
 	if args.bam_pulldown_dir:
@@ -117,7 +150,7 @@ output: log files, histogram and geno, ind, snp files go here
 		if read_group_categories(args.bam, read_groups_file) == 0:
 			read_groups_file = None
 
-	create_parameters_unique(ind, pulldown_output_dir, args.bam, args.snp, args.sym_threshold, read_groups_file, args.snp_lists, args.extension)
+	parameters = create_parameters_from_python(ind, pulldown_output_dir, read_groups_file, args)
 	# normal
 	create_individual_file(f'{ind}.ind', ind, sex, group_id)
 	# damage restricted
@@ -151,5 +184,8 @@ output: log files, histogram and geno, ind, snp files go here
 		link_identical_files(Path(args.snp).resolve(), [normal_snps, damage_restricted_snps])
 
 		# outputs for collation
-		anno_file_values = [str(x) for x in [ind, output_path.resolve(), histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem]]
+		histmake_filename = parameters_substitutions(parameters, parameters['histfilename'])
+		pullitbam_filename = parameters_substitutions(parameters, parameters['pullitbam'])
+		parameters_substitutions
+		anno_file_values = [str(x) for x in [ind, output_path.resolve(), histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem, histmake_filename, pullitbam_filename]]
 		print('\t'.join(anno_file_values))

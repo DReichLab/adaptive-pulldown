@@ -1,11 +1,4 @@
 +++ parameters_common
-sampname:					GENETICID
-pmdscore:					YES
-pmdadapt:					YES
-posbasestats:				YES
-bamname:					ALIGNMENTFILEDIRECTORY/ALIGNMENTFILENAME
-outbam:						GENETICID.ALIGNMENTEXTENSION
-udgmode:					nick22
-writeall:					YES
-write_unmapped:				YES
-tempfilename:				temp_damagescore
+sampname:			GENETICID
+pmdscore:			YES
+outbam:				GENETICID.ALIGNMENTEXTENSION
