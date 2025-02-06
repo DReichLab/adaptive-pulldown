@@ -6,8 +6,9 @@ if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="Post process adaptive pulldown WDL output to generate multimerge-friendly paths")
 
 	parser.add_argument('files', nargs='*', help='WDL stdout with ID, path, logs, and (geno, ind, snp) files')
-	parser.add_argument('--hist', action='store_true', help='histogram file from histmake that can be used to ')
-	parser.add_argument('--damage_scored_bam', action='store_true', help='path to bam/cram with damage score')
+	parser.add_argument('-s', '--stem', action='store_true', help='output path to normal and damage-restricted stems')
+	parser.add_argument('--hist', action='store_true', help='output histogram file path from histmake that can be used to compute damage')
+	parser.add_argument('-d', '--damage_scored_bam', action='store_true', help='output path to bam/cram with damage score')
 
 	args = parser.parse_args()
 
@@ -17,7 +18,7 @@ if __name__ == "__main__":
 				fields = re.split('\t|\n', line)
 				genetic_id = fields[0]
 				pulldown_directory = Path(fields[1])
-				if not args.hist and not args.damage_scored_bam:
+				if args.stem:
 					print(pulldown_directory / genetic_id)
 					print(pulldown_directory / (genetic_id + '_d') )
 				
