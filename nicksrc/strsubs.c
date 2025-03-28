@@ -2115,6 +2115,7 @@ void randomname(char **ans)
 
 
 int getchromlist(char **list, char *bamname) 
+// obsolete 
 { 
  char *tname  ;
  char sss[MAXSTR] ;  
@@ -2155,6 +2156,26 @@ int getchromlist(char **list, char *bamname)
   }
   ridfile(tname) ;
   return n ;
+}
+
+int getreglist (char ***preglist, char *bamname) 
+{
+   char ss[1024] ; 
+   int n ; 
+   char *tempname ; 
+   
+   tempname = mytemp("getreg") ; 
+   sprintf(ss, 
+    "samtools view -H %s | fgrep @SQ | fgrep SN: | cut -f 2 | sed -e \"s/SN://\"  > %s", 
+     bamname, tempname) ; 
+    system(ss) ;
+    n = numlines(tempname) ; 
+    ZALLOC(*preglist, n, char *) ; 
+    n = getlist(tempname, *preglist) ; 
+    unlink(tempname) ; 
+
+   return n ;
+
 }
 
 

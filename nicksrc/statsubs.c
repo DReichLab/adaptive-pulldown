@@ -1613,6 +1613,7 @@ twtail (double twstat)
 
 
   ++ncall;
+  if (!isfinite(twstat)) fatalx("(twtail) bad twstat\n") ; 
 
   gettw (twstat, &tail, &dens);
 /**
@@ -1732,6 +1733,7 @@ dotwcalc (double *lambda, int m, double *ptw, double *pzn, double *pzvar,
   vst (evals, lambda, y, m);
   top = (double) (m * (m + 2));
   bot = asum2 (evals, m) - (double) m;
+  if (bot <= 0) return -1 ; 
   zn = top / bot;		// see appendix to eigenpaper  NJP
   y = evals[0] * zn;
   tw = twnorm (y, tm, zn);

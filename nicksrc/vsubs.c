@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include <limits.h>
 #include <math.h>
+#include <time.h>
 #include "strsubs.h"
 #include "vsubs.h"
 
@@ -1633,6 +1634,18 @@ fixitl (long *a, double *b, int n)
   for (i = 0; i < n; i++) {
     a[i] = lrint (b[i]);
   }
+}
+
+int 
+findbin(double val, double *cuts, int ncuts) 
+{
+  
+ if (ncuts == 0) return -1 ;
+ if (val<cuts[0]) return -1 ; 
+
+ return findflastle(cuts, ncuts, val) ;
+
+
 }
 
 
@@ -3275,6 +3288,23 @@ findflastgt(double *a, int n, double val)
 }
 
   
+
+int 
+findflastle(double *a, int n, double val) 
+// should scan backwards really
+{
+
+ int k, last ; 
+ double y ; 
+
+ last = -1 ; 
+ for (k=0; k<n; ++k) { 
+  y =  val - a[k] ; ; 
+  if (y>=0) last = k ; 
+ }
+ return last ;
+}
+
 int nips2bytes(int nips)   
 {
 /** 
@@ -3469,4 +3499,29 @@ double log2weight(double *wt, double *a, int n)
 
 }
  
+
+
+double timeofday (int mode) 
+{
+// returns in millisecs
+  static double ttt=0 ; 
+  int ret ; 
+  struct timespec tjunk, *timept ; 
+  double y1, y2, y ;
+  
+  timept = &tjunk ;
+  ret = clock_gettime (CLOCK_MONOTONIC, &tjunk) ;
+
+  y1 = (double) timept -> tv_sec ; 
+  y2 = (double) timept -> tv_nsec ; 
+  y1 *= 1000 ; 
+  y2 /= 1.0e6 ;
+  y = y1  + y2 ; 
+  if (mode==0) { 
+   ttt = y ; 
+   return ttt ; 
+  }
+  y -= ttt ; 
+  return y ; 
+}
 

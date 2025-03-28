@@ -41,7 +41,6 @@ mergeit: mergeit.o mcio.o admutils.o egsubs.o h2d.o exclude.o geno.o
 mtcount:  mtcount.o popsubs.o admutils.o faidx.o razf.o
 rgprune:  rgprune.o $(NLIB)
 
-
 clean:
 	$(MAKE) -C $(ND) clean
 	rm -f *.o 

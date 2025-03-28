@@ -13,7 +13,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1500" 
+#define WVERSION   "1600" 
 
 // printcount added
 // meandepth added
@@ -106,6 +106,7 @@ int maxreglist = 10000 ;
 int printrd = NO ;
 
 char *parname = NULL ;
+char *xtag = NULL ;
 char *outparname = NULL ;
 char *oldlogfilename = NULL ; 
 
@@ -287,7 +288,6 @@ void long2hists(HISTS *hpt, long *a, int ncols)  ;
 void hists2long(HISTS *hpt, long *a)  ; 
 int rgnum(long *dd, int n) ;
 void writerc(char *buff, int ret, double pmdscore)  ;
-int getreglist(char **reglist, int maxreg, char *bamname)  ;
 void  printrgc(char **rgclist, int *rgcats, long *rgcount, int numrg) ; 
 int getfareglist(char **fareglist, char *fname) ;
 void striprcds(char *buff) ;
@@ -428,7 +428,7 @@ int main(int argc, char **argv)
 
    ZALLOC(reglist, maxreglist, char *) ;   
    ZALLOC(fareglist, maxreglist, char *) ;   
-   nreglist = getreglist(reglist, maxreglist, bamname) ;
+   nreglist = getreglist(&reglist, bamname) ;
    printf("reglist:\n") ; printstringsw(reglist, nreglist, 12, 5) ;
 
    ZALLOC(regprocessed, nreglist, int) ;
@@ -686,13 +686,17 @@ void readcommands(int argc, char **argv)
   char *tparams ;
   int n ;
 
-  while ((i = getopt (argc, argv, "r:p:u:cvVs")) != -1) {
+  while ((i = getopt (argc, argv, "r:p:t:u:cvVs")) != -1) {
 
     switch (i)
       {
 
       case 'p':
 	parname = strdup(optarg) ;
+	break;
+
+      case 't':
+	xtag = strdup(optarg) ;
 	break;
 
       case 'v':
@@ -739,14 +743,15 @@ void readcommands(int argc, char **argv)
    printf("##parameter file: %s\n", parname) ;
    ph = openpars(parname) ;
    dostrsub(ph) ;
+   fixpars(ph, xtag) ;
 
    getstring(ph, "bamname:", &bamname) ;  
    getstring(ph, "cramname:", &bamname) ;  
-   getstring(ph, "outbam:", &outbam) ;  
    getstring(ph, "newbam:", &outbam) ;  
    getstring(ph, "outcram:", &outbam) ;  
    getstring(ph, "pullitbam:", &outbam) ;  
    getstring(ph, "pullitcram:", &outbam) ;  
+   getstring(ph, "pullitfile:", &outbam) ;  
    getstring(ph, "sampname:", &sampname) ;  
    getstring(ph, "refname:", &refname) ;  
    getstring(ph, "referencefile:", &ref[0]) ;  
@@ -1783,28 +1788,6 @@ int rgnum(long *dd, int n)
   return (int) dd[n-1] ;
 
 } 
-
-
-int getreglist(char **reglist, int maxreg, char *bamname) 
-{
-  char ss[MAXSTR] ; 
-  char *outfile ; 
-  int nregs, t ;
-
-  sprintf(ss , "%s idxstats %s", samtoolspath, bamname) ; 
-  printf("## %s\n", ss) ; 
-  outfile = runcmd(ss) ;  
-  nregs = numlines(outfile) ; 
-  if (nregs > maxreg) fatalx ("(getreglist) too many chromosomes %d\n", nregs) ;
-  nregs = getlist(outfile, reglist) ; 
-  t = strcmp("*", reglist[nregs-1]) ; 
-  if (t==0) --nregs ; 
-  ridfile(outfile) ;
-
-  return nregs ; 
-  
-
-}
 
 void  printrgc(char **rgclist, int *rgcats, long *rgcount, int numrg) 
 {

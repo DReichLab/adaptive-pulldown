@@ -19,7 +19,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1550"   
+#define WVERSION   "1600"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -171,6 +171,7 @@ int ***zcount= NULL ;
 int **rvcount= NULL ;  // rvcount by MQ
 
 char *parname = NULL ;
+char *xtag = NULL ;
 char *outparname = NULL ;
 char *oldlogfilename = NULL ; 
 
@@ -513,7 +514,13 @@ int main(int argc, char **argv)
   printf("seed: %d\n", seed) ;
 
   printf("adapthresh: %10.4f\n", adaptthresh) ; 
+
   if (reffasta != NULL) ref[0] = strdup(reffasta) ;
+  if (reffasta == NULL) reffasta = strdup(ref[0]) ; 
+  if (reffasta == NULL) fatalx("no reference fasta set!\n") ;
+  printf("reference: %s\n", reffasta) ; 
+
+
 
   if (numchrom<0) numchrom = 22 ;  
   if (numchrom != 22)  printf("numchrom: %d\n", numchrom) ;
@@ -1134,13 +1141,17 @@ void readcommands(int argc, char **argv)
   char *tparams ;
   int n ;
 
-  while ((i = getopt (argc, argv, "z:r:p:s:cvV")) != -1) {
+  while ((i = getopt (argc, argv, "z:r:t:p:s:cvV")) != -1) {
 
     switch (i)
       {
 
       case 'p':
 	parname = strdup(optarg) ;
+	break;
+
+      case 't':
+	xtag = strdup(optarg) ;
 	break;
 
       case 'v':
@@ -1185,6 +1196,7 @@ void readcommands(int argc, char **argv)
    printf("##parameter file: %s\n", parname) ;
    ph = openpars(parname) ;
    dostrsub(ph) ;
+   fixpars(ph, xtag) ;
 
    getstring(ph, "snpname:", &snpname) ;
    getstring(ph, "indivname:", &indivname) ;
@@ -1198,9 +1210,9 @@ void readcommands(int argc, char **argv)
    getstring(ph, "probtypeoutname:", &proboutfilename) ;
    getstring(ph, "outputformat:", &omode) ;  
  
-   getstring(ph, "newbam:", &bamname) ;  
    getstring(ph, "pullitbam:", &bamname) ;  
    getstring(ph, "pullitcram:", &bamname) ;  
+   getstring(ph, "pullitfile:", &bamname) ;  
    if (bamname == NULL) getstring(ph, "bamname:", &bamname) ;  
    if (bamname == NULL) getstring(ph, "cramname:", &bamname) ;  
    getstring(ph, "sampname:", &sampname) ;  
@@ -1274,6 +1286,8 @@ void readcommands(int argc, char **argv)
    getint(ph, "rgsplit:", &rgsplit) ;
    getint(ph, "printz:", &printz) ;
    getstring(ph, "outbam:", &outbam) ;
+   getstring(ph, "pullitoutfile:", &outbam) ;
+   getstring(ph, "pullitoutbam:", &outbam) ;
    getint(ph, "onlygoodout:", &onlygoodout) ;
    getint(ph, "contaminationestimate:", &contaminationestimate) ;
    getint(ph, "readkodehist:", &readkodehist) ;

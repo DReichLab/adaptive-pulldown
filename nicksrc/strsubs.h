@@ -93,6 +93,7 @@ int  filehash(char *name) ;
 char *mytemp (char *qqq) ; 
 void randomname(char **ans) ;
 int getchromlist(char **list, char *bamname) ;
+int getreglist (char ***preglist, char *bamname)  ;
 void printslurmenv ()  ; 
 int getfline(char *ss, char *fname, int maxstr) ;
 long copyfs(char *infile, FILE *fff)  ;

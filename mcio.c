@@ -1219,7 +1219,7 @@ readindpeddata (Indiv ** indivmarkers, char *fname)
 
   if (nok == 0) {
     printf ("all individuals set ignore.  Likely input problem (col 6)\n");
-    printf ("resetting all individual...\n");
+    printf ("resetting all individuals...\n");
     for (i = 0; i < num; i++) {
       indx = indivmarkers[i];
       indx->ignore = NO;
@@ -1829,7 +1829,7 @@ rmsnps (SNP ** snpm, int numsnps, char *deletesnpoutname)
       freecupt (&cupt);
       continue;
     }
-    snpm[x] = snpm[i];
+    snpm[x] = snpm[i]; // cheap ; just pointer juggling
     ++x;
   }
 
@@ -6259,7 +6259,7 @@ snps_hash(SNP ** snpm, int numsnps){
  * but each row is a sample
  */
 void
-outpack_transpose (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
+outpack_transpose (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int xnumsnps,
 	 int numind)
 {
   int num, g;
@@ -6269,6 +6269,10 @@ outpack_transpose (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsn
   unsigned char *buff;
   int fdes, ret;
   char *packit;
+  int numsnps ; 
+
+
+  numsnps = rmsnps(snpm, xnumsnps, NULL) ;
 
   int ihash = individuals_hash(indiv, numind);
   int shash = snps_hash(snpm, numsnps);

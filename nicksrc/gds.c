@@ -465,13 +465,16 @@ void
 genmultgauss (double *rvec, int num, int n, double *covar)
 // rvec contains num mvg variates.  Mean 0
 {
-  double *cf;
+  double *cf, *ww;
   ZALLOC (cf, n * n, double);
-  cholesky (cf, covar, n);
+  ZALLOC (ww, n * n, double);
+  copyarr(covar, ww, n*n) ;
+  cholesky (cf, ww, n);
   transpose (cf, cf, n, n);
   gaussa (rvec, num * n);
   mulmat (rvec, rvec, cf, num, n, n);
   free (cf);
+  free (ww);
 }
 
 double

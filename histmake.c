@@ -19,7 +19,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1500" 
+#define WVERSION   "1600" 
 
 // printcount added
 // meandepth added
@@ -111,6 +111,7 @@ long maxread = -1 ;
 char xregname[10], yregname[10] ;
 
 char *parname = NULL ;
+char *xtag = NULL ;
 char *oldlogfilename = NULL ; 
 
 
@@ -712,7 +713,7 @@ void readcommands(int argc, char **argv)
   int targc; 
   char *targv[5] ; 
 
-  while ((i = getopt (argc, argv, "r:p:cvVs")) != -1) {
+  while ((i = getopt (argc, argv, "r:p:t:cvVs")) != -1) {
 
     switch (i)
       {
@@ -720,6 +721,11 @@ void readcommands(int argc, char **argv)
       case 'p':
 	parname = strdup(optarg) ;
 	break;
+
+      case 't':
+	xtag = strdup(optarg) ;
+	break;
+
 
       case 'v':
 	printf("version: %s\n", WVERSION) ; 
@@ -759,6 +765,7 @@ void readcommands(int argc, char **argv)
    printf("##parameter file: %s\n", parname) ;
    ph = openpars(parname) ;
    dostrsub(ph) ;
+   fixpars(ph, xtag) ;
 
    getstring(ph, "bamname:", &bamname) ;  
    getstring(ph, "cramname:", &bamname) ;  
