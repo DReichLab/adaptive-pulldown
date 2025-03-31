@@ -5,6 +5,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <libgen.h>
 
 #include <nicklib.h>
 #include <globals.h>
@@ -19,7 +20,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1600" 
+#define WVERSION   "1630" 
 
 // printcount added
 // meandepth added
@@ -57,6 +58,7 @@
 // mqclip 
 // deaminhistname fixed for indels
 // more careful memory allocation  
+// processdups added
 
 int ***LC, ***RC ;
 
@@ -118,6 +120,8 @@ char *oldlogfilename = NULL ;
 int rgonly = NO ; // yes prints rg group and quits
 int usepmdscore = NO ; // on read.  Just effects readbam
 int flatbase = NO ;
+
+int processdups = NO ;
 
 double pmdlo = -999 ;
 double pmdhi = 999 ;
@@ -766,6 +770,7 @@ void readcommands(int argc, char **argv)
    ph = openpars(parname) ;
    dostrsub(ph) ;
    fixpars(ph, xtag) ;
+   fixpars(ph, basename(argv[0])) ;
 
    getstring(ph, "bamname:", &bamname) ;  
    getstring(ph, "cramname:", &bamname) ;  
@@ -796,6 +801,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "pair:", &ispair) ;
    getint(ph, "ispair:", &ispair) ;
    getint(ph, "readsumm:", &readsumm) ;
+   getint(ph, "processdups:", &processdups) ;
 
    getdbl(ph, "pmdlo:", &pmdlo) ;
    getdbl(ph, "pmdhi:", &pmdhi) ;
@@ -1218,7 +1224,7 @@ int checkread(READ *readpt)
   char c ;
   double ypmd ;
 
-  if (readpt -> isdup)  return -7 ;
+  if ((processdups == NO) &&(readpt -> isdup))  return -7 ;
   if ((ipop = readpt -> ipop) <0) return -9 ;
 
   if (readpt -> mapq < pthresh -> lomapthresh) return -3 ;

@@ -5,6 +5,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <libgen.h>
 
 #include <nicklib.h>
 #include <globals.h>
@@ -19,7 +20,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1600"   
+#define WVERSION   "1630"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -147,6 +148,7 @@ char *cadjustname = NULL ;
 int undersample = YES ;  // only relevant if cadjname active 
 
 int ultima = NO ;
+int processdups = NO ;
 
 
 int pullmode = YES ;  // for pmd
@@ -213,6 +215,8 @@ double pontus_pi = 0.001 ;
 
 double pmdlo = -999 ;
 double pmdhi = 999 ;
+
+long dupcount = 0; 
 
 double errsum = 0, errnum = 1.0e-8 ; 
 
@@ -456,6 +460,7 @@ int main(int argc, char **argv)
    pmdhi =  1000 ;
    printf("pmdscore not used!\n") ;
   }
+  printf("processdups: %d\n", processdups) ;
   setomode(&outputmode, omode) ;
   if (pullcat >= 0) printf("pullcat: %d\n", pullcat) ;
 
@@ -951,6 +956,8 @@ int main(int argc, char **argv)
  printzcount()  ; 
 
  printrkh() ; 
+ if (processdups) printf("processdups set!\n") ;
+ printf("dupcount: %ld\n", dupcount) ;
 
   printf("valid genotypes %d invalids %d , mean error probability %12.6f\n", goodg, badg, errsum/errnum) ;
 
@@ -1197,6 +1204,7 @@ void readcommands(int argc, char **argv)
    ph = openpars(parname) ;
    dostrsub(ph) ;
    fixpars(ph, xtag) ;
+   fixpars(ph, basename(argv[0])) ;
 
    getstring(ph, "snpname:", &snpname) ;
    getstring(ph, "indivname:", &indivname) ;
@@ -1243,6 +1251,8 @@ void readcommands(int argc, char **argv)
    getint(ph, "printahist:", &prahist) ;
    getint(ph, "usedamage:", &usedamage) ;
    getint(ph, "deletetemp:", &deletetemp) ;
+   getint(ph, "processdups:", &processdups) ;
+
    getstring(ph, "tempfilename:", &tempfilename) ;
    getstring(ph, "outstem:", &outstem) ;
 
@@ -1929,6 +1939,10 @@ int countsam(int ***countarr, double *** errstack, int *postable, int firstsnp, 
      if (ret == -98) break ;
 
      ++gxread ;
+     if (readpt -> isdup) {
+      ++ dupcount ; 
+      if (processdups == NO) ret = readpt -> rckode = -7 ; 
+     }
 
 
      isdel = isindel(readpt -> cigar) ;
@@ -2401,7 +2415,7 @@ void writerc(char *buff, int ret)
       -10, "Read length too long" 
       -9, "Read length too short" 
       -8, "RG group not in list or points to empty histogram"
-      -7, "Duplicate read"
+      -7, "Duplicate read "
       -6, "No damage score and usedamage: YES"
       -5, "No pulldown SNP covered by read"
       -4, "PMD score out of range"
@@ -2409,7 +2423,6 @@ void writerc(char *buff, int ret)
       -1, "Cigar string => indels"
       -2, "Bad read length" 
       1, "Read OK" 
-      2, "Duplicate read bui keepdup set" 
 */
 
      if (ret > -400) addkhist(ret, 1) ;
@@ -2699,7 +2712,7 @@ void clearkh(KINFO *kpt)
  -109    Can't determine population from RG string
  -66     read past last position in snp array 
  -11     Cigar string => indels 
- -7      Dup read
+ -7      Duplicate read
  -5      No pulldown SNP covered by read
  -4      pmdscore out of range
  -3      MQ out of range
@@ -2817,7 +2830,7 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -10, "Read length too long" ) ; ++x ; 
    loadkh(khlist, index, x, -9,  "Read length too short" ) ; ++x ; 
    loadkh(khlist, index, x, -8,  "RG group not in RG list") ; ++x ; 
-   loadkh(khlist, index, x, -7,  "Duplicate read") ; ++x ; 
+   loadkh(khlist, index, x, -7,  "Duplicate read ") ; ++x ; 
    loadkh(khlist, index, x, -6,  "MQ hi: out of range") ; ++x ; 
    loadkh(khlist, index, x, -5,  "No pulldown SNP covered by read") ; ++x ; 
    loadkh(khlist, index, x, -4,  "PMD score out of range") ; ++x ; 
@@ -2841,7 +2854,7 @@ int checkread(READ *readpt)
   char c ;
 
 
-  if (readpt -> isdup)  return -7 ;
+  if ((processdups == NO) && (readpt -> isdup))  return -7 ;
   if ((ipop = readpt -> ipop) <0) return -109 ;
   if (forwards_only && (readpt -> strand == 1)) return -17 ;
 

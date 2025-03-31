@@ -1,5 +1,7 @@
 #include <sys/stat.h>
 #include <fcntl.h>
+#include <libgen.h>
+
 #include <nicklib.h>
 #include <globals.h>
 #include <getpars.h>
@@ -13,7 +15,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1600" 
+#define WVERSION   "1630" 
 
 // printcount added
 // meandepth added
@@ -113,6 +115,7 @@ char *oldlogfilename = NULL ;
 
 int rgonly = NO ; // yes prints rg group and quits
 int keepdup = YES ;
+int processdups  = NO  ;
 
 int pmdoff = 0 ;
 double pontus_p = 0.3 ; 
@@ -356,6 +359,7 @@ int main(int argc, char **argv)
     scoremt = NO ;
     write_unmapped = NO ;
    }
+   if (processdups) keepdup = YES ;
 
    if (outbam == NULL) { 
     fatalx("*** No output bam or cram specified.  This is now compulsory\n") ;
@@ -744,6 +748,7 @@ void readcommands(int argc, char **argv)
    ph = openpars(parname) ;
    dostrsub(ph) ;
    fixpars(ph, xtag) ;
+   fixpars(ph, basename(argv[0])) ;
 
    getstring(ph, "bamname:", &bamname) ;  
    getstring(ph, "cramname:", &bamname) ;  
@@ -777,6 +782,8 @@ void readcommands(int argc, char **argv)
    getint(ph, "debug:", &debug) ;
    getint(ph, "write_unmapped:", &write_unmapped) ;
    getint(ph, "keepdup:", &keepdup) ;
+   getint(ph, "keepdups:", &keepdup) ;
+   getint(ph, "processdups:", &processdups) ;
 
    getint(ph, "lomap:", &lomap) ;
    getint(ph, "loqual:", &loqual) ;
@@ -1525,7 +1532,7 @@ int checkread(READ *readpt)
   t = readpt -> flag & 0x4 ; 
   if (t != 0) return -29 ; 
   if (readpt -> rckode == -14)  return readpt -> rckode ;
-  if (readpt -> isdup) return -7 ;
+  if ((processdups == NO) && (readpt -> isdup))  return -7 ;
   if ((ipop = readpt -> ipop) <0) return -109 ;
 
   if (readpt -> mapq < pthresh -> lomapthresh) return -3 ;
@@ -1600,7 +1607,7 @@ void addkhist(int kode, int val)
    loadkh(khlist, index, x, -10, "Read length too long" ) ; ++x ; 
    loadkh(khlist, index, x, -9,  "Read length too short" ) ; ++x ; 
    loadkh(khlist, index, x, -8,  "RG group points to empty histogram") ; ++x ; 
-   loadkh(khlist, index, x, -7,  "Duplicate read") ; ++x ; 
+   loadkh(khlist, index, x, -7,  "Duplicate read and processdups = NO") ; ++x ; 
    loadkh(khlist, index, x, -6,  "RG group not in RG list") ; ++x ; 
    loadkh(khlist, index, x, -5,  "No pulldown SNP covered by read") ; ++x ; 
    loadkh(khlist, index, x, -4,  "PMD score out of range") ; ++x ; 
