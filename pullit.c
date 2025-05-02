@@ -20,7 +20,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1630"   
+#define WVERSION   "1632"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -1464,6 +1464,11 @@ int grabreference(char *reg, int pos, int len, char *refstring)
     loadreg(reg) ; 
    }
    lenx = MIN(len, reglen-pos+1) ; 
+   if (lenx <= 0) { 
+    cclear(refstring, '?', len) ; 
+    refstring[len] = CNULL ;
+    return -1 ;
+   }
    if (lenx>999) fatalx("bad length\n") ;
    strncpy(sss, regstring + pos-1, lenx) ;
    for (k=0; k<len-lenx; ++k) { 

@@ -1240,7 +1240,7 @@ int getreadfnorg(READ *readpt, FILE *fff)
    readpt -> isize  = atoi(xpt[8]) ;
    len = readpt -> readlen = strlen(readpt -> seq) ;
 
-   grabreference(reg, pos, len, readpt -> refseq) ;
+   if (grabreference(reg, pos, len, readpt -> refseq) < 0) return -22;
 
    readpt -> numposdiff = calcnumposdiff(readpt) ;
 
@@ -1397,7 +1397,7 @@ int getreadf(READ *readpt, FILE *fff)
    }
 
 
-   grabreference(reg, pos, len, readpt -> refseq) ;
+   if (grabreference(reg, pos, len, readpt -> refseq) < 0) return -22 ;
 
    readpt -> numposdiff = calcnumposdiff(readpt) ;
 

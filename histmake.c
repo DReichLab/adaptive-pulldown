@@ -20,7 +20,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1630" 
+#define WVERSION   "1632" 
 
 // printcount added
 // meandepth added
@@ -962,6 +962,7 @@ int grabreference(char *reg, int pos, int len, char *refstring)
 
    char sss[1000] ;
    int t, k, lenx ;
+       
 
    t = 1 ;
    if (regname != NULL) t = strcmpreg(reg, regname) ;
@@ -971,6 +972,13 @@ int grabreference(char *reg, int pos, int len, char *refstring)
    }
    lenx = MIN(len, reglen-pos+1) ; 
    if (lenx>999) fatalx("bad length\n") ;
+   if (lenx <= 0) { 
+    cclear(refstring, '?', len) ; 
+    refstring[len] = CNULL ;
+    return -1 ;
+   }
+// last char is regstring + pos -1 + lenx -1 
+   if ((pos + lenx -2) > (reglen -1)) return -1 ; 
    strncpy(sss, regstring + pos-1, lenx) ;
    for (k=0; k<len-lenx; ++k) { 
     sss[k+lenx] ='?' ;
@@ -1448,6 +1456,7 @@ void csq(long *xa, long *xb)
   floatitl(zz, xa, 4) ;
   floatitl(zz+4, xb, 4) ;
   ychi = conchi(zz, 2, 4) ;
+  if (ychi < -99) return ; 
   ytail = rtlchsq(1*3, ychi) ; 
   printf("chisq: %9.3f p-value: %12.6f\n", ychi, ytail) ;
 

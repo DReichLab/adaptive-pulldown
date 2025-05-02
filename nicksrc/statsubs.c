@@ -442,8 +442,10 @@ conchi (double *a, int m, int n)
 	  tot += a[k];
 	}
     }
-  if (tot < 0.001)
-    fatalx ("(conchi) no data\n");
+  if (tot < 0.001) {
+    printf ("(conchi) no data\n");
+    return -999 ;
+  }
   for (i = 0; i < m; i++)
     {
       for (j = 0; j < n; j++)
@@ -454,7 +456,8 @@ conchi (double *a, int m, int n)
 	    {
 	      printf ("bad conchi\n");
 	      printmat (a, m, n);
-	      fatalx ("(conchi) zero row or column sum\n");
+	      printf ("(conchi) zero row or column sum\n");
+              return -888 ;
 	    }
 	  y = a[k] - ee;
 	  chsq += (y * y) / ee;
@@ -3644,4 +3647,56 @@ void msd(double *mean, double *sd, double *a, int n)
  free(ww) ;
 }
 
+
+double emlogmax(double *wt, double *mat, double *p, int neq, int nv, int niter) 
+{
+/** 
+ Max \sum_k wt(k)*log \sum_j p(j) mat(i, j)  
+ Break if log likehood increases by < .0001 
+ Newton iteration possible
+*/ 
+
+ 
+  double *pp, *gam, *wk, *vv, ybase, ylike, ylast, z, y1, y2 ; 
+  int iter, k ; 
+
+  ZALLOC(pp, nv, double) ;
+  ZALLOC(gam, nv, double) ;
+  ZALLOC(wk, nv, double) ;
+
+  vclear(pp, 1, nv) ; bal1(pp, nv) ; 
+  ybase = 0.0 ; 
+  ylast = -1.0e20 ;
+
+  for (iter = 1; iter <= niter; ++iter) { // iter = 0 just to set base
+   vzero(gam, nv) ; 
+   ylike = 0 ; 
+   for (k=0; k<neq; ++k) { 
+    vv = mat + k*nv ;
+    vvt(wk, pp, vv, nv) ;
+    z = bal1(wk, nv) ; 
+    vst(wk, wk, wt[k], nv) ;
+    vvp(gam, gam, wk, nv) ;
+    y1 = wt[k] * log(z*(double) nv) ;
+    ylike += y1 ;
+//  if (iter==1) printf("zz2 %d %9.3f\n", k, y1) ;  
+   }
+
+    bal1(gam, nv) ; 
+    copyarr(gam, pp, nv) ; 
+    ylike -= ybase ;
+    printf("iter: %4d ", iter) ;
+    printf("score: %12.6f ", ylike) ; printmat(pp, 1, nv) ;
+    if (ylike < ylast + .0001) break ; 
+    ylast = ylike ; 
+
+  }
+  copyarr(pp, p, nv) ;
+  free(pp) ; 
+  free(wk) ; 
+  free(gam) ; 
+ 
+  return ylike ; 
+}
+   
    

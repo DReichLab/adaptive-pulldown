@@ -15,7 +15,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1630" 
+#define WVERSION   "1632" 
 
 // printcount added
 // meandepth added

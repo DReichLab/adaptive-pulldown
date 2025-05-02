@@ -143,6 +143,7 @@ double poissmeanx (double mean) ;
 void balancemat(double *gam, double *pp, int n)  ;
 double foldfun(double lo, double hi, double val) ;
 double ess(double *wt, int n)  ;
+double emlogmax(double *wt, double *mat, double *p, int neq, int nv, int niter) ;
 
 #ifndef CORRDEF
 typedef struct {
