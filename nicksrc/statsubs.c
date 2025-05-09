@@ -178,6 +178,8 @@ medchi (int *cls, int len, int *n0, int *n1, double *xtail)
   int i, m0, m1, n, m;
   double arr[4], y, ys, p, q, d;
   *n0 = *n1 = 0;
+
+  *xtail = 0,0 ;
   for (i = 0; i < len; i++)
     {
       if (cls[i] > 1)
@@ -216,6 +218,8 @@ medchi (int *cls, int len, int *n0, int *n1, double *xtail)
   arr[3] = (double) (*n1 - m1);
 
   y = conchi (arr, 2, 2);
+  if (y<0.0) return -1 ;
+  
   ys = sqrt (y + EPS2);
   q = ntail (ys);
 
@@ -345,8 +349,10 @@ conchiv (double *a, int m, int n)
 	  tot += a[k];
 	}
     }
-  if (tot < 0.001)
-    fatalx ("(conchiv) no data\n");
+  if (tot < 0.001) {
+    printf ("(conchiv) no data\n");
+    return -777 ;
+  }
   for (i = 0; i < m; i++)
     {
       for (j = 0; j < n; j++)
@@ -357,7 +363,8 @@ conchiv (double *a, int m, int n)
 	    {
 	      printf ("bad conchi\n");
 	      printmat (a, m, n);
-	      fatalx ("(conchiv) zero row or column sum\n");
+	      printf ("(conchiv) zero row or column sum\n");
+              return -666 ;
 	    }
 	  y = a[k] - ee;
 	  printf ("conchiv: %4d %4d ", i, j);
@@ -406,7 +413,8 @@ z2x2 (double *a)
 	    {
 	      printf ("bad conchi\n");
 	      printmat (a, m, n);
-	      fatalx ("(conchi) zero row or column sum\n");
+	      printf ("(conchi) zero row or column sum\n");
+              return -555 ;
 	    }
 	  y = a[k] - ee;
 	  if (k == 0) dev00 = y;
