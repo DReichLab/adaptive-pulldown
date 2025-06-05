@@ -1,0 +1,113 @@
+import argparse
+import re
+import subprocess
+from pathlib import Path
+
+DEAMINATION_STACK_REGEX = re.compile(r'## deamination probabilities for file \S+ histogram (?P<stack_number>\d+)\s+')
+DEAMINATION_REGEX = re.compile(r'^\s*(?P<strand>\d)\s+(?P<position>-?\d+)\s+(?P<naive_c_t>[\.\d]+)\s+(?P<naive_g_a>[\.\d]+)\s+(?P<adjusted_c_t>[\.\d]+)\s+(?P<adjusted_g_a>[\.\d]+)')
+
+
+READ_GROUPS_REGEX = re.compile(r'##rggroup:\s+(?P<read_group_id>\S+)\s+(?P<stack_number>\d+):\s+(?P<read_count>\d+)')
+UDG_REGEX = re.compile(r'##\s+histogram\s+(?P<stack_number>\d+)\s+:\s+(?P<library_type>\w+):(?P<udg>\w+)')
+
+class StackProperties():
+	def __init__(self, stack_number):
+		self.stack_number = int(stack_number)
+		self.read_groups = []
+		self.read_groups_read_count = []
+		self.library_type = None
+		self.udg = None
+	
+	def add_read_group(self, read_group, read_count):
+		self.read_groups.append(read_group)
+		self.read_groups_read_count.append(int(read_count))
+		
+	def reads(self):
+		return sum(self.read_groups_read_count)
+
+def histmake_stacks(histogram_file):
+	summary = {}
+	with open(histogram_file) as f:
+		for match in re.finditer(READ_GROUPS_REGEX, f.read()):
+			stack_number = match.group('stack_number')
+			if stack_number not in summary:
+				summary[stack_number] = StackProperties(stack_number)
+			histogram = summary[stack_number]
+			histogram.add_read_group(match.group('read_group_id'), match.group('read_count'))
+		f.seek(0)
+		for match in re.finditer(UDG_REGEX, f.read()):
+			histogram = summary[match.group('stack_number')]
+			histogram.library_type = match.group("library_type")
+			histogram.udg = match.group("udg")
+	return summary
+
+def parse_mkdeamin(s, summary):
+	damage_types = ['ct5_1', 'ct5_2', 'ga3_1', 'ga3_2', 'ct3_1', 'ct3_2']
+	damage_values = {d: [] for d in damage_types}
+	
+	lines = s.splitlines()
+	index = 0
+	weights = []
+	while(index < len(lines) ):
+		line = lines[index]
+		match = re.match(DEAMINATION_STACK_REGEX, line)
+		if match:
+			stack_number = match.group('stack_number')
+			weights.append(summary[stack_number].reads())
+		match = re.match(DEAMINATION_REGEX, line)
+		if match:
+			strand = int(match.group('strand'))
+			position = int(match.group('position'))
+			if strand == 0:
+				if position == 1:
+					damage_values['ct5_1'].append(float(match.group('naive_c_t')))
+				elif position == 2:
+					damage_values['ct5_2'].append(float(match.group('naive_c_t')))
+				elif position == -1:
+					damage_values['ga3_1'].append(float(match.group('naive_g_a')))
+					damage_values['ct3_1'].append(float(match.group('naive_c_t')))
+				elif position == -2:
+					damage_values['ga3_2'].append(float(match.group('naive_g_a')))
+					damage_values['ct3_2'].append(float(match.group('naive_c_t')))
+		index += 1
+	
+	length = len(damage_values['ct5_1'])
+	averages = {}
+	for d in damage_types:
+		if len(damage_values[d]) != length:
+			raise ValueError('length mismatch')
+		damage_sum = 0
+		for weight, value in zip(weights, damage_values[d]):
+			damage_sum += weight * value
+		averages[d] = damage_sum / sum(weights)
+	return averages
+
+if __name__ == "__main__":
+	parser = argparse.ArgumentParser(description="Wrapper of Nick's mkdeamin utility to estimate damage 5' C->T, 3' G->A, 3' C->T. This averages across read groups and ignores reverse strands")
+
+	parser.add_argument('--dir', help="directory containing mkdeamin", default=Path(__file__).resolve().parent.parent) # executable is up one level
+	parser.add_argument('hist', nargs='+', help='histmake output from which to compute damage')
+	parser.add_argument('--digits', type=int, default=3)
+	parser.add_argument('-d', '--damage', action='store_true', help='display C->T and G->A damage at read ends')
+	parser.add_argument('-r', '--read_group', action='store_true', help='analyze read groups for library type (single v. double stranded) and UDG treatment')
+
+	args = parser.parse_args()
+
+	mkdeamin_exe = Path(args.dir) / 'mkdeamin'
+	for histogram in args.hist:
+		summaries = histmake_stacks(histogram)
+		label = Path(histogram).stem
+		mkdeamin = subprocess.run([mkdeamin_exe, '-h', histogram], stdout=subprocess.PIPE, universal_newlines=True, check=True)
+		damage_averages = parse_mkdeamin(mkdeamin.stdout, summaries)
+		out = [label]
+		for damage_type, value in damage_averages.items():
+			out.append(f'damage_{damage_type}')
+			out.append(f'{round(value, args.digits)}')
+		if args.damage:
+			print('\t'.join(out))
+		
+		if args.read_group:
+			for stack, summary in summaries.items():
+				for read_group in summary.read_groups:
+					print('\t'.join([read_group, summary.library_type, summary.udg])) 
+
