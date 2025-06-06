@@ -6,7 +6,6 @@ from pathlib import Path
 DEAMINATION_STACK_REGEX = re.compile(r'## deamination probabilities for file \S+ histogram (?P<stack_number>\d+)\s+')
 DEAMINATION_REGEX = re.compile(r'^\s*(?P<strand>\d)\s+(?P<position>-?\d+)\s+(?P<naive_c_t>[\.\d]+)\s+(?P<naive_g_a>[\.\d]+)\s+(?P<adjusted_c_t>[\.\d]+)\s+(?P<adjusted_g_a>[\.\d]+)')
 
-
 READ_GROUPS_REGEX = re.compile(r'##rggroup:\s+(?P<read_group_id>\S+)\s+(?P<stack_number>\d+):\s+(?P<read_count>\d+)')
 UDG_REGEX = re.compile(r'##\s+histogram\s+(?P<stack_number>\d+)\s+:\s+(?P<library_type>\w+):(?P<udg>\w+)')
 
@@ -23,7 +22,25 @@ class StackProperties():
 		self.read_groups_read_count.append(int(read_count))
 		
 	def reads(self):
-		return sum(self.read_groups_read_count)
+		if len(self.read_groups_read_count) > 0:
+			return sum(self.read_groups_read_count)
+		return 1
+		
+# if all the stacks agree, report the single library_type, otherwise 'mixed'
+def single_library_type(read_group_stacks):
+	first = list(read_group_stacks.values())[0]
+	for stack in read_group_stacks.values():
+		if first.library_type != stack.library_type:
+			return 'mixed'
+	return first.library_type
+
+# if all the stacks agree, report the single UDG treatment, otherwise 'mixed'
+def single_udg_type(read_group_stacks):
+	first = list(read_group_stacks.values())[0]
+	for stack in read_group_stacks.values():
+		if first.udg != stack.udg:
+			return 'mixed'
+	return first.udg
 
 def histmake_stacks(histogram_file):
 	summary = {}
@@ -36,7 +53,10 @@ def histmake_stacks(histogram_file):
 			histogram.add_read_group(match.group('read_group_id'), match.group('read_count'))
 		f.seek(0)
 		for match in re.finditer(UDG_REGEX, f.read()):
-			histogram = summary[match.group('stack_number')]
+			stack_number = match.group('stack_number')
+			if stack_number not in summary:
+				summary[stack_number] = StackProperties(stack_number)
+			histogram = summary[stack_number]
 			histogram.library_type = match.group("library_type")
 			histogram.udg = match.group("udg")
 	return summary
@@ -83,12 +103,13 @@ def parse_mkdeamin(s, summary):
 	return averages
 
 if __name__ == "__main__":
-	parser = argparse.ArgumentParser(description="Wrapper of Nick's mkdeamin utility to estimate damage 5' C->T, 3' G->A, 3' C->T. This averages across read groups and ignores reverse strands")
+	parser = argparse.ArgumentParser(description="")
 
 	parser.add_argument('--dir', help="directory containing mkdeamin", default=Path(__file__).resolve().parent.parent) # executable is up one level
 	parser.add_argument('hist', nargs='+', help='histmake output from which to compute damage')
 	parser.add_argument('--digits', type=int, default=3)
-	parser.add_argument('-d', '--damage', action='store_true', help='display C->T and G->A damage at read ends')
+	parser.add_argument('-d', '--damage', action='store_true', help="Wrapper of Nick's mkdeamin utility to estimate damage 5' C->T, 3' G->A, 3' C->T at end positions. This averages across read groups and ignores reverse strands")
+	parser.add_argument('-l', '--library_type', action='store_true', help="Show library type and UDG treatment estimated for entire file")
 	parser.add_argument('-r', '--read_group', action='store_true', help='analyze read groups for library type (single v. double stranded) and UDG treatment')
 
 	args = parser.parse_args()
@@ -99,15 +120,25 @@ if __name__ == "__main__":
 		label = Path(histogram).stem
 		mkdeamin = subprocess.run([mkdeamin_exe, '-h', histogram], stdout=subprocess.PIPE, universal_newlines=True, check=True)
 		damage_averages = parse_mkdeamin(mkdeamin.stdout, summaries)
-		out = [label]
+		damage_out = [label]
 		for damage_type, value in damage_averages.items():
-			out.append(f'damage_{damage_type}')
-			out.append(f'{round(value, args.digits)}')
+			damage_out.append(f'damage_{damage_type}')
+			damage_out.append(f'{round(value, args.digits)}')
 		if args.damage:
-			print('\t'.join(out))
+			print('\t'.join(damage_out))
+		
+		type_out = [label]
+		type_out.append('library_type')
+		type_out.append(single_library_type(summaries))
+		type_out.append('udg')
+		type_out.append(single_udg_type(summaries))
+		if args.library_type:
+			print('\t'.join(type_out))
 		
 		if args.read_group:
 			for stack, summary in summaries.items():
-				for read_group in summary.read_groups:
-					print('\t'.join([read_group, summary.library_type, summary.udg])) 
-
+				if len(summary.read_groups) > 0:
+					for read_group in summary.read_groups:
+						print('\t'.join([read_group, summary.library_type, summary.udg])) 
+				else:
+					print('\t'.join(['all', summary.library_type, summary.udg])) 
