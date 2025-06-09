@@ -62,7 +62,7 @@ def histmake_stacks(histogram_file):
 	return summary
 
 def parse_mkdeamin(s, summary):
-	damage_types = ['ct5_1', 'ct5_2', 'ga3_1', 'ga3_2', 'ct3_1', 'ct3_2']
+	damage_types = ['5ct1', '5ct2', '3ga1', '3ga2', '3ct1', '3ct2']
 	damage_values = {d: [] for d in damage_types}
 	
 	lines = s.splitlines()
@@ -80,18 +80,18 @@ def parse_mkdeamin(s, summary):
 			position = int(match.group('position'))
 			if strand == 0:
 				if position == 1:
-					damage_values['ct5_1'].append(float(match.group('naive_c_t')))
+					damage_values['5ct1'].append(float(match.group('naive_c_t')))
 				elif position == 2:
-					damage_values['ct5_2'].append(float(match.group('naive_c_t')))
+					damage_values['5ct2'].append(float(match.group('naive_c_t')))
 				elif position == -1:
-					damage_values['ga3_1'].append(float(match.group('naive_g_a')))
-					damage_values['ct3_1'].append(float(match.group('naive_c_t')))
+					damage_values['3ga1'].append(float(match.group('naive_g_a')))
+					damage_values['3ct1'].append(float(match.group('naive_c_t')))
 				elif position == -2:
-					damage_values['ga3_2'].append(float(match.group('naive_g_a')))
-					damage_values['ct3_2'].append(float(match.group('naive_c_t')))
+					damage_values['3ga2'].append(float(match.group('naive_g_a')))
+					damage_values['3ct2'].append(float(match.group('naive_c_t')))
 		index += 1
 	
-	length = len(damage_values['ct5_1'])
+	length = len(damage_values['5ct1'])
 	averages = {}
 	for d in damage_types:
 		if len(damage_values[d]) != length:

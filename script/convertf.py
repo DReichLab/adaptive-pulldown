@@ -39,7 +39,7 @@ if __name__ == "__main__":
 	parser.add_argument('-o', '--output_stem', help="Output stem for geno,ind,snp files", required=True)
 	parser.add_argument('-f', '--geno_format', help="Format for output genotype file", choices=['eigenstrat', 'packedancestrymap', 'transpose_packed', 'packedped'], default='transpose_packed')
 	parser.add_argument('-d', '--directory', help="par file working directory", default=None)
-	parser.add_argument('options', nargs='*')
+	parser.add_argument('options', nargs='*', help='additional key value pairs to insert into par file')
 
 	args = parser.parse_args()
 
