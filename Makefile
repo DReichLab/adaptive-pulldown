@@ -8,8 +8,8 @@ override LDLIBS += -lm -lgsl -lopenblas -lncurses -lz $(NLIB)
 override CFLAGS += -c -g -pg -Wimplicit -Wimplicit-int -DHAVE_CONFIG_H -D_IOLIB=2 -I. -Inicksrc
 
 ## Harvard O2 
-override CFLAGS += -I/n/app/openblas/0.2.19/include -I/n/app/gsl/2.3/include
-override LDFLAGS += -L/n/app/openblas/0.2.19/lib -L/n/app/gsl/2.3/lib/ 
+override CFLAGS += -I/n/app/openblas/0.3.28-gcc-14.2.0/include -I/n/app/gsl/2.8-gcc-14.2.0/include
+override LDFLAGS += -L/n/app/openblas/0.3.28-gcc-14.2.0/lib -L/n/app/gsl/2.8-gcc-14.2.0/lib/ 
 
 PROGS = histmake damagescore pullit multimerge merge_transpose 
 PROGS += transpose convertf mergeit geno_single grabpars nickhash rgprune mkdeamin
