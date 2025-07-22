@@ -28,7 +28,7 @@ def check_for_file(paths):
 def create_parameters_file(identifier, output_directory, read_groups_file, args):
 	output_parameter_file = Path(output_directory) / f'{identifier}.parameters'
 	bam_path = Path(args.bam).resolve()
-	# args.bam, args.snp, args.sym_threshold, args.snp_lists, args.extension, args.damage_score_bam_available
+	# args.bam, args.snp, args.sym_threshold, args.snp_lists, args.extension, args.mt
 	parameters = OrderedDict()
 	parameters['GENETICID'] = identifier
 	parameters['OUTPUT'] = output_directory
@@ -38,7 +38,14 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 	parameters['SNPSET'] =  Path(args.snp).resolve()
 	parameters['ALIGNMENTEXTENSION'] = args.extension
 	parameters['referencefile'] = Path(args.ref).resolve()
-	parameters['polymaskfile'] = Path(args.polymask).resolve()
+	
+	if args.mt:
+		parameters['chrom'] = '90' # Nick's magic number for MT
+		parameters['polymask'] = 'NO'
+	else:
+		parameters['maxchrom'] = '24' # human autosomes 1-22, X, Y
+		parameters['polymask'] = 'YES'
+		parameters['polymaskfile'] = Path(args.polymask).resolve()
 	
 	parameters['histfilename'] = 'OUTPUT/GENETICID.hist'
 	
@@ -48,7 +55,7 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 	if read_groups_file is not None:
 		parameters['rgcats'] = read_groups_file
 		
-	if not args.damage_score_bam_available:
+	if not args.skip_damagescore:
 		parameters['pullitbam'] = 'GENETICID.ALIGNMENTEXTENSION'
 	parameters['readbam'] = args.readbam
 	
@@ -112,9 +119,11 @@ output: log files, histogram and geno, ind, snp files go here
 	
 	parser.add_argument('-r', '--ref', default='/n/groups/reich/matt/pipeline/static/hs37d5.fa', help="reference genome")
 	parser.add_argument('--polymask', default='/n/groups/reich/matt/pipeline/static/reference/1Kpoly.fa', help="polymask to mask out genome positions with known variation")
+	parser.add_argument('--mt', action='store_true', help="Run only on MT chromosome without polymask. Nick's software uses chrom: 90")
 
-	parser.add_argument('--damage_score_bam_available', action='store_true', help='Damage score bam and histogram are available, so skip histmake and damagescore')
-	parser.add_argument('--skip_pullit', action='store_true', help='run histmake and damagescore only and skip pullit')
+	parser.add_argument('--skip_histmake', action='store_true', help='do not run histmake')
+	parser.add_argument('--skip_damagescore', action='store_true', help='do not run damagescore')
+	parser.add_argument('--skip_pullit', action='store_true', help='do not run pullit')
 	parser.add_argument('-o', '--output', default='./pulldown', help="output directory for log files and genotype files.")
 	parser.add_argument('--bam_pulldown_dir', action='store_true', help="Create a new pulldown directory in same directory as bam, with bam.pulldown_<output>")
 
@@ -156,8 +165,9 @@ output: log files, histogram and geno, ind, snp files go here
 	# damage restricted
 	create_individual_file(f'{ind}_d.ind', ind + '_d', sex, group_id)
 
-	if not args.damage_score_bam_available:
+	if not args.skip_histmake:
 		histmake_log = run_external('histmake', args.exe, ind, parameter_filepath, pulldown_output_dir)
+	if not args.skip_damagescore:
 		damagescore_log = run_external('damagescore', args.exe, ind, parameter_filepath, pulldown_output_dir)
 
 	if not args.skip_pullit:

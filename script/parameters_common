@@ -1,6 +1,5 @@
 defstring:			adaptive
 usechimp:			NO
-polymask:			YES
 printthreshtable:	NO
 minlen:				30
 maxlen:				150
@@ -22,7 +21,6 @@ writeall:			YES
 write_unmapped:		YES
 tempfilename:		temp_damagescore
 
-maxchrom:		24
 snpname:		SNPSET
 outputformat:	transpose_packed
 printsymscore:	NO
