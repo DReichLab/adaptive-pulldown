@@ -108,8 +108,9 @@ if __name__ == "__main__":
 	parser.add_argument('--dir', help="directory containing mkdeamin", default=Path(__file__).resolve().parent.parent) # executable is up one level
 	parser.add_argument('hist', nargs='+', help='histmake output from which to compute damage')
 	parser.add_argument('--digits', type=int, default=3)
-	parser.add_argument('-d', '--damage', action='store_true', help="Wrapper of Nick's mkdeamin utility to estimate damage 5' C->T, 3' G->A, 3' C->T at end positions. This averages across read groups and ignores reverse strands")
+	parser.add_argument('-d', '--damage', action='store_true', help="Wrapper of Nick's mkdeamin utility to estimate damage 5' C->T, 3' G->A, 3' C->T at end positions. This averages across read groups weighted by reads and ignores reverse strands")
 	parser.add_argument('-l', '--library_type', action='store_true', help="Show library type and UDG treatment estimated for entire file")
+	parser.add_argument('--udg', action='store_true', help="Show UDG treatment on its own line")
 	parser.add_argument('-r', '--read_group', action='store_true', help='analyze read groups for library type (single v. double stranded) and UDG treatment')
 
 	args = parser.parse_args()
@@ -134,6 +135,8 @@ if __name__ == "__main__":
 		type_out.append(single_udg_type(summaries))
 		if args.library_type:
 			print('\t'.join(type_out))
+		if args.udg:
+			print(single_udg_type(summaries))
 		
 		if args.read_group:
 			for stack, summary in summaries.items():
