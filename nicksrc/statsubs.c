@@ -178,8 +178,6 @@ medchi (int *cls, int len, int *n0, int *n1, double *xtail)
   int i, m0, m1, n, m;
   double arr[4], y, ys, p, q, d;
   *n0 = *n1 = 0;
-
-  *xtail = 0,0 ;
   for (i = 0; i < len; i++)
     {
       if (cls[i] > 1)
@@ -218,8 +216,6 @@ medchi (int *cls, int len, int *n0, int *n1, double *xtail)
   arr[3] = (double) (*n1 - m1);
 
   y = conchi (arr, 2, 2);
-  if (y<0.0) return -1 ;
-  
   ys = sqrt (y + EPS2);
   q = ntail (ys);
 
@@ -349,10 +345,8 @@ conchiv (double *a, int m, int n)
 	  tot += a[k];
 	}
     }
-  if (tot < 0.001) {
-    printf ("(conchiv) no data\n");
-    return -777 ;
-  }
+  if (tot < 0.001)
+    fatalx ("(conchiv) no data\n");
   for (i = 0; i < m; i++)
     {
       for (j = 0; j < n; j++)
@@ -363,8 +357,7 @@ conchiv (double *a, int m, int n)
 	    {
 	      printf ("bad conchi\n");
 	      printmat (a, m, n);
-	      printf ("(conchiv) zero row or column sum\n");
-              return -666 ;
+	      fatalx ("(conchiv) zero row or column sum\n");
 	    }
 	  y = a[k] - ee;
 	  printf ("conchiv: %4d %4d ", i, j);
@@ -413,8 +406,7 @@ z2x2 (double *a)
 	    {
 	      printf ("bad conchi\n");
 	      printmat (a, m, n);
-	      printf ("(conchi) zero row or column sum\n");
-              return -555 ;
+	      fatalx ("(conchi) zero row or column sum\n");
 	    }
 	  y = a[k] - ee;
 	  if (k == 0) dev00 = y;
@@ -450,10 +442,8 @@ conchi (double *a, int m, int n)
 	  tot += a[k];
 	}
     }
-  if (tot < 0.001) {
-    printf ("(conchi) no data\n");
-    return -999 ;
-  }
+  if (tot < 0.001)
+    fatalx ("(conchi) no data\n");
   for (i = 0; i < m; i++)
     {
       for (j = 0; j < n; j++)
@@ -464,8 +454,7 @@ conchi (double *a, int m, int n)
 	    {
 	      printf ("bad conchi\n");
 	      printmat (a, m, n);
-	      printf ("(conchi) zero row or column sum\n");
-              return -888 ;
+	      fatalx ("(conchi) zero row or column sum\n");
 	    }
 	  y = a[k] - ee;
 	  chsq += (y * y) / ee;
@@ -2370,6 +2359,34 @@ circconv (double *jp, double *c, double *jmean, int g)
 
   free (ww);
 }
+double factorial(int x) 
+{
+ #define MAXX 100 
+ static double *factorx = NULL ; 
+ int k ; 
+ if (x>MAXX) fatalx("(factorial) %d too large\n", x) ;
+ if (factorx == NULL) { 
+  ZALLOC(factorx, MAXX+1, double) ; 
+  factorx[0] = 1 ;
+  for (k=1; k<= MAXX; ++k) { 
+   factorx[k] = factorx[k-1]*(double) k ;
+  }
+ }
+
+ return factorx[x] ;
+
+}
+int ibinomial(int a, int b) 
+{
+
+ return nnint(binomial(a, b)) ;
+
+}
+double binomial(int a, int b) 
+// simpler. no check for overflow
+{
+  return factorial(a)/(factorial(b)*factorial(a-b)) ;
+}
 
 double
 bino (int a, int b)
@@ -3534,6 +3551,25 @@ calccorr (CORR * corrpt, int mode, int ztrans)
 }
 
 void
+printcorrl (CORR * corrpt)
+{
+  printf ("S0:   %12.3f\n", corrpt->S0);
+  printf ("S1:   %12.3f\n", corrpt->S1);
+  printf ("S2:   %12.3f\n", corrpt->S2);
+  printf ("S11:  %12.3f\n", corrpt->S11);
+  printf ("S12:  %12.3f\n", corrpt->S12);
+  printf ("S22:  %12.3f\n", corrpt->S22);
+  printf ("m1:   %12.6f\n", corrpt->m1);
+  printf ("m2:   %12.6f\n", corrpt->m2);
+  printf ("v11:  %12.6f\n", corrpt->v11);
+  printf ("v12:  %12.6f\n", corrpt->v12);
+  printf ("v22:  %12.6f\n", corrpt->v22);
+  printf ("corr: %12.6f\n", corrpt->corr);
+  printf ("Z:    %12.3f\n", corrpt->Z);
+}
+
+
+void
 printcorr (CORR * corrpt)
 {
   printf ("S0:   %12.3f\n", corrpt->S0);
@@ -3567,6 +3603,16 @@ clearcorr (CORR * corrpt)
   corrpt->v22 = 0;
   corrpt->corr = 0;
   corrpt->Z = 0;
+}
+
+
+void
+symcorr (CORR * corrpt)
+{
+  sym2(&corrpt->S1, &corrpt -> S2) ; 
+  sym2(&corrpt->S11, &corrpt -> S22) ; 
+  sym2(&corrpt->m1, &corrpt -> m2) ; 
+  sym2(&corrpt->v11, &corrpt -> v22) ; 
 }
 
 void
@@ -3656,21 +3702,99 @@ void msd(double *mean, double *sd, double *a, int n)
 }
 
 
-double emlogmax(double *wt, double *mat, double *p, int neq, int nv, int niter) 
+double zthresh = 1.0e-6 ;
+double emlognewt(double *wt, double *mat, double *p, int neq, int nv, int niter) 
 {
-/** 
- Max \sum_k wt(k)*log \sum_j p(j) mat(i, j)  
- Break if log likehood increases by < .0001 
- Newton iteration possible
-*/ 
+   double *z, *pp, *oldpp, *gg ; 
+   double *w1, *w2, *w3, *H, *ww ; 
+   double yscore, ylast, lambda, wtsum, y ;
+   int iter, k, ok = 0  ; 
 
- 
-  double *pp, *gam, *wk, *vv, ybase, ylike, ylast, z, y1, y2 ; 
-  int iter, k ; 
+   ZALLOC(ww, 10*nv + nv*nv + neq, double) ;
+   z = ww ; 
+   pp = z + neq ; 
+   oldpp = pp + nv ;
+   gg = oldpp + nv ;
+   w1 = gg + nv ;
+   w2 = w1 + nv ; 
+   w3 = w2 + nv ; 
+   H = w3 + nv ;
+   
+   copyarr(p, pp, nv) ; 
+   vclear(oldpp, -1.0e20, nv) ;
+
+   ylast = -1.0e20 ;
+   wtsum = asum(wt, neq) ;
+   for (iter = 1; iter <= niter; ++iter) { 
+    vclip(pp, pp, 0, 1, nv) ; 
+    bal1(pp, nv) ;  
+    vzero(gg, nv) ; 
+    vzero(H, nv*nv) ; 
+    mulmat(z, mat, pp, neq, nv, 1) ;
+    yscore = vldot(wt, z, neq)  + wtsum*log(nv) ; ; 
+     if (iter>5) printf("newtonscore: %12.6f ", yscore) ; printmat(pp, 1, nv) ;
+    if ((yscore - ylast) < -.0001)   {  
+     ok = -1 ; break ;
+    }
+    if (fabs(yscore-ylast) < .0001) ++ok ; 
+    if (ok>2) break ; 
+    for (k=0; k< neq; ++k) { 
+     vst(w1, mat+k*nv, 1.0/z[k], nv) ;
+     vst(w2, w1, wt[k], nv) ; 
+     vvp(gg, gg, w2, nv) ;  // gradient
+     addoutmul(H, w1, wt[k], nv) ;
+// this is in fact minus the Hessian.  H is pos. def.
+    }
+    vclear(w3, neq, nv) ;
+    int r1, r2 ; 
+    r1 = solvit(H, w3, nv, w2) ; 
+    r2 = solvit(H, gg, nv, w1) ; 
+// S1 + lambda S2 = 0
+   lambda = -asum(w1, nv) ; 
+   lambda  /= asum(w2, nv) ;
+   vst(w2, w2, lambda, nv) ; 
+   vvp(w1, w1, w2, nv) ; 
+   vvp(pp, pp, w1, nv) ;
+   ylast = yscore ;
+   vvm(w1, pp, oldpp, nv) ; 
+   y = asum2(w1, nv) / (double) nv  ; 
+   y = sqrt(y + 1.0e-20) ; 
+   if (y<zthresh) { 
+    ok = 99 ; 
+    break ;
+   }
+   copyarr(pp, oldpp, nv) ;
+  }
+
+  if (ok>0) { 
+   copyarr(pp, p, nv) ;
+   free(ww) ; 
+   return yscore ;
+  }
+
+  free(ww) ; 
+  return -1.0e30 ; 
+
+
+}
+
+double emlogmax(double *xwt, double *mat, double *p, int neq, int nv, int niter) 
+{
+  double *pp, *gam, *wk, *vv, ybase, ylike, ylast, z, y1, y2, ynewt ; 
+  double *wt  ;
+
+  int iter, k, t ; 
 
   ZALLOC(pp, nv, double) ;
   ZALLOC(gam, nv, double) ;
   ZALLOC(wk, nv, double) ;
+  ZALLOC(wt, neq, double) ; 
+  if (xwt == NULL) { 
+   vclear(wt, 1, neq) ; 
+  }
+  else {
+   copyarr(xwt, wt, neq) ;
+  }
 
   vclear(pp, 1, nv) ; bal1(pp, nv) ; 
   ybase = 0.0 ; 
@@ -3693,18 +3817,24 @@ double emlogmax(double *wt, double *mat, double *p, int neq, int nv, int niter)
     bal1(gam, nv) ; 
     copyarr(gam, pp, nv) ; 
     ylike -= ybase ;
-    printf("iter: %4d ", iter) ;
-    printf("score: %12.6f ", ylike) ; printmat(pp, 1, nv) ;
+//  printf("iter: %4d ", iter) ;
+//  printf("emscore: %12.6f ", ylike) ; printmat(pp, 1, nv) ;
     if (ylike < ylast + .0001) break ; 
     ylast = ylike ; 
-
+    t = iter % 4 ; 
+    if (t == 0)  {
+     ynewt = emlognewt(wt, mat, pp, neq, nv, 10) ;
+     if (ynewt>-1.0e10) { 
+      ylike = ynewt ;
+      break ;
+     }
+    }
   }
   copyarr(pp, p, nv) ;
   free(pp) ; 
   free(wk) ; 
   free(gam) ; 
+  free(wt) ; 
  
   return ylike ; 
 }
-   
-   

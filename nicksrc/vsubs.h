@@ -105,6 +105,8 @@ void printmatwl(double *a, int m, int n, int w) ;
 void printmatlx(double *a, int m, int n) ;
 void printmatwlx(double *a, int m, int n, int w) ;
 void printmatwf(double *a, int m, int n, int w, char *format);
+int printmatstr (char *str, double *a, int m, int n) ;
+int printmatwstr (char *str, double *a, int m, int n, int w)  ; 
 void int2c(char *cc, int *b, int n) ;
 void floatit(double *a, int *b, int n) ;
 void floatitl (double *a, long *b, int n) ;
@@ -203,6 +205,7 @@ int ifall(int n, int k)  ;  // falling factorial = n (n-1) (n-2) ... (n-k+1)
 double hlife(double val) ;
 void *topheap () ;
 
+void sym2 (double *pa, double *pb) ;
 void swap (double *pa, double *pb) ;
 void iswap (int *pa, int *pb) ;
 void cswap(char *c1, char *c2) ;

@@ -145,7 +145,7 @@ pdinv (double *cinv, double *coeff, int n)
 {
   double *tt;
   double *p;
-  double t, sum, y;
+  double t, sum, y, pmin;
   int i, j, k;
 
 /**
@@ -182,9 +182,17 @@ pdinv (double *cinv, double *coeff, int n)
       }
       cinv[i * n + j] = cinv[j * n + i] = sum;
     }
-
-  vlog (p, p, n);
-  y = 2.0 * asum (p, n);
+  
+  vmaxmin(p, n, NULL, &pmin) ; 
+  if (pmin <= 0.0) { 
+   y = -1.0e12 ;
+   printf("logdet --matrix not pos. def.\n") ;
+  }
+  
+  else {
+   vlog (p, p, n);
+   y = 2.0 * asum (p, n);
+  }
 
 
   free (tt);

@@ -20,7 +20,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1632"   
+#define WVERSION   "1633"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -462,6 +462,7 @@ int main(int argc, char **argv)
   }
   printf("processdups: %d\n", processdups) ;
   setomode(&outputmode, omode) ;
+  if (xchrom == 90) majmode = YES ; 
   if (pullcat >= 0) printf("pullcat: %d\n", pullcat) ;
 
   if (cpgonly) killcpg = NO ;

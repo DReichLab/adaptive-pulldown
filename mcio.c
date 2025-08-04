@@ -82,8 +82,6 @@ static void gtox (int g, char *cvals, int *p1, int *p2);
 
 int ancval (int x);
 static int setskipit (char *sx);	// ignore lines in snp, map files
-int calcishash (SNP ** snpm, Indiv ** indiv, int numsnps, int numind,
-		int *pihash, int *pshash);
 
 /* ---------------------------------------------------------------------------------------------------- */
 void sethiressnp() 
@@ -2499,7 +2497,8 @@ outpack (char *genooutfilename, SNP ** snpm, Indiv ** indiv, int numsnps,
 	 int numind)
 {
   char **arrx;
-  int n, num, ihash, shash, i, g, j, k;
+  int n, num,  g, j, k, i;
+  unsigned int ihash, shash ;
   int nind, nsnp, irec;
   Indiv *indx;
   SNP *cupt;
@@ -2823,11 +2822,12 @@ ineigenstrat (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps,
 
 /* ---------------------------------------------------------------------------------------------------- */
 int
-calcishash (SNP ** snpm, Indiv ** indiv, int numsnps, int numind, int *pihash,
-	    int *pshash)
+calcishash (SNP ** snpm, Indiv ** indiv, int numsnps, int numind, unsigned int *pihash,
+	    unsigned int *pshash)
 {
   char **arrx;
-  int ihash, shash, n, num;
+  int  n, num;
+  unsigned int ihash, shash ;
   int i;
   Indiv *indx;
   SNP *cupt;
@@ -4795,8 +4795,9 @@ inpack2 (char *gname, SNP ** snpm, Indiv ** indiv, int numsnps, int numind)
   // load up packed genotype file for merge.
 
   char **arrx, junk[10];
-  int n, num, ihash, shash, i, g, j, k, t, g1, g2;
-  int xihash, xshash, xnsnp, xnind;
+  int n, num, i, g, j, k, t, g1, g2;
+  int xnsnp, xnind;
+  unsigned int xihash, xshash, ihash, shash ;
   int nind, nsnp, irec;
   Indiv *indx;
   SNP *cupt, *cupt2;
@@ -6198,7 +6199,7 @@ void setpack(int rlen, int numsnps)
 } 
 
 
-int
+unsigned int
 individuals_hash(Indiv ** indiv, int numind){
   char **arrx;
   int n, num, i;
@@ -6217,14 +6218,14 @@ individuals_hash(Indiv ** indiv, int numind){
   }
 
   // compute hash on individuals
-  int ihash = hasharr (arrx, num);
+  unsigned int ihash = hasharr (arrx, num);
   int nind = num;
   freeup (arrx, num);
   free (arrx);
   return ihash;
 }
 
-int
+unsigned int
 snps_hash(SNP ** snpm, int numsnps){
   char **arrx;
   int n, num, i;
@@ -6246,7 +6247,7 @@ snps_hash(SNP ** snpm, int numsnps){
   }
 
   // compute hash on SNPs
-  int shash = hasharr (arrx, num);
+  unsigned int shash = hasharr (arrx, num);
   int nsnp = num;
   freeup (arrx, num);
   free (arrx);

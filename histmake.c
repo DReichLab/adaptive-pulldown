@@ -20,7 +20,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1632" 
+#define WVERSION   "1640" 
 
 // printcount added
 // meandepth added
@@ -61,6 +61,8 @@
 // processdups added
 
 int ***LC, ***RC ;
+
+int mapreg = YES ; 
 
 #define MAXFL  50   
 #define MAXSSS  8192
@@ -487,7 +489,12 @@ int main(int argc, char **argv)
    }
    printnl() ; 
   }
-  else hasrggroup = NO ;
+  else {
+   hasrggroup = NO ;
+   ZALLOC(rgcount, numrgcats, int) ;  
+   ZALLOC(cat2rg, numrgcats, int) ;  
+   ZALLOC(rg2cat, numrgc, int) ;  
+  }
 
   if (rgonly) { 
    printf("rgonly set\n") ;
@@ -832,6 +839,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "minlength:", &minlen) ;
    getint(ph, "maxlength:", &maxlen) ;
    getint(ph, "basewindow:", &basewindow) ;
+   getint(ph, "mapreg:", &mapreg) ;
    getstring(ph, "cadjustname:", &cadjustname) ;
    getstring(ph, "cadjname:", &cadjustname) ;
    getlongstring(ph, "samxtra:", &samxtra) ;
@@ -864,9 +872,9 @@ int readfa1(char *faname, char **pfasta, int *flen)
   strcpy(ssreg, regname) ;
 
   ismt = NO ;
-  t = strcmp(regname, xregname) ; if (t==0) strcpy(ssreg, "X") ;
-  t = strcmp(regname, yregname) ; if (t==0) strcpy(ssreg, "Y") ;
-  t = strcmp(regname, mtregname) ; if (t==0) strcpy(ssreg, "MT") ;
+  t = strcmp(regname, xregname) ; if ((t==0)  && (mapreg)) strcpy(ssreg, "X") ;
+  t = strcmp(regname, yregname) ; if ((t==0) && (mapreg))  strcpy(ssreg, "Y") ;
+  t = strcmp(regname, mtregname) ; if ((t==0) && (mapreg))  strcpy(ssreg, "MT") ;
   if (t==0) ismt = YES ; 
 
   ttfasta = myfai_fetch(fai, ssreg, &len) ;

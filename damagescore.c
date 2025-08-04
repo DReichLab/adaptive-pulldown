@@ -1,7 +1,4 @@
-#include <sys/stat.h>
-#include <fcntl.h>
 #include <libgen.h>
-
 #include <nicklib.h>
 #include <globals.h>
 #include <getpars.h>
@@ -15,8 +12,9 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1632" 
+#define WVERSION   "1661" 
 
+#define MAXCHROM  100
 // printcount added
 // meandepth added
 // depth > 100 counted as 100
@@ -48,6 +46,7 @@
 // write_unmapped  closesam works with pipes
 // bug involving dups fixed
 // skipcontiglist added.  bam output only.  bam/cram output now compulsory.  bugfix 
+// damagescore bug fixed polymask was required , and MT dup processing corrected
 
 
 
@@ -100,10 +99,10 @@ int  singlebam = YES ;
 //int maxread = 1000*1000*1000 ; // debug
 int debug = NO ;
 int maxread = -1 ;
-char xregname[10], yregname[10], mtregname[10] ;
+char xregname[10], yregname[10], mtregname[10], zregname[10] ;
 char **reglist ; 
 char **fareglist ; 
-int nreglist = 0, *regprocessed ; 
+int nreglist = 0, *regprocessed, mtprocessed = NO  ; 
 int maxreglist = 10000 ;  
 int printrd = NO ;
 
@@ -137,8 +136,9 @@ int udgtype = -1 ;
 char *trashdir = "/var/tmp" ;
 extern int verbose  ;
 int qtmode = NO ;
+long numpoly = 0 ; 
 
-int striprc = NO ; // strip RC and DS codes
+int striprc = YES ; // strip RC and DS codes
 
 int rgmiss = 0 ;
 
@@ -334,6 +334,7 @@ int main(int argc, char **argv)
   char *sx, *badsx ;
   int xnumrgcats ;
   int iscram = NO ;
+  int rnum, nprocess = 0 ;
 
   cputime(0) ;
   calcmem(0) ;
@@ -341,9 +342,11 @@ int main(int argc, char **argv)
   ofile = stdout; 
 
   ref[0] = polyref[0] = NULL ; 
+
   readcommands(argc, argv) ;
 
   if (polyref[0] != NULL) polymask = YES ;
+
 
    pthresh = &ptx ;
    if (parname == NULL) { 
@@ -435,8 +438,8 @@ int main(int argc, char **argv)
    nreglist = getreglist(&reglist, bamname) ;
    printf("reglist:\n") ; printstringsw(reglist, nreglist, 12, 5) ;
 
-   ZALLOC(regprocessed, nreglist, int) ;
-   
+   ZALLOC(regprocessed, nreglist, int) ; // NO
+   mtprocessed = NO ;
 
   if (rgsplit) {  
    rgcatsname = mytemp("rggroups") ; 
@@ -509,6 +512,7 @@ int main(int argc, char **argv)
    getfalist(&refname, 1, iubfile, ref) ;  // ref[0] is now reference fasta ;  
    printf("reference: %s\n", ref[0]) ; 
    if (reffasta == NULL) reffasta = strdup(ref[0]) ; 
+
    if (polymask) {
     getfalist(&polyname, 1, iubfile, polyref) ;  
     printf("polymask: %s\n", polyref[0]) ; 
@@ -585,14 +589,18 @@ int main(int argc, char **argv)
    ZALLOC(clist, nclist, int) ; 
    x = 0 ; 
    for (chrom=minchrom; chrom <= maxchrom; ++chrom) { 
+    if (findfirst(clist, x, chrom) >= 0) continue ;
     clist[x] = chrom ; 
     ++x ; 
    } 
 
    nclist = x ; 
    if (scoremt) { 
-    clist[nclist] = 90 ; 
-    ++nclist ;
+    chrom = 90 ; 
+    if (findfirst(clist, x, chrom) <0) {
+     clist[nclist] = chrom ; 
+     ++nclist ;
+    }
    }
 
   for (x = 0 ; x < nclist; ++x) { 
@@ -601,7 +609,18 @@ int main(int argc, char **argv)
     sprintf(ss, "%d", chrom) ;
     loadreg(ss) ;
 
+    strcpy(zregname, regname) ; 
+    t = strcmp(regname, xregname) ;  if (t==0) strcpy(zregname, "X") ;
+    t = strcmp(regname, yregname) ;  if (t==0) strcpy(zregname, "Y") ;
+    t = strcmp(regname, mtregname) ; if (t==0) strcpy(zregname, "MT") ;
+
+    rnum = indxstring(reglist, nreglist, zregname) ; 
+    printf("zzreg %s %d\n", regname, rnum) ; 
+    if (rnum<0) continue ; 
+    if (regprocessed[rnum]) continue ;  
+
     printf("calling sam chrom:%s\n", ss) ; fflush(stdout) ; 
+    fflush(stdout) ; 
     retkode = callsam() ; 
     if (retkode < 0) {
       printf("*** warning chromosome %s not in bam!\n", chrom) ;
@@ -611,18 +630,25 @@ int main(int argc, char **argv)
     n = countsam(1, reglen) ; 
     printf("reg: %s  reads: %d\n", regname, n) ; fflush(stdout) ;
 
-    printf("chrom %d processed\n", chrom) ;
-    regprocessed[retkode] = 1 ;  
+    printf("chrom %s processed\n", zregname) ;
+    rnum = indxstring(reglist, nreglist, regname) ; 
+    if (rnum<0) fatalx("badbug\n") ;
+    regprocessed[rnum] = YES ;  
+    if (chrom == 90) mtprocessed = YES ; // defensive programming
+    ++nprocess ;
     fflush(stdout) ;
-
   }
+ fflush(stdout) ;
 
- closesam(bamname, outbam) ;
+ if (nprocess >0) closesam(bamname, outbam) ;
+ else printf("no chromosomes processed! no bam written") ;
+// orobably should call outbhdr() ;
 
  printf("outbam written; badcigar: %ld:\n", badcigar) ;
  printf("records read: %ld  written: %ld\n", gxread, gxwrite) ;
  if (gxread != gxwrite) printf("mismatch in records read and written\n") ; 
 
+ //printf("pmd numpoly %ld\n", numpoly) ; 
  printf("Histogram of read lengths\n") ; 
   for (k=0; k <= toplength; ++k) { 
    xlong = lengthhist[k] ;  
@@ -1114,6 +1140,7 @@ int countsam(int firstpos, int lastpos)
      if ((maxread >0) && (nn >= maxread)) break ;
       else ret = getreadfnorg(readpt, samstream) ;
 //    printread(readpt) ; fflush(stdout) ;
+      readpt -> pmdscore = 0.0 ;
       
 
       badpos = NO ;
@@ -1158,8 +1185,13 @@ int countsam(int firstpos, int lastpos)
        zret = fixindels(readpt, readptx) ; 
        if (zret<0) ret = readpt -> rckode = -14 ;
        readptx -> parent = readpt ;  // 
+       readptx -> isfix = YES ;
+       if (posverbose == readpt -> pos) {
+        printf("checlr1\n") ;
+        printread(readpt) ; 
+        printread(readptx) ;
+       }
        readpt = readptx ;
-       readpt -> isfix = YES ;
        if (isdel) {
         bigh = bighistlistu ;
         hinfo = histinfou ;
@@ -1245,12 +1277,18 @@ int countsam(int firstpos, int lastpos)
         if (iswitch == YES) {
          ypmd = pmd_nick(readpt, histinfou, bighistlistu, polystring, cpgstring, htableu) ;
         }
-#
+
 //    if (nxread <100) printf("zzpmd2 %s %d %9.3f %d\n", readpt -> cigar, hinfo[rgcat] -> isfix, ypmd, readpt -> rgcat) ;
 
         if (readpt -> pos ==  posverbose)  { 
           verbose = YES ; 
-          qpmd = pmd_nick(readpt, histinfo, bighistlist, polystring, cpgstring, htab) ;
+          printf("pmd_nickverbose set iswitch: %d\n", iswitch) ; 
+          if (iswitch == NO) {
+           qpmd = pmd_nick(readpt, histinfo, bighistlist, polystring, cpgstring, htable) ;
+          } 
+          if (iswitch == YES) {
+           qpmd = pmd_nick(readpt, histinfo, bighistlistu, polystring, cpgstring, htableu) ;
+          } 
           readpt -> pmdscore  = qpmd ;
           printread(readpt) ;
           verbose = NO ;
@@ -1364,7 +1402,7 @@ void closesam(char *inbam, char *outbam)
   char ss[MAXSTR], line[HUGELEN+1];
   char *tmpname ; 
   char *reg ; 
-  int rnum ; 
+  int rnum, t ; 
   long nread ;
   FILE *samstreamx ;
   int ret ;
@@ -1375,8 +1413,10 @@ void closesam(char *inbam, char *outbam)
 
   if (writeall) { 
    for (rnum = 0; rnum < nreglist ; ++rnum) { 
-    if (regprocessed[rnum] == 1) continue ; 
+    if (regprocessed[rnum]) continue ; 
     reg = reglist[rnum] ;
+    t = strcmp(reg, "MT") ; 
+    if ((t==0) && mtprocessed) continue ;
     nread = 0 ;
     sprintf(ss, "%s view %s %s", samtoolspath, inbam, reg) ; 
     samstreamx = popen(ss, "r") ;  

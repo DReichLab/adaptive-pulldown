@@ -69,6 +69,7 @@ void printstringsw(char **ss, int n, int slen, int width)  ;
 void printstrings(char **ss, int n)  ;
 void printstringsx(char **ss, int n)  ;
 void printstringsxfile(char **ss, int n, FILE *fff)  ;
+void printstringss(char *sout, char **ss, int n)  ;
 int ridfile(char *fname) ; 
 char compbase(char x) ;
 void mkupper(char *sx) ;
@@ -110,6 +111,7 @@ char *strstrr(char *stack, char *needle) ;
 int canwrite(char *fname)  ;
 long numlinesx(char *name)  ;
 int isdata(char *buff, long bufflen) ;
+void mkcmdline(char *ss, char *argv0, char *version) ; 
 
 
 #define ZALLOC(item,n,type)      if ((item = (type *)calloc((n),sizeof(type))) == NULL) \

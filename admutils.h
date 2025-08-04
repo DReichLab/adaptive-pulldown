@@ -169,7 +169,7 @@ int   getgtypes(SNP *cupt, int k) ;
 void  putgtypes(SNP *cupt, int k, int val) ;
 int   getep(SNP *cupt, int k) ;
 void  putep(SNP *cupt, int k, int val) ;
-int hasharr(char **xarr, int nxarr)   ;
+unsigned int hasharr(char **xarr, int nxarr)   ;
 void wbuff(unsigned char *buff, int num, int g) ;  
 int rbuff(unsigned char *buff, int num)  ;
 int ridfile(char *fname) ;

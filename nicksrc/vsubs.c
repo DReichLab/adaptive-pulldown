@@ -2214,8 +2214,8 @@ addoutmul (double *mat, double *v, double mul, int n)
 {
   int a, b;
   for (a = 0; a < n; ++a) {
-    for (b = 0; b < n; ++b) {
-      mat[a * n + b] += v[a] * v[b] * mul;
+    for (b = a; b < n; ++b) {
+      mat[b * n + a] = mat[a * n + b] += v[a] * v[b] * mul;
     }
   }
 }
@@ -2466,6 +2466,16 @@ topheap ()
 {
 
   return sbrk (0);
+}
+
+void
+sym2 (double *pa, double *pb)
+{
+  double y ; 
+  y = (*pa + *pb)/2.0 ; 
+  
+  *pa = *pb = y ; 
+
 }
 
 void
@@ -3453,6 +3463,42 @@ printmats (double *a, int m, int n,  double scale)
 
 }
   
+
+int
+printmatstr (char *str, double *a, int m, int n)
+
+/** 
+ print a matrix n wide m rows  
+*/
+{
+  return printmatwstr (str, a, m, n, 5);
+}
+
+int
+printmatwstr (char *str, double *a, int m, int n, int w) 
+
+/** 
+ print a matrix n wide m rows  w to a row
+*/
+{
+  int i, j, jmod;
+  char *sx ; 
+  
+  sx = str ;
+  for (i = 0; i < m; i++) {
+    for (j = 0; j < n; j++) {
+      sx +=  sprintf(sx, "%9.3f ", a[i * n + j]);
+      jmod = (j + 1) % w;
+      if ((jmod == 0) && (j < (n - 1))) {
+        sx +=  sprintf(sx, "  ...\n");
+      }
+    }
+    sx +=  sprintf(sx, "\n");
+  }
+  return (strlen(str)) ;
+}
+
+
 void addsdiag(double *mat, double scal, int n) 
 {
  int i,k ;
