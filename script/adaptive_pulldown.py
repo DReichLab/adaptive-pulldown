@@ -40,10 +40,11 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 	parameters['referencefile'] = Path(args.ref).resolve()
 	
 	if args.mt:
-		parameters['chrom'] = '90' # Nick's magic number for MT
+		parameters['chrom'] = 90 # Nick's magic number for MT
 		parameters['polymask'] = 'NO'
+		parameters['polymaskfile'] = Path(args.polymask).resolve() # damagescore fails without polymaskfile
 	else:
-		parameters['maxchrom'] = '24' # human autosomes 1-22, X, Y
+		parameters['maxchrom'] = 24 # human autosomes 1-22, X, Y
 		parameters['polymask'] = 'YES'
 		parameters['polymaskfile'] = Path(args.polymask).resolve()
 	
@@ -69,6 +70,7 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 
 	return parameters, output_parameter_file
 
+# Nick's parameter files use macros. Apply these to parameter s to yield end value. 
 def parameters_substitutions(parameters, s):
 	for label, value in parameters.items():
 		if label in s:
@@ -138,7 +140,9 @@ output: log files, histogram and geno, ind, snp files go here
 		with open(args.ind_file) as f:
 			ind, sex, group_id = f.readline().strip().split(maxsplit=2)
 
-	check_for_file([args.bam, args.snp, args.snp_lists, args.ref, args.polymask])
+	check_for_file([args.bam, args.snp, args.snp_lists, args.ref])
+	if not args.mt:
+		check_for_file([args.polymask])
 	
 	index_bam(args.samtools, args.bam)
 
@@ -167,11 +171,13 @@ output: log files, histogram and geno, ind, snp files go here
 
 	if not args.skip_histmake:
 		histmake_log = run_external('histmake', args.exe, ind, parameter_filepath, pulldown_output_dir)
+		histmake_filename = parameters_substitutions(parameters, parameters['histfilename'])
 	if not args.skip_damagescore:
 		damagescore_log = run_external('damagescore', args.exe, ind, parameter_filepath, pulldown_output_dir)
+		pullitbam_filename = parameters_substitutions(parameters, parameters['pullitbam'])
 
+	output_path = Path(pulldown_output_dir)
 	if not args.skip_pullit:
-		output_path = Path(pulldown_output_dir)
 		# these are the expected SNP file outputs
 		normal_snps = output_path / f'{ind}.snp'
 		damage_restricted_snps = output_path / f'{ind}_d.snp'
@@ -190,10 +196,15 @@ output: log files, histogram and geno, ind, snp files go here
 		sleep(args.delay)
 		# reduce space for duplicate SNP files
 		link_identical_files(Path(args.snp).resolve(), [normal_snps, damage_restricted_snps])
-
-		# outputs for collation
-		histmake_filename = parameters_substitutions(parameters, parameters['histfilename'])
-		pullitbam_filename = parameters_substitutions(parameters, parameters['pullitbam'])
 		
-		anno_file_values = [str(x) for x in [ind, output_path.resolve(), histmake_log.name, damagescore_log.name, pullit_log.name, pullit_damage_log.name, normal_snps.stem, damage_restricted_snps.stem, histmake_filename, pullitbam_filename]]
-		print('\t'.join(anno_file_values))
+	outputs = [ind, output_path.resolve(), 
+			histmake_log.name if not args.skip_histmake else '', 
+			damagescore_log.name if not args.skip_damagescore else '', 
+			pullit_log.name if not args.skip_pullit else '', 
+			pullit_damage_log.name if not args.skip_pullit else '', 
+			normal_snps.stem if not args.skip_pullit else '', 
+			damage_restricted_snps.stem if not args.skip_pullit else '', 
+			histmake_filename if not args.skip_histmake else '', 
+			pullitbam_filename if not args.skip_damagescore else '']
+	anno_file_values = [str(x) for x in outputs]
+	print('\t'.join(anno_file_values))
