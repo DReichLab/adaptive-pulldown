@@ -20,7 +20,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1633"   
+#define WVERSION   "1634"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -873,7 +873,7 @@ int main(int argc, char **argv)
   }
 
   if (pmdthresh) { 
-    printpmdhist(npops) ;
+    printpmdhist() ;
     destroypmdhist() ;
   }
 

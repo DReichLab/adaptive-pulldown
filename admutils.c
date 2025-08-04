@@ -571,15 +571,15 @@ unsigned int hasharr(char **xarr, int nxarr)
 // code modified at suggestion of Chris Chang
 {
   
-   int  thash, i, n ;  
-   unsigned int hash ;
+   int i, n ;  
+   unsigned int hash, thash ;
 
    hash = 0 ;  
 
    for (i=0; i< nxarr; i++)  { 
     thash = hashit(xarr[i]) ;
     hash *= 17 ;
-    hash ^= (unsigned int) thash ;
+    hash ^= thash ;
    }
    return hash ;
 }
