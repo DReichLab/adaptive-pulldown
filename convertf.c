@@ -17,7 +17,7 @@
 #include "exclude.h"
 #include "h2d.h"
 
-#define WVERSION   "8620"
+#define WVERSION   "8621"
 /** 
  reformats files.             
  pedfile junk (6, 7 cols, ACGT added)
@@ -803,7 +803,7 @@ main (int argc, char **argv)
   }
 
   cputimes(0, 4) ;
-  printf("callng outfiles\n") ;
+  printf("calling outfiles\n") ;
   fflush(stdout) ;
 
   numout = outfiles (snpoutfilename, indoutfilename, genooutfilename,

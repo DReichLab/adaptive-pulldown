@@ -16,7 +16,7 @@ extern int numchrom ;
 #define MAXSTR 1024
 #define MAXFF   128
 
-int hashit (char *str)  ;
+unsigned int hashit (char *str)  ;
 
 int countcol(char *fname) {
  FILE *fp ;
@@ -566,34 +566,37 @@ void putep(SNP *cupt, int k, int val)
 
 }
 
-int hasharr(char **xarr, int nxarr)  
+unsigned int hasharr(char **xarr, int nxarr)  
 // in application ordering  matters so we hash order dependent 
+// code modified at suggestion of Chris Chang
 {
   
-   int hash, thash, i, n ;  
+   int  thash, i, n ;  
+   unsigned int hash ;
 
    hash = 0 ;  
 
    for (i=0; i< nxarr; i++)  { 
     thash = hashit(xarr[i]) ;
     hash *= 17 ;
-    hash ^= thash ;
+    hash ^= (unsigned int) thash ;
    }
    return hash ;
 }
-int hashit (char *str) 
+unsigned int hashit (char *str) 
 {
 /* simple and unimpressive hash function NJP */
-   int j, len, hash ; 
+   int j, len ; 
+   unsigned int hash ;
 
    hash = 0 ;
    len = strlen(str) ;
 
    for (j=0; j<len ; j++) {  
      hash *= 23 ;
-     hash += (int) str[j] ;
+     hash += (unsigned int) (unsigned char) str[j] ;
    }
-   return hash ;
+   return  hash ;
 }
 void
 wbuff(unsigned char *buff, int num, int g) 

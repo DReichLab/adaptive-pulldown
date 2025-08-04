@@ -285,6 +285,43 @@ pick2 (int n, int *k1, int *k2)
   *k2 = l2;
 }
 
+
+int pickn(int a, int b, int n) 
+// pick n from a+b; how many are a 
+// find slick routine ;
+{
+ int nn,  t, i, aa, bb, x  ; 
+ aa = a ; bb = b ;
+ if (n>nn) return -1 ; // edge case
+ x = 0 ;
+ for (i=0; i < n; ++i) { 
+  if (aa==0) return x ; 
+  if (bb==0) return x+n-i ;
+  nn = aa + bb ;
+  t = ranmod(nn) ; 
+  if (t<aa) {  
+   ++x ; --aa ; 
+  }
+  else --bb ;
+ }
+ return x ;  
+}
+
+
+int ranqclip(int *pa, int *pb, int popsizelimit) 
+{
+  int a, b , x ; 
+  static int ncall = 0 ; 
+  a = *pa ; 
+  b = *pb ; 
+  x = pickn(a, b, popsizelimit) ; 
+  ++ncall ; 
+  if (x<0) return a ; 
+  *pa = x ; 
+  *pb = popsizelimit - x ;  
+  return x ; 
+}
+
 void
 ranperm (int *a, int n)
 

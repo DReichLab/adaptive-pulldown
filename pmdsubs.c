@@ -14,6 +14,7 @@ extern double pontus_c ;   //  .01
 extern double pontus_pi;   // .001
 
 extern int verbose ;
+extern long numpoly ; 
 
 extern int udgtype ;
 extern char *regstring ;
@@ -389,11 +390,12 @@ double deaminf(HISTS *hpt, double ap, double bp, int kcat)
 }
 
 double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *polys, char *cpgs, int *****htab) 
+
 {
 
   int t, qual, i, j, k, x, len,  pos, pp ;
   int t0, t1 ;
-  char rbase, cseq, cref ;
+  char rbase, cseq, cref, cc ;
   double yscore = 0.0, y1, y2 ;
   int rcat, kcat ; 
   HISTS **bighist, *hpt, *hpt0 ;  
@@ -403,13 +405,14 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
   static long ncall = 0 ; 
   static double aprior, bprior ; 
 
-  char *poly, *cpg ; 
+  char *poly = NULL, *cpg = NULL ; 
 
   len = readpt -> readlen ;
   pos = readpt -> pos ;
 
-  poly = polys + pos - 1 ;
-  cpg = cpgs + pos - 1 ;
+  if (polys != NULL)  poly = polys + pos - 1 ;
+  if (cpgs != NULL) cpg = cpgs + pos - 1 ; // not used at present
+
 
   if (len<=0) return 0.0 ;
   rcat = readpt -> rgcat ;
@@ -420,6 +423,7 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
   if (ncall==1) { 
    bpars(&aprior, &bprior, 0.01, 0.01*0.01) ; 
    printf("beta prior for deamination prob: %9.3f %9.3f\n", aprior, bprior) ;
+// printf("poly: %x\n", poly) ;
   }
 
   bighist = bighistlist[rcat] ;
@@ -434,12 +438,17 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
   
 
   
+  cc = '?' ; 
   for (k=0;  k<len; ++k) {
    cref = readpt -> refseq[k] ;
    cseq = readpt -> seq[k] ; 
 
-   if (verbose) printf("zzpnick %d %c\n", k, poly[k]) ;
-   if (poly[k] == '1') continue ;
+   if (poly != NULL) cc = poly[k] ;
+   if (verbose) printf("zzpnick %d %c %c %c %9.3f\n", k, cc, cref, cseq, yscore) ;
+   if (cc == '1') { 
+    ++numpoly ;  
+    continue ;
+   }
 
    cref = toupper(cref) ; 
    cseq = toupper(cseq) ; 

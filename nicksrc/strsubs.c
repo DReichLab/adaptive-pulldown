@@ -1606,6 +1606,25 @@ printstringsx (char **ss, int n)
   }
 }
 
+
+void
+printstringss (char *sout, char **ss, int n)
+// no newline
+{
+  int k;
+  char *sx ; 
+
+  sx = sout ; 
+
+  for (k = 0; k < n; ++k) {
+    if (ss[k] != NULL)
+      sx += sprintf (sx, " %s", ss[k]);
+    else
+      sx += sprintf (sx, " %s", "NULL") ;
+  }
+}
+
+
 void
 printstringsxfile (char **ss, int n, FILE *fff)
 // no newline
@@ -2515,7 +2534,18 @@ long numlinesx(char *name)
  freestring(&line) ;
  return num ;
 
-
 }
 
+void mkcmdline(char *ss, char *argv0, char *version) 
+{
+  char *sx  ; 
+  char ss1[MAXSTR] ; 
+
+  getcwd(ss1, MAXSTR) ; 
+  sx = ss ; 
+  sx += sprintf(sx, "executable: %s", argv0) ; 
+  sx += sprintf(sx, " version: %s", version) ; 
+  sx += sprintf(sx, " cwd: %s", ss1) ; 
+
+}
 

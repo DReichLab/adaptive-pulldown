@@ -279,6 +279,15 @@ getint (phandle * pp, char *parname, int *kret)
     return 1;
   }
 
+  if (strcmp (str, "yes") == 0) {
+    *kret = YES;
+    return 1;
+  }
+  if (strcmp (str, "no") == 0) {
+    *kret = NO;
+    return 1;
+  }
+
   *kret = atoi (str);
   return 1;
 }
