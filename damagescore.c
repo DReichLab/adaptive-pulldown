@@ -12,7 +12,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1661" 
+#define WVERSION   "1662" 
 
 #define MAXCHROM  100
 // printcount added
@@ -81,7 +81,7 @@ int printcount = NO ;
 int usechimp = NO ;
 int rgsplit = NO ;
 int posverbose = -999999 ;
-int scoremt  = YES ;
+int scoremt  = NO ;
 int ultima  = NO ;
 int bqclip = 999 ;  
 int mqclip = 999 ;  
@@ -583,6 +583,7 @@ int main(int argc, char **argv)
   readptx -> parent = readpt ;
 
    if (xchrom > 0) minchrom = maxchrom = xchrom ; 
+   if (xchrom == 90) scoremt = YES ;
 
 
    nclist = maxchrom - minchrom + 3 ; 
@@ -631,7 +632,7 @@ int main(int argc, char **argv)
     printf("reg: %s  reads: %d\n", regname, n) ; fflush(stdout) ;
 
     printf("chrom %s processed\n", zregname) ;
-    rnum = indxstring(reglist, nreglist, regname) ; 
+    rnum = indxstring(reglist, nreglist, zregname) ; 
     if (rnum<0) fatalx("badbug\n") ;
     regprocessed[rnum] = YES ;  
     if (chrom == 90) mtprocessed = YES ; // defensive programming
