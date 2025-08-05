@@ -15,3 +15,5 @@ grabpars
 nickhash
 rgprune
 mkdeamin
+gmon.out
+core.*
