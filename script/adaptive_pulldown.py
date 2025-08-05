@@ -42,7 +42,6 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 	if args.mt:
 		parameters['chrom'] = 90 # Nick's magic number for MT
 		parameters['polymask'] = 'NO'
-		parameters['polymaskfile'] = Path(args.polymask).resolve() # damagescore fails without polymaskfile
 	else:
 		parameters['maxchrom'] = 24 # human autosomes 1-22, X, Y
 		parameters['polymask'] = 'YES'
