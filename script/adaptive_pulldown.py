@@ -139,9 +139,11 @@ output: log files, histogram and geno, ind, snp files go here
 		with open(args.ind_file) as f:
 			ind, sex, group_id = f.readline().strip().split(maxsplit=2)
 
-	check_for_file([args.bam, args.snp, args.snp_lists, args.ref])
+	check_for_file([args.bam, args.ref])
 	if not args.mt:
 		check_for_file([args.polymask])
+	if not args.skip_pullit:
+		check_for_file([args.snp, args.snp_lists])
 	
 	index_bam(args.samtools, args.bam)
 
