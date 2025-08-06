@@ -109,6 +109,7 @@ if __name__ == "__main__":
 	parser.add_argument('hist', nargs='+', help='histmake output from which to compute damage')
 	parser.add_argument('--digits', type=int, default=3)
 	parser.add_argument('-d', '--damage', action='store_true', help="Wrapper of Nick's mkdeamin utility to estimate damage 5' C->T, 3' G->A, 3' C->T at end positions. This averages across read groups weighted by reads and ignores reverse strands")
+	parser.add_argument('--damage_label_addition', help="Label to add to damage labels, for example, to differentiate between nuclear and MT")
 	parser.add_argument('-l', '--library_type', action='store_true', help="Show library type and UDG treatment estimated for entire file")
 	parser.add_argument('--udg', action='store_true', help="Show UDG treatment on its own line")
 	parser.add_argument('-r', '--read_group', action='store_true', help='analyze read groups for library type (single v. double stranded) and UDG treatment')
@@ -123,7 +124,10 @@ if __name__ == "__main__":
 		damage_averages = parse_mkdeamin(mkdeamin.stdout, summaries)
 		damage_out = [label]
 		for damage_type, value in damage_averages.items():
-			damage_out.append(f'damage_{damage_type}')
+			damage_label_parts = ['damage', damage_type]
+			if args.damage_label_addition:
+				damage_label_parts.insert(1, args.damage_label_addition)
+			damage_out.append('_'.join(damage_label_parts))
 			damage_out.append(f'{round(value, args.digits)}')
 		if args.damage:
 			print('\t'.join(damage_out))
