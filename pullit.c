@@ -884,7 +884,7 @@ int main(int argc, char **argv)
    printf("%20s ", indx -> egroup) ;
    if (dnum[j] == 0) meandepth = 0 ;
    else meandepth = (double) dsum[j] / (double) dnum[j] ;
-   printf("mean depth: %12.6f coverage: %d\thits: %d\n", meandepth, dcover[j], dsum[j]) ; 
+   printf("mean depth: %12.6f coverage: %d\n", meandepth, dcover[j]) ; 
  }
   
  if (numrg>0) {
