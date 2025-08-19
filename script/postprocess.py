@@ -9,6 +9,8 @@ if __name__ == "__main__":
 	parser.add_argument('-s', '--stem', action='store_true', help='output path to normal and damage-restricted stems')
 	parser.add_argument('--hist', action='store_true', help='output histogram file path from histmake that can be used to compute damage')
 	parser.add_argument('-d', '--damage_scored_bam', action='store_true', help='output path to bam/cram with damage score')
+	parser.add_argument('--pullit_normal_log', action='store_true', help='output path to normal pullit log')
+	parser.add_argument('--pullit_damage_restricted_log', action='store_true', help='output path to damage-restricted pullit log')
 
 	args = parser.parse_args()
 
@@ -35,3 +37,7 @@ if __name__ == "__main__":
 					print(histmake_histogram)
 				if args.damage_scored_bam:
 					print(damage_scored_bam)
+				if args.pullit_normal_log:
+					print(pullit_normal_log)
+				if args.pullit_damage_restricted_log
+					print(pullit_damage_restricted_log)
