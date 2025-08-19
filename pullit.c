@@ -3055,6 +3055,7 @@ printcover(char *tag, int *ccount)
   printf(" %10s ", "SNPs") ;
   printf(" %10s ", "Hits") ;
   printf(" %12s ", "Mean Depth") ;
+  printf(" %10s ", "TotalDepth") ;
   printnl() ;
  }
 
@@ -3068,6 +3069,7 @@ printcover(char *tag, int *ccount)
  }
  
  printf(" %12.4f", y) ;
+ printf(" %10d ", ccount[2]) ;
  printnl() ;
 
 }
