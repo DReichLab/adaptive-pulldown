@@ -39,5 +39,5 @@ if __name__ == "__main__":
 					print(damage_scored_bam)
 				if args.pullit_normal_log:
 					print(pullit_normal_log)
-				if args.pullit_damage_restricted_log
+				if args.pullit_damage_restricted_log:
 					print(pullit_damage_restricted_log)
