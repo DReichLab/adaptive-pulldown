@@ -19,7 +19,7 @@ posbasestats:		YES
 udgmode:			nick22
 writeall:			YES
 write_unmapped:		YES
-tempfilename:		temp_damagescore
+tempfilename:		GENETICID.temp_damagescore
 
 snpname:		SNPSET
 outputformat:	transpose_packed
