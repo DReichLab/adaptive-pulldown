@@ -43,7 +43,10 @@ if __name__ == "__main__":
 				values['invalid_snps'] = int(fields[4])
 				values['mean_error_probability'] = float(fields[-1])
 			
+	output = []
 	if args.label:
-		print(args.label, end='\t')
+		output.append(args.label)
 	for key, value in values.items():
-		print(f'{key}\t{value}', end='\t')
+		output.append(key)
+		output.append(value)
+	print('\t'.join(str(x) for x in output))
