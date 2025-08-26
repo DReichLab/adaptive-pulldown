@@ -103,7 +103,7 @@ def parse_mkdeamin(s, summary):
 	return averages
 
 if __name__ == "__main__":
-	parser = argparse.ArgumentParser(description="")
+	parser = argparse.ArgumentParser(description="Suite of postprocessing for Nick's histmake output.")
 
 	parser.add_argument('--dir', help="directory containing mkdeamin", default=Path(__file__).resolve().parent.parent) # executable is up one level
 	parser.add_argument('hist', nargs='+', help='histmake output from which to compute damage')
