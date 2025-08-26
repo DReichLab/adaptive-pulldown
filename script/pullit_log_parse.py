@@ -8,7 +8,9 @@ if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="Parse pullit log to retrieve values to tab-delimited key-value text format")
 
 	parser.add_argument('pullit_log', help='pullit log file output to parse')
-	parser.add_argument('-l', '--label', help='ID label to preface output')
+	label_group = parser.add_mutually_exclusive_group()
+	label_group.add_argument('-l', '--label', help='ID label to preface output')
+	label_group.add_argument('-i', '--infer_label', action='store_true', help='Use beginning of filename without suffixes to infer label.')
 	args = parser.parse_args()
 
 	values = {}
@@ -46,6 +48,12 @@ if __name__ == "__main__":
 	output = []
 	if args.label:
 		output.append(args.label)
+	elif args.infer_label:
+		path = Path(args.pullit_log)
+		s = path.name
+		for suffix in path.suffixes[::-1]:
+			s = s.removesuffix(suffix)
+		output.append(s)
 	for key, value in values.items():
 		output.append(key)
 		output.append(value)
