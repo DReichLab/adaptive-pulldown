@@ -20,7 +20,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1640" 
+#define WVERSION   "1670" 
 
 // printcount added
 // meandepth added
@@ -326,6 +326,10 @@ int main(int argc, char **argv)
   printf("cwd: %s\n", getcwd(ss, MAXSTR)) ;
   printnl() ;
 
+  setref(&reffasta, iubfile, "Href") ;     
+  ref[0] = strdup(reffasta) ;
+  printf("reference: %s\n", reffasta) ; 
+ 
   if (histfilename == NULL) fatalx("no histfile!\n") ;
   printf("histfilename: %s\n", histfilename) ;
 
@@ -403,9 +407,6 @@ int main(int argc, char **argv)
   
   printf("numsnps: %d  numindivs:  %d\n", numsnps, numindivs) ;
   fflush(stdout) ;
-
-   getfalist(&refname, 1, iubfile, ref) ;  // ref[0] is now reference fasta ;  
-   printf("reference: %s\n", ref[0]) ; 
 
    if (polymask) {
     getfalist(&polyname, 1, iubfile, polyref) ;  // ref[0] is now reference fasta ;  
@@ -783,7 +784,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "cramname:", &bamname) ;  
    getstring(ph, "sampname:", &sampname) ;  
    getstring(ph, "refname:", &refname) ;  
-   getstring(ph, "referencefile:", &ref[0]) ;  
+   getstring(ph, "referencefile:", &reffasta) ;  
    getint(ph, "minchrom:", &minchrom) ;
    getint(ph, "maxchrom:", &maxchrom) ;
    getint(ph, "chrom:", &xchrom) ;

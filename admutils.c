@@ -1677,6 +1677,56 @@ int getsnpvals(double *vals,  SNP **snpmarkers, int numsnps, char *vname)
   return nvalid ;
 }
 
+void setref(char **preffasta, char *iubfile, char *tag) 
+{     
+
+ char *reffasta, **rrr  ;
+ int t ; 
+ reffasta = *preffasta ; 
+ if (reffasta != NULL) return ;
+ ZALLOC(rrr, 1, char *) ; 
+ if (iubfile == NO) fatalx("no database\n") ;
+ t = getfalist(&tag, 1, iubfile, rrr) ; 
+ if (t < 0) fatalx("no %s tag in database %s\n", tag, iubfile) ;
+ *preffasta = strdup(rrr[0]) ;
+ freeup(rrr, 1) ; 
+}
 
 
 
+
+
+void setplimit (Indiv ** indivmarkers, int numindivs,
+           char **eglist, int numeg, int plimit)
+{
+  int *indnums;
+  int *psize;
+  int i, k, kk;
+  Indiv *indx;
+
+  ZALLOC (indnums, numindivs, int);
+  ZALLOC (psize, numeg, int);
+
+
+  idperm (indnums, numindivs);
+  ranperm (indnums, numindivs);
+
+  for (i = 0; i < numindivs; i++) {
+    k = indnums[i];
+    indx = indivmarkers[k];
+    if (indx->ignore)
+      continue;
+    kk = indxindex (eglist, numeg, indx->egroup);
+    if (kk < 0)
+      continue;
+    ++psize[kk];
+    if (psize[kk] > plimit)
+      indx->ignore = YES;
+  }
+
+
+
+  free (psize);
+  free (indnums);
+
+}

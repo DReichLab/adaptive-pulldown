@@ -12,7 +12,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1662" 
+#define WVERSION   "1670" 
 
 #define MAXCHROM  100
 // printcount added
@@ -406,8 +406,6 @@ int main(int argc, char **argv)
   }
 
 
-  if (reffasta != NULL) printf("reference fasta: %s\n", reffasta) ;
-
   if (numchrom<0) numchrom = 22 ;  
   if (numchrom != 22)  printf("numchrom: %d\n", numchrom) ;
   sprintf(xregname, "%d", numchrom+1) ;  
@@ -509,9 +507,10 @@ int main(int argc, char **argv)
   
   fflush(stdout) ;
 
-   getfalist(&refname, 1, iubfile, ref) ;  // ref[0] is now reference fasta ;  
-   printf("reference: %s\n", ref[0]) ; 
-   if (reffasta == NULL) reffasta = strdup(ref[0]) ; 
+  setref(&reffasta, iubfile, "Href") ;     
+  ref[0] = strdup(reffasta) ;
+  printf("reference: %s\n", reffasta) ; 
+ 
 
    if (polymask) {
     getfalist(&polyname, 1, iubfile, polyref) ;  
@@ -532,7 +531,7 @@ int main(int argc, char **argv)
     }
    }
   if (writeall == NO) isbad = NO  ;
-   if (isbad == YES) fatalx("exiting -- missing contig: %s\n", sx) ; 
+   if (isbad == YES) fatalx("exiting -- missing contig: %s\n", badsx) ; 
   
    
   
@@ -786,7 +785,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "pullitfile:", &outbam) ;  
    getstring(ph, "sampname:", &sampname) ;  
    getstring(ph, "refname:", &refname) ;  
-   getstring(ph, "referencefile:", &ref[0]) ;  
+   getstring(ph, "referencefile:", &reffasta) ;  
    getint(ph, "minchrom:", &minchrom) ;
    getint(ph, "maxchrom:", &maxchrom) ;
    getint(ph, "chrom:", &xchrom) ;

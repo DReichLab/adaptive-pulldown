@@ -20,7 +20,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1634"   
+#define WVERSION   "1670"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -91,7 +91,6 @@ int *rgcats = NULL ;
 int hasrggroup = YES ;
 int *bglen ;
     
-char **iublist = NULL ; 
 int flipstrand = NO ;  // debug/test only
 int tdebug = NO ;
 int useeprob = NO ; 
@@ -107,6 +106,7 @@ int pullcat = -1 ;
 char *dstag = "ds:f:" ; 
 char *rctag = "rc:i:" ; 
 int oldtags = NO ;
+char **iublist ; // needed by popsubs
 
 int *threshlo, *threshhi, *quallo ;
 char *iubpops = NULL ;
@@ -263,7 +263,6 @@ int minchrom = 1 ;
 int maxchrom = 97 ;
 int xchrom = -1 ;
 
-char *reffasta = NULL ;
 
 char *outputname = NULL ;
 FILE *ofile ;
@@ -272,7 +271,6 @@ double fakespacing = 0.0 ;
 char  unknowngender = 'U' ;
 
 char *regname = NULL ;
-char **iublist ;
 char *regstring ; 
 char *snpmark = NULL ; 
 int reglen ;
@@ -297,7 +295,10 @@ char *fasta ;
 
 char *histfilename = NULL ;
 char histf2[MAXSTR] ;
+
 char *ref[1] ;  // ref seq name
+char *refname = "Href" ;
+char *reffasta = NULL ;
 
 READ  **readlist, *readpt, *readptx, *rpt ; 
 
@@ -341,6 +342,7 @@ int stripindivs(Indiv **indivmarkers, int numindivs) ;
 char *prntfile(char *iname, char *tagstring)  ;
 int gtfile(char *bigname, char *outname, char *tagstring)  ;
 int getfalist(char **poplist, int npops, char *dbfile, char **iublist)  ;
+void setref(char **preffasta, char *iubfile, char *tag) ;
 int checkread(READ *readpt)  ;
 int setrgcat(int *rgcat, char **rglist, int numrg, char *rggroupname) ;
 int getrgcat(int *rgcatlist, char **rglist, int numrg, char *rggroup)  ;
@@ -394,7 +396,6 @@ int main(int argc, char **argv)
   int pos, isnp, jsnp, gval ;
   SNP *cupt ;
   Indiv *indx ;
-  char *refname = "Href" ;
 
   int numvind, nignore, numrisks = 1 ;
   int chrom, lastchrom = -1 ;  
@@ -442,6 +443,7 @@ int main(int argc, char **argv)
   printf("cwd: %s\n", getcwd(ss, MAXSTR)) ;
   printnl() ;
 
+  ref[0] = NULL ; 
   readcommands(argc, argv) ;
 
   histfilename = adapthist ;
@@ -466,6 +468,11 @@ int main(int argc, char **argv)
   if (pullcat >= 0) printf("pullcat: %d\n", pullcat) ;
 
   if (cpgonly) killcpg = NO ;
+
+  setref(&reffasta, iubfile, "Href") ;     
+  ref[0] = strdup(reffasta) ;
+  printf("reference: %s\n", reffasta) ; 
+ 
 
   ZALLOC(khlist, 1000, KINFO *) ; 
   for (i=0; i<1000; ++i) { 
@@ -520,13 +527,6 @@ int main(int argc, char **argv)
   printf("seed: %d\n", seed) ;
 
   printf("adapthresh: %10.4f\n", adaptthresh) ; 
-
-  if (reffasta != NULL) ref[0] = strdup(reffasta) ;
-  if (reffasta == NULL) reffasta = strdup(ref[0]) ; 
-  if (reffasta == NULL) fatalx("no reference fasta set!\n") ;
-  printf("reference: %s\n", reffasta) ; 
-
-
 
   if (numchrom<0) numchrom = 22 ;  
   if (numchrom != 22)  printf("numchrom: %d\n", numchrom) ;
@@ -627,10 +627,6 @@ int main(int argc, char **argv)
   
   printf("numsnps: %d  numindivs:  %d\n", numsnps, numindivs) ;
   fflush(stdout) ;
-
-  getfalist(&refname, 1, iubfile, ref) ;  // ref[0] is now reference fasta ;  
-
-  printf("reference: %s\n", ref[0]) ; 
 
   if (poplistname == NULL) poplistname = strdup(indivname) ;
 
@@ -884,7 +880,7 @@ int main(int argc, char **argv)
    printf("%20s ", indx -> egroup) ;
    if (dnum[j] == 0) meandepth = 0 ;
    else meandepth = (double) dsum[j] / (double) dnum[j] ;
-   printf("mean depth: %12.6f coverage: %d\n", meandepth, dcover[j]) ; 
+   printf("mean depth: %12.6f coverage: %d\thits: %d\n", meandepth, dcover[j], dsum[j]) ; 
  }
   
  if (numrg>0) {
@@ -1281,7 +1277,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "badrgname:", &badrgname) ;
    getstring(ph, "readdepthname:", &readdepthname) ;
    getstring(ph, "ref:", &reffasta) ;   // upwards compatible
-   getstring(ph, "referencefile:", &ref[0]) ;  
+   getstring(ph, "referencefile:", &reffasta) ;  
 
    getint(ph, "lomap:", &lomap) ;
    getint(ph, "loqual:", &loqual) ;
@@ -3042,6 +3038,7 @@ void checkbam(char *samtoolspath, char *bamname)
  if (ret != 0) fatalx("samtools quickcheck fails for %s\n", bamname) ;
 
 }
+
 void
 printcover(char *tag, int *ccount) 
 {
