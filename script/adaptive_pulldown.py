@@ -93,10 +93,10 @@ def run_external(executable_name, executable_directory, identifier, parameter_fi
 
 if __name__ == "__main__":
 	parser = argparse.ArgumentParser(description="""Run histmake, damagescore, and pullit for a bam file. 
-This uses 3 directories
-executable (exe): The histmake, damagescore, and pullit binaries are here
-working: Temporary files are created here: parameters, initial ind. Each pulldown should have its own working directory because the parameters_from_python file is included. 
-output: log files, histogram and geno, ind, snp files go here
+This uses 3 directories:
+1. executable (exe): The histmake, damagescore, and pullit binaries are here. 
+2. working: Temporary files are created here: parameters, initial ind. Each pulldown should have its own working directory because the parameters_from_python file is included. 
+3. output: log files, histogram and geno, ind, snp files go here.
  """)
 
 	ind_group = parser.add_mutually_exclusive_group(required=True)
