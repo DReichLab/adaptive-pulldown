@@ -421,13 +421,11 @@ z2x2 (double *a)
   return z;
 }
 
-
-double
-conchi (double *a, int m, int n)
-/* a is m rows n columns.  contingency chisq */
+int testconchi(double *a, int m, int n) 
 {
+
   double *rsum, *csum, ee, tot = 0, chsq = 0, y;
-  int i, j, k;
+  int i, j, k, ok = YES;
 
   ZALLOC (rsum, m, double);
   ZALLOC (csum, n, double);
@@ -442,6 +440,41 @@ conchi (double *a, int m, int n)
 	  tot += a[k];
 	}
     }
+  for (i = 0; i < m; i++) {
+   if (rsum[i] < EPS1) ok = NO ;
+  }
+  for (j = 0; j < n; j++) {
+   if (csum[j] < EPS1) ok = NO ;
+  }
+  free(rsum) ; 
+  free(csum) ;
+
+  return ok ;
+
+}
+
+double
+conchi (double *a, int m, int n)
+/* a is m rows n columns.  contingency chisq */
+{
+  double *rsum, *csum, ee, tot = 0, chsq = 0, y;
+  int i, j, k;
+
+  if (testconchi(a, m, n) == NO) return -888 ;
+  ZALLOC (rsum, m, double);
+  ZALLOC (csum, n, double);
+
+  for (i = 0; i < m; i++)
+    {
+      for (j = 0; j < n; j++)
+	{
+	  k = i * n + j;
+	  rsum[i] += a[k];
+	  csum[j] += a[k];
+	  tot += a[k];
+	}
+    }
+
   if (tot < 0.001)
     fatalx ("(conchi) no data\n");
   for (i = 0; i < m; i++)

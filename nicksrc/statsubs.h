@@ -30,6 +30,7 @@ void tailstats(double *x, double a, int isupper) ;
 double zprob(double p) ;
 void setzptable() ;
 double z2x2(double *a) ;
+int testconchi(double *a, int m, int n) ;
 double conchi(double *a, int m, int n)  ;
 double conchiv(double *a, int m, int n)  ;
 double chitest(double *a, double *p, int n) ;
