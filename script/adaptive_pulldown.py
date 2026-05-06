@@ -1,12 +1,9 @@
 import argparse
 from collections import OrderedDict
-import re
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 from time import sleep
-import os
 
 from link_identical_files import link_identical_files
 from read_group_categories import read_group_categories
