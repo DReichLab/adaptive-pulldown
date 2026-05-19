@@ -44,7 +44,10 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 		parameters['polymask'] = 'YES'
 		parameters['polymaskfile'] = Path(args.polymask).resolve()
 	
-	parameters['histfilename'] = 'OUTPUT/GENETICID.hist'
+	if args.histfilename:
+		parameters['histfilename'] = Path(args.histfilename).resolve()
+	else:
+		parameters['histfilename'] = 'OUTPUT/GENETICID.hist'
 	
 	if args.snp_lists:
 		parameters['snppanellistname'] = Path(args.snp_lists).resolve()
@@ -120,6 +123,7 @@ This uses 3 directories:
 	parser.add_argument('--mt', action='store_true', help="Run only on MT chromosome without polymask. Nick's software uses chrom: 90")
 
 	parser.add_argument('--skip_histmake', action='store_true', help='do not run histmake')
+	parser.add_argument('--histfilename', help='Provide the prerun histmake output. Implies skip_histmake')
 	parser.add_argument('--skip_damagescore', action='store_true', help='do not run damagescore')
 	parser.add_argument('--skip_pullit', action='store_true', help='do not run pullit')
 	parser.add_argument('-o', '--output', default='./pulldown', help="output directory for log files and genotype files.")
@@ -167,7 +171,7 @@ This uses 3 directories:
 	# damage restricted
 	create_individual_file(f'{ind}_d.ind', ind + '_d', sex, group_id)
 
-	if not args.skip_histmake:
+	if not args.skip_histmake and args.histfilename is None:
 		histmake_log = run_external('histmake', args.exe, ind, parameter_filepath, pulldown_output_dir)
 		histmake_filename = parameters_substitutions(parameters, parameters['histfilename'])
 	if not args.skip_damagescore:
