@@ -204,13 +204,13 @@ This uses 3 directories:
 		link_identical_files(Path(args.snp).resolve(), [normal_snps, damage_restricted_snps])
 		
 	outputs = [ind, output_path.resolve(), 
-			histmake_log.name if not args.skip_histmake else '', 
+			histmake_log.name if not args.skip_histmake and not args.histfilename else '', 
 			damagescore_log.name if not args.skip_damagescore else '', 
 			pullit_log.name if not args.skip_pullit else '', 
 			pullit_damage_log.name if not args.skip_pullit else '', 
 			normal_snps.stem if not args.skip_pullit else '', 
 			damage_restricted_snps.stem if not args.skip_pullit else '', 
-			histmake_filename if not args.skip_histmake else '', 
+			histmake_filename if not args.skip_histmake and not args.histfilename else '', 
 			pullitbam_filename if not args.skip_damagescore else '']
 	anno_file_values = [str(x) for x in outputs]
 	print('\t'.join(anno_file_values))
