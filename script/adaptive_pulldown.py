@@ -22,6 +22,8 @@ def check_for_file(paths):
 		if path is not None and not Path(path).is_file():
 			raise FileNotFoundError(path)
 
+# Create single parameters file for Nick's histmake, damagescore, and pullit programs. 
+# combine command line arguments with the parameter file
 def create_parameters_file(identifier, output_directory, read_groups_file, args):
 	output_parameter_file = Path(output_directory) / f'{identifier}.parameters'
 	bam_path = Path(args.bam).resolve()
@@ -58,6 +60,7 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 	if not args.skip_damagescore:
 		parameters['pullitbam'] = 'GENETICID.ALIGNMENTEXTENSION'
 	parameters['readbam'] = args.readbam
+	parameters['outputformat'] = args.outputformat
 	
 	with open(output_parameter_file, 'w') as f:
 		for label, value in parameters.items():
@@ -128,6 +131,7 @@ This uses 3 directories:
 	parser.add_argument('--skip_pullit', action='store_true', help='do not run pullit')
 	parser.add_argument('-o', '--output', default='./pulldown', help="output directory for log files and genotype files.")
 	parser.add_argument('--bam_pulldown_dir', action='store_true', help="Create a new pulldown directory in same directory as bam, with bam.pulldown_<output>")
+	parser.add_argument('--outputformat', default='transpose_packed', choices=['eigenstrat', 'packedancestrymap', 'transpose_packed', 'packedped'], help="Format for genotype files from pullit")
 
 	args = parser.parse_args()
 

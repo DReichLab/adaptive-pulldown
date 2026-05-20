@@ -22,7 +22,6 @@ write_unmapped:		YES
 tempfilename:		GENETICID.temp_damagescore
 
 snpname:		SNPSET
-outputformat:	transpose_packed
 printsymscore:	NO
 printahist:		NO
 majmode:		NO
