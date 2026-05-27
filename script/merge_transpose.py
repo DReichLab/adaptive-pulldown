@@ -27,8 +27,6 @@ def check_snp_file(snp_filename):
 			if len(fields) != 6:
 				raise ValueError("does not have expected 6 fields: '{}'".format(snp_line))
 			chromosome = fields[1]
-			if not chromosome.isdigit() or (int(chromosome) < 1 or int(chromosome) > 24):
-				raise ValueError("bad chromosome '{}', {}".format(snp_line, chromosome))
 			
 			try:
 				cm = float(fields[2])
