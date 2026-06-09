@@ -42,6 +42,8 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 		parameters['chrom'] = 90 # Nick's magic number for MT
 		parameters['polymask'] = 'NO'
 	else:
+		if args.y_only:
+			parameters['chrom'] = 24
 		parameters['maxchrom'] = 24 # human autosomes 1-22, X, Y
 		parameters['polymask'] = 'YES'
 		parameters['polymaskfile'] = Path(args.polymask).resolve()
@@ -123,7 +125,9 @@ This uses 3 directories:
 	
 	parser.add_argument('-r', '--ref', default='/n/groups/reich/matt/pipeline/static/hs37d5.fa', help="reference genome")
 	parser.add_argument('--polymask', default='/n/groups/reich/matt/pipeline/static/reference/1Kpoly.fa', help="polymask to mask out genome positions with known variation")
-	parser.add_argument('--mt', action='store_true', help="Run only on MT chromosome without polymask. Nick's software uses chrom: 90")
+	chrom_group = parser.add_mutually_exclusive_group()
+	chrom_group.add_argument('--mt', action='store_true', help="Run only on MT chromosome without polymask. Nick's software uses chrom: 90")
+	chrom_group.add_argument('--y_only', action='store_true', help="Run only on Y chromosome.")
 
 	parser.add_argument('--skip_histmake', action='store_true', help='do not run histmake')
 	parser.add_argument('--histfilename', help='Provide the prerun histmake output. Implies skip_histmake')
