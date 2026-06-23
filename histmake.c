@@ -19,8 +19,7 @@
 
 #include "cigsubs.h" 
 
-
-#define WVERSION   "1670" 
+#define WVERSION   "1838" 
 
 // printcount added
 // meandepth added
@@ -59,8 +58,11 @@
 // deaminhistname fixed for indels
 // more careful memory allocation  
 // processdups added
+// countbases added (used by damagescore in drfancy )
 
 int ***LC, ***RC ;
+
+long ***cbases ;   // numrg X 2 X 12 
 
 int mapreg = YES ; 
 
@@ -81,6 +83,8 @@ int flipstrand = NO ;  // debug/test only
 int printrd = NO ;
 int posbasestats = NO ; 
 char *cadjustname = NULL ;
+int cadjstackbase = NO ; 
+//  YES => base dist is stack dependent
 int ultima = NO ;  
 int bqclip = 999 ;  
 int mqclip = 999 ;  
@@ -136,6 +140,7 @@ char xregname[10], yregname[10], mtregname[10] ;
 char *udgmode = NULL ;
 int udgtype = -1 ;
 int calcudgtype = YES ;
+int udgverbose = NO ;
 
 extern int checksizemode ;
 // the variables below should not be needed
@@ -201,6 +206,7 @@ char **rawpoplist ;
 char **fullpoplist ;
 
 char *badrgname = NULL ; 
+    
 char **bad ; 
 int nbadrg = 0 ;
 
@@ -275,6 +281,7 @@ void calcudg(HIST **bighist, int *stype, int *utype) ;
 void deaminhist(HIST **bighist, FILE *fff) ;
 void countbasepos () ;
 void  setthreshx(THRESH *pthresh)  ;
+int testconchi(double *a, int m, int n) ;
  
 FILE *samstream ;
 
@@ -321,10 +328,14 @@ int main(int argc, char **argv)
     return 0 ;
    }
 
+
   printf("executable: %s\n", argv[0]) ; 
   printf("version: %s\n", WVERSION) ; 
+  printnl() ;
+  printcmdline(argc, argv)  ;
   printf("cwd: %s\n", getcwd(ss, MAXSTR)) ;
   printnl() ;
+  setdump(coredump) ;
 
   setref(&reffasta, iubfile, "Href") ;     
   ref[0] = strdup(reffasta) ;
@@ -342,6 +353,7 @@ int main(int argc, char **argv)
 
   if (bqclip < 900) printf("bqclip: %d\n", bqclip) ;
   if (mqclip < 900) printf("mqclip: %d\n", mqclip) ;
+  if (udgverbose) printf("udgverbose set\n") ;
 
   nreject = nindelx = nindel = 0 ;
   if (cadjustname != NULL) posbasestats = YES ;
@@ -523,7 +535,11 @@ int main(int argc, char **argv)
     t = 2*readedge + 1 ;  if (t>50) fatalx("read window too big\n") ;
 
     ZALLOC(bighistlist, numrgcats, HIST **)  ; 
+    ZALLOC(cbases, numrgcats, long **)  ; 
+
     for (j=0; j<numrgcats; ++j) { 
+
+     cbases[j] = initarray_2Dlong(2, 12, 1) ;
      
      ZALLOC(bighistlist[j], maxbighistlen, HIST *) ;
      bighist = bighistlist[j] ; 
@@ -548,10 +564,6 @@ int main(int argc, char **argv)
       }
     }
  
-
- 
-
-
     t = 0 ; 
     ivclear(ppwk, -9999, 200) ;
     ptoax = ppwk+100 ; // index can be negative
@@ -642,7 +654,15 @@ int main(int argc, char **argv)
   deaminfile = stdout ; 
   if (deaminhistname != NULL) openit(deaminhistname, &deaminfile, "w") ; 
 
-  dumphist(histfilename, bighistlist, ultima) ; 
+
+  for (k=0; k<numrgcats; ++k) {  
+   for (j=0; j<=1; ++j) { 
+    printf("cbases rcat: %d strand: %d\n", k, j) ; 
+    printlmat(cbases[k][j], 3, 4) ; 
+   }
+  }
+
+ dumphist(histfilename, bighistlist, ultima) ; 
 
  if (deaminhistname  != NULL) { 
   fclose(deaminfile) ;
@@ -810,6 +830,9 @@ void readcommands(int argc, char **argv)
    getint(ph, "ispair:", &ispair) ;
    getint(ph, "readsumm:", &readsumm) ;
    getint(ph, "processdups:", &processdups) ;
+   getint(ph, "coredump:", &coredump);
+   getint(ph, "cadjstackbase:", &cadjstackbase) ;
+   getint(ph, "udgverbose:", &udgverbose) ;
 
    getdbl(ph, "pmdlo:", &pmdlo) ;
    getdbl(ph, "pmdhi:", &pmdhi) ;
@@ -987,6 +1010,7 @@ int grabreference(char *reg, int pos, int len, char *refstring)
     return -1 ;
    }
 // last char is regstring + pos -1 + lenx -1 
+   if (pos <= 0) return -1 ;
    if ((pos + lenx -2) > (reglen -1)) return -1 ; 
    strncpy(sss, regstring + pos-1, lenx) ;
    for (k=0; k<len-lenx; ++k) { 
@@ -1205,6 +1229,7 @@ int countsam(int firstpos, int lastpos)
 
      t = 0 ; 
      if (hasrggroup) t = readpt -> rgcat = getrgcat(rgcats, rgclist, numrgc, readpt -> rgstring) ;    
+     else t = readpt -> rgcat = 0 ; 
      if (t==-9999) ++rgnone ;
      if (t<0) { 
        ++rgmiss ;
@@ -1340,17 +1365,22 @@ int ppp(int rpos, int len)
 
 } 
 
-int iclip(int x, int lo, int hi) 
+int cbump(long *xbases, int pos, char *rstring, int rlen, int mode)  
 {
+  long *zbases  ; 
+  char cc ;  
+  int t ;
 
- if (x < lo)
-    return lo;
-  if (x > hi)
-    return hi;
-  return x;
-
+  if (pos <= 0) return -2 ;
+  if (pos > rlen) return -2 ;
+  zbases = xbases + mode*4 ;
+  cc = rstring[pos-1] ; 
+  t = base2num(cc) ; 
+  if (t<0) return -1 ; 
+  ++zbases[t] ; 
+  return 1 ;
 }
-    
+
 void counthist (READ *readpt, HIST **bighist)  
 // main count routine
 {
@@ -1360,7 +1390,10 @@ void counthist (READ *readpt, HIST **bighist)
      int mq, bq ;
      HIST *hpt ;
      int rlen ; 
-     
+     int ffpos, llpos, midpos ;
+     long *xbase ;
+     int minmq = 20, minbq = 20 ;
+     static long nx = 0 ; 
     
 
      ++nread ;
@@ -1377,6 +1410,13 @@ void counthist (READ *readpt, HIST **bighist)
      mq = readpt -> mapq ;
      mq = iclip(mq, 0, hd1) ;
 
+     xbase = cbases[readpt -> rgcat][strand] ;
+     ++nx ;  
+     if (nx<-1) {      
+      printf("zzcbase: %d %d\n", readpt -> rgcat, strand) ;  
+      printlmat(xbase, 3, 4) ;
+     }
+
      k = 0 ; 
      pp = readpt -> pos + k ;   
 
@@ -1387,7 +1427,9 @@ void counthist (READ *readpt, HIST **bighist)
      if ((a>=0) && (b>=0)) ++LC[strand][a][b] ;
 
      k = readpt -> readlen - 1 ;
+     ffpos = readpt -> pos - 1 ;  
      pp = readpt -> pos + k ;   
+     llpos = pp ;  
 
      cb = cseq = toupper(readpt -> seq[k]) ;        
      ca = rstring[pp-1] ;
@@ -1434,6 +1476,18 @@ void counthist (READ *readpt, HIST **bighist)
       if (hpt -> hsum == BIGINT ) stopcount = YES ;  
       maxmq = MAX(maxmq, mq) ;
       maxbq = MAX(maxbq, bq) ;
+      if (mq < minmq) continue ; 
+      if (bq < minbq) continue ; 
+      if (pp==1) cbump(xbase, ffpos, rstring, rlen, 0) ;
+      if (pp==-1) cbump(xbase, llpos, rstring, rlen, 1) ;
+      if (pp==99) { 
+       midpos = p ; 
+       cbump(xbase, midpos, rstring, rlen, 2) ;
+      }
+     }
+     if (nx<-1) {      
+      printf("zzcbase2: %d %d\n", readpt -> rgcat, strand) ;  
+      printlmat(xbase, 3, 4) ;
      }
      
 }
@@ -1464,6 +1518,10 @@ void csq(long *xa, long *xb)
 
   floatitl(zz, xa, 4) ;
   floatitl(zz+4, xb, 4) ;
+  if (testconchi(zz, 2, 4) == NO) { 
+   printf("*** (csq) warning. No data at read ends\n") ;
+   return ;
+  }  
   ychi = conchi(zz, 2, 4) ;
   if (ychi < -99) return ; 
   ytail = rtlchsq(1*3, ychi) ; 
@@ -1507,37 +1565,29 @@ void cstats(long **cc)
   printnl() ;
 }
 
-void writecadj(long **cc, int jnum, int snum, FILE *cfff) 
+void writecadj(long **cc, long *cb, int jnum, int snum, FILE *cfff) 
 {
   int npos, t ;
   int pp, x ;
-  double **xcc, *xa, *ff, x99[4] ; 
-  double wscale[4], y ; 
+  double wscale[4], y, ww[4], wbase[4], ff[4] ; 
   
-
   if (cfff == NULL) return ;
-  npos = 2*readedge + 1 ;
-  xcc = initarray_2Ddouble(npos, 4, 0) ;  // 1 is a tiny flatten
-  for (x=0; x<npos; ++x) {  
-   ff = xcc[x] ; 
-   floatitl(ff, cc[x], 4) ;
-   vsp(ff, ff, 1, 4) ; // flatten 
-   bal1(ff, 4) ;
-   pp = atop(x, readedge) ;
-   if (pp==99) { 
-     copyarr(ff, x99, 4) ;
-     fprintf(cfff, "##base dist: ") ;
-     printmatfile(x99, 1, 4, cfff) ;
-   }
-  }
-  if (x99 == NULL) fatalx("(writecadj) bad bug\n") ;
+
+  fprintf(cfff, "##base distribution: ") ;
+  fprintf(cfff, "strand %d stack %d ", snum, jnum) ;
+  floatitl(wbase, cb, 4) ; 
+  bal1(wbase, 4) ;
+  printmatwxfile(wbase, 1, 4, 4, cfff) ; 
+  printlmatwfile(cb, 1, 4, 4, cfff) ;
   if (flatbase) {
     fprintf(cfff, "##flatbase used\n") ;
-    vclear(x99, 1.0, 4) ; bal1(x99, 4) ;
+    vclear(wbase, 1.0, 4) ; bal1(wbase, 4) ;
   }
   for (x=0; x<npos; ++x) {  
-   ff = xcc[x] ; 
-   vvd(wscale, x99, ff, 4) ;  // crude scaling
+   floatitl(ff, cc[x], 4) ; 
+   vsp(ff, ff, 1, 4) ;
+   bal1(ff, 4) ;
+   vvd(wscale, wbase, ff, 4) ;  // crude scaling
    vmaxmin(wscale, 4, &y, NULL) ;  
    vst(wscale, wscale, 1.0/y, 4) ;
    pp = atop(x, readedge) ;
@@ -1545,6 +1595,7 @@ void writecadj(long **cc, int jnum, int snum, FILE *cfff)
    printmatfile(wscale, 1, 4, cfff) ;
   }
 }
+
 
 void countbasepos  ()  
 {
@@ -1554,14 +1605,17 @@ void countbasepos  ()
   int ds, tt ;
   FILE *fff = stdout ;
   int npos ; 
-  long **countb ;
+  long **countb,  *** cbase, **cball ; 
   FILE *cadjfile = NULL ;
+  int minmq = 20, minbq = 20 ; 
 
   if (posbasestats == NO) return ;
   if (cadjustname != NULL) openit (cadjustname, &cadjfile, "w") ; 
   npos = 2*readedge + 1 ;
 
   countb = initarray_2Dlong(npos, 4, 0) ;
+  cbase = initarray_3Dlong(2, numrgcats, 4, 0) ;
+  cball = initarray_2Dlong(2, 4, 0) ;
 
   printf("countb allocated\n") ;
 
@@ -1583,6 +1637,29 @@ void countbasepos  ()
     printf( "\n") ;
    }
   }
+  for (j=0; j<numrgcats; ++j) { 
+   for (s=0; s<=1; ++s) {
+   bighist = bighistlist[j] ;
+   for (a1=0; a1<hd1; ++a1) { 
+    for (a2=0; a2<hd2; ++a2) { 
+     a3 = s ;
+     a4 = 2*readedge ; 
+     t = htable[a1][a2][a3][a4] ;  
+     if (t<0) continue ; 
+     histpt = bighist[t] ; 
+     for (k=0; k<16; ++k) { 
+       u = k % 4 ;  
+       cbase[s][j][u] += histpt -> hist[k] ;
+       cball[s][u] += histpt -> hist[k] ;
+     } 
+   }}}} 
+  for (j=0; j<numrgcats; ++j) { 
+   if (cadjstackbase) break ;
+   for (s=0; s<=1; ++s) {
+    copylarr(cball[s], cbase[s][j], 4) ; 
+   }}
+    
+
 
 
 // don't process bighistlistu for now
@@ -1604,11 +1681,21 @@ void countbasepos  ()
        } 
    }}}
    cstats(countb) ;      
-   writecadj(countb, j, s, cadjfile) ;    
+   writecadj(countb, cbase[s][j], j, s, cadjfile) ;    
  }} 
 
  free2Dlong(&countb, npos) ; 
+ free3Dlong(&cbase, 2, numrgcats) ; 
+ free2Dlong(&cball, 2) ; 
 
+}
+
+void setww(double *a, long *z)  
+{
+ floatitl(a, z, 12) ;
+ bal1(a, 4) ;
+ bal1(a+4, 4) ;
+ bal1(a+8, 4) ;
 }
 
 void dumphist(char *fname, HIST ***bigh, int ultmode) 
@@ -1621,6 +1708,7 @@ void dumphist(char *fname, HIST ***bigh, int ultmode)
   char fname2[MAXSTR] ;
   static int udgtype = -1 ;
   int numwrite = 0 ; 
+  double ww[12] ;
 
   if (fname == NULL) return ; 
 
@@ -1659,9 +1747,17 @@ void dumphist(char *fname, HIST ***bigh, int ultmode)
    }
 
    if (calcudgtype) {
+    if (udgverbose) verbose = YES ;
     if (udgtype <0) calcudg(bighist, &ds, &udgtype) ; 
     fprintf(fff, "## histogram %d ", j) ; 
     fprintf(fff, " : %s\n", udgm(ds, udgtype)) ; 
+    verbose = NO ;
+   }
+   for (k=0; k<=1; ++k) { 
+    setww(ww, cbases[j][k]) ; 
+    fprintf(fff, "##prevbase") ; printmatwxfile(ww, 1, 4, 4, fff) ;   fprintf(fff, "%d %2d\n", k, j) ;
+    fprintf(fff, "##postbase") ; printmatwxfile(ww+4, 1, 4, 4, fff) ; fprintf(fff, "%d %2d\n", k, j) ;
+    fprintf(fff, "##midbase ") ; printmatwxfile(ww+8, 1, 4, 4, fff) ; fprintf(fff, "%d %2d\n", k, j) ;
    }
 
    for (a1=0; a1<=maxmq; ++a1) { 
@@ -1805,6 +1901,7 @@ void deaminhist(HIST **bighist, FILE *fff)
 
 }
 
+/**
 void calcudg(HIST **bighist, int *stype, int *utype) 
 // calculate type for a histogram 
 {
@@ -1829,6 +1926,7 @@ void calcudg(HIST **bighist, int *stype, int *utype)
 
 
  maxcl = hd1*hd2*hd3*hd4 + 1000 ; 
+ printf("calcudg verbose: %d\n") ;
  
  dlen = 2*readedge + 1 ; 
 
@@ -1877,6 +1975,15 @@ void calcudg(HIST **bighist, int *stype, int *utype)
    x2p[x] = pp ;
    copylarr(ttt+4, bbdata[strand][x], 4) ; 
  }
+ if (verbose) { 
+  printf("%10s", "##") ;
+  printf("%10s ", "CC") ; 
+  printf("%10s ", "CT") ; 
+  printf("%10s ", "GG") ; 
+  printf("%10s ", "GA") ; 
+  printnl() ;
+ } 
+ 
  strandtype = strdup("single") ; 
  udgmode = strdup("half") ; 
  tt = 1 ; // udg 
@@ -1936,6 +2043,7 @@ void calcudg(HIST **bighist, int *stype, int *utype)
 
  return  ;
 }
+*/
 
 char *udgm(int ds, int tt) 
 {
@@ -1985,3 +2093,142 @@ void crackx(long *bb, HIST *hpt )
  bx[3] = jx[8] ;  // GA 
 
 }
+
+void calcudg(HIST **bighist, int *stype, int *utype) 
+// calculate type for a histogram 
+{
+
+#define MAXCL 20000 
+ HIST *histpt  ; 
+ int mapq, baseq,strand, pos, ppos ;   
+ long cc[4], bb[8], **clist, *csum ;  
+ int maxcl, numcl ; 
+ int a1, a2, a3, a4 ; 
+  int j, jmax, t, dlen ;
+  long *bbb, *ttt  ; 
+  long **bdata, ***bbdata ; 
+  int pp, x ;
+  int *x2p ;
+
+  double aa[4], yct, yga, ychi, yrat ; 
+  double yca, ycb ; 
+  char *strandtype, *udgmode ;
+  int ds = NO, ph = YES, tt = 1  ; 
+  double y1, y2 ; 
+
+
+ maxcl = hd1*hd2*hd3*hd4 + 1000 ; 
+ 
+ dlen = 2*readedge + 1 ; 
+
+ ZALLOC(bbdata, 2, long **) ; 
+ bbdata[0] = initarray_2Dlong(dlen+5, 4, 0) ;
+ bbdata[1] = initarray_2Dlong(dlen+5, 4, 0) ;
+
+  numcl = 0 ; 
+
+   clist = initarray_2Dlong(maxcl, 8, 0) ;
+
+   for (a1=0; a1<hd1; ++a1) { 
+    for (a2=0; a2<hd2; ++a2) { 
+     for (a3=0; a3<hd3; ++a3) { 
+      for (a4=0; a4<hd4; ++a4) { 
+       t = htable[a1][a2][a3][a4] ;  
+       if (t<0) continue ; 
+       histpt = bighist[t] ; 
+       if (histpt -> hsum == 0) continue ; 
+       crackx(bb, histpt) ;
+       copylarr(bb, clist[numcl], 8) ;
+        ++numcl ;
+   }}}}
+
+ ZALLOC(csum, numcl, long) ; 
+ for (j=0; j<numcl; ++j) { 
+  csum[j] = longsum(clist[j]+4, 4) ; 
+ }
+ lvlmaxmin(csum, numcl, &jmax, NULL) ;
+ bbb = clist[jmax] ;  
+ mapq = bbb[0] ; 
+ baseq = bbb[1] ;  
+ strand = bbb[2] ;  
+ pp = bbb[3] ;  
+
+ if (verbose) { 
+  printf("calcudg: largest histogram line ") ; printlmat(bbb, 1, 4) ;
+ }
+
+ ZALLOC(x2p, dlen+5, int) ; 
+ for (j=0; j<numcl; ++j) { 
+   ttt = clist[j] ; 
+   if (ttt[0] != mapq) continue ;
+   if (ttt[1] != baseq) continue ;
+   strand = ttt[2] ; 
+   if (strand<0) fatalx("bad strand\n")  ; 
+   if (strand>1) fatalx("bad strand\n")  ; 
+   pp = ttt[3]; 
+   x = ptox(pp) ;
+   x2p[x] = pp ;
+   copylarr(ttt+4, bbdata[strand][x], 4) ; 
+ }
+ strandtype = strdup("single") ; 
+ udgmode = strdup("half") ; 
+ tt = 1 ; // udg  half
+ for (strand=0; strand <=1; ++strand) {
+  for (x=1; x<=dlen; ++x) {  
+   pp = x2p[x] ; 
+   if (verbose) { 
+    printf(" %3d %3d : ", strand, pp) ;
+    printlmatx(bbdata[strand][x], 1, 4) ;
+   } 
+
+   floatitl(aa, bbdata[strand][x], 4)  ; 
+   vsp(aa, aa, 1, 4) ; 
+   yct = aa[1]/asum(aa, 2) ; 
+   yga = aa[3]/asum(aa+2, 2) ; 
+   if ((strand == 0) && (pp == 1)) yca = yct ; 
+   if ((strand == 0) && (pp == 5)) ycb = yct ; 
+   if (verbose) {
+    printf(" %9.3f", 1000*yct) ;
+    printf(" %9.3f", 1000*yga) ;
+   } 
+   yrat = log(yct/yga)  ;
+   ychi = conchi(aa, 2, 2) ;     
+   if (verbose) {
+    printf(" yca %9.3f", 1000*yca) ; 
+    printf(" ycb %9.3f", 1000*ycb) ; 
+    printf(" yrat %9.3f", yrat) ; 
+    printf(" ychi %9.3f", ychi) ; 
+    printnl() ;
+   } 
+   if ((pp==99) && (fabs(yrat)<0.5)) {
+     strandtype = strdup("double") ;
+     ds = YES ; 
+   } 
+   if ((strand == 0) && (pp==5) && (ycb>0.1*yca)) {
+    udgmode = strdup("minus") ;
+    ph = NO ;
+    tt = 0 ; 
+   }
+  }
+ } 
+ if (tt>0) { 
+  strand = 0 ; x = 2 ; floatitl(aa, bbdata[strand][x], 4)  ;  vsp(aa, aa, 1, 4) ; y2 = aa[1]/asum(aa, 2) ;
+  strand = 0 ; x = 1 ; floatitl(aa, bbdata[strand][x], 4)  ;  vsp(aa, aa, 1, 4) ; y1 = aa[1]/asum(aa, 2) ;
+  yrat = y1/y2 ; 
+  if (yrat < 4.0) tt = 2 ; 
+ }
+ printf("## strand udg: %s\n", udgm(ds, tt)) ; 
+
+ free2Dlong(&clist, maxcl) ;
+ free(csum) ;
+ free2Dlong(&bbdata[0], dlen+5) ;
+ free2Dlong(&bbdata[1], dlen+5) ;
+ free(bbdata) ;
+ free(x2p) ;
+
+ *utype = tt ; 
+ *stype = ds ; 
+
+ return  ;
+}
+

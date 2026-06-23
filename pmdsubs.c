@@ -28,6 +28,9 @@ static int pmdhlo = -20, pmdhhi = 20, pmdhlen=0, pmdnpops=0 ;
 static int **pmdhist  = NULL;
 static double **pmdmoments ;
 
+static double *****zdd = NULL, *****zee = NULL, *zdamvals = NULL ;
+static int emnumiter = 1000 ;
+
 int setudgtype(char *udgmode) 
 {
  int t ;
@@ -41,6 +44,7 @@ int setudgtype(char *udgmode)
  t = strcmp(udgmode, "half")  ; if (t==0) return 1 ;
  t = strcmp(udgmode, "single")  ; if (t==0) return 3 ;
  t = strcmp(udgmode, "nick22")  ; if (t==0) return 10 ;
+ t = strcmp(udgmode, "nick25")  ; if (t==0) return 20 ;
 
  printf("*** warning: udgmode not recognized: pmd not used\n") ;
  return -1 ;
@@ -389,6 +393,122 @@ double deaminf(HISTS *hpt, double ap, double bp, int kcat)
 
 }
 
+
+
+double pmd_nick25(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *polys, char *cpgs, int *****htab) 
+
+{
+
+  int t, qual, i, j, k, x, len,  pos, pp, a, abspp ;
+  int t0, t1 ;
+  char rbase, cseq, cref, cc ;
+  double yscore = 0.0, y1, y2 ;
+  int rcat, kcat ; 
+  HISTS **bighist, *hpt, *hpt0 ;  
+  HISTINFO *hinfo ; 
+  double **eef, **ddf ; 
+
+  int maxmq, maxbq, mq, bq, strand, readedge ; 
+  static long ncall = 0 ; 
+  static double aprior, bprior ; 
+
+  char *poly = NULL, *cpg = NULL ; 
+  int r, c, u ;
+  double dscore[2], damval, yy[2], z0, z1 ; 
+
+  len = readpt -> readlen ;
+  pos = readpt -> pos ;
+
+  if (polys != NULL)  poly = polys + pos - 1 ;
+  if (cpgs != NULL) cpg = cpgs + pos - 1 ; // not used at present
+
+
+  if (len<=0) return 0.0 ;
+  rcat = readpt -> rgcat ;
+  if (rcat<0) return yscore ;
+
+  ++ncall ;
+
+  bighist = bighistlist[rcat] ;
+  hinfo = histinfo[rcat] ; 
+  
+
+  mq = MIN(hinfo -> maxmq, readpt -> mapq) ;
+  if (mq<0) fatalx("bad hinfo  maxmq unset!\n") ;
+
+  strand = readpt -> strand ; 
+  readedge = hinfo -> nump ;   
+  
+  cc = '?' ; 
+  damval = zdamvals[rcat] ; 
+  dscore[0] = log(1.0-damval) ; 
+  dscore[1] = log(damval) ; 
+  for (k=0;  k<len; ++k) {
+   cref = readpt -> refseq[k] ;
+   cseq = readpt -> seq[k] ; 
+
+   if (poly != NULL) cc = poly[k] ;
+   if (verbose) printf("zzpnick25 %d %c %c %c %9.3f\n", k, cc, cref, cseq, yscore) ;
+   if (cc == '1') { 
+    ++numpoly ;  
+    continue ;
+   }
+
+   cref = toupper(cref) ; 
+   cseq = toupper(cseq) ; 
+   r = base2num(cref) ; 
+   c = base2num(cseq) ; 
+   if (r<0) continue ;
+   if (c<0) continue ;
+
+   bq = readpt -> iqual[k] ; 
+   bq = MIN(hinfo -> maxbq, bq) ; 
+
+   j = readpt -> readlen - (k+1)  ;
+   if (k<j) {
+    pp = k+1 ;
+   }
+   else {
+    pp = -(j+1) ;
+  }
+  abspp = abs(pp) ;
+  if (abspp>readedge) pp = 99 ; 
+  
+  a = ptoa(pp, readedge) ; 
+  eef = zee[rcat][mq][bq] ; 
+  ddf = zdd[rcat][strand][a] ; 
+/** 
+ from nick25_damage.tex 
+\begin{eqnarray}
+ z(r,v; m,b,p,s) & = & d z_0(r,v; m,b,p,s) +  (1-d) z_1(r,; m,b,p,s) \ where \\
+ z_0(r,v; m,b,p,s) & = & E(r,v, m,b) \\
+ z_1(r,v; m,b,p,s) & = & \sum_u E(u, v,  m,b) D(r,  u; p, s) \\
+\end{eqnarray}
+*/
+  z0 = eef[r][c] ; 
+  z1 = 0 ; 
+  for (u=0; u<=3; ++u)  {  
+   z1 += eef[u][c] * ddf[r][u] ; 
+  }
+  dscore[0] += log(z0) ; 
+  dscore[1] += log(z1) ; 
+
+   if (verbose) { 
+    printf("zzpmd25 %d %d %d %d ", mq, bq, strand, pp) ; 
+    printf(" %c %c ", cref, cseq) ; 
+    printf(" %9.3f", z0) ;
+    printf(" %9.3f", z1) ;
+    printf(" %9.3f", log(z1/z0)) ;
+    printnl() ;
+   }
+ }
+ yscore = dscore[1] - dscore[0] ;
+ 
+ return yscore ; 
+
+}
+
+
 double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *polys, char *cpgs, int *****htab) 
 
 {
@@ -474,17 +594,6 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
    t = htab[mq][bq][strand][x][rcat] ;
    if (t<0) continue ; 
    hpt = bighist[t] ;
-
-   if (hpt == NULL) {  
-    t = 40400 ; 
-    hpt = bighist[t] ;  
-    printf("zzqtab %d %x :", t, hpt) ; 
-    printf(" %d %d %d %d\n", mq, bq, strand, x) ;
-    printf("qbug %d %d %d %d %d\n", t, hpt -> mq, hpt -> bq, hpt -> strand, hpt -> pp) ; 
-    printread(readpt) ;
-    fflush(stdout) ;
-    fatalx("bug\n") ;
-   }
 
    x = ptoa(99, readedge) ; 
    t0 = htab[mq][bq][strand][x][rcat] ;
@@ -670,3 +779,404 @@ void printpmdhist()
  fflush(stdout) ;
 }
 
+int emsetup(double *pdamval, double ******pee, double ******pdd, HISTINFO **histinfo, int numrgcats, int emiter) 
+{
+  HISTINFO *hipt ; 
+  double *****ee, *****dd, **aa  ; 
+  int k, i, j, x, s ; 
+  int r, c ;
+  int maxmq, maxbq, nump, maxx ; 
+
+  emnumiter = emiter ;
+  maxmq = maxbq = nump = 0 ; 
+  for (k=0; k<numrgcats; ++k)  {  
+    hipt = histinfo[k] ;  
+    maxmq = MAX(maxmq, hipt -> maxmq) ; 
+    maxbq = MAX(maxbq, hipt -> maxbq) ; 
+    nump = MAX(nump, hipt -> nump) ; 
+  } 
+    printf("zzemsetup  %d %d %d\n",  maxmq, maxbq, nump) ; fflush(stdout) ; 
+    maxx  = 2*nump ;  
+    ee = initarray_5Ddouble(numrgcats, maxmq+1, maxbq+1, 4, 4, 1) ; 
+    *pee = ee ; 
+
+   for (k=0; k < numrgcats; ++k) {
+    for (i=0; i <= maxmq; ++i)  {
+     for (j=0; j <= maxbq; ++j) {
+      aa = ee[k][i][j]  ;
+      for (r=0; r < 4; ++r) {
+       aa[r][r] = 99 ; 
+       bal1(aa[r], 4) ; 
+      }
+     } 
+    }
+   }
+   dd = initarray_5Ddouble(numrgcats, 2, maxx+1, 4, 4, 1) ; 
+   *pdd = dd ;  
+   for (k=0; k < numrgcats; ++k) {
+    for (s=0; s <= 1; ++s)  {
+     for (j=0; j <= maxx; ++j) {
+      aa = dd[k][s][j]  ;
+      for (r=0; r < 4; ++r) {
+       aa[r][r] = 99 ; 
+       bal1(aa[r], 4) ; 
+      }
+     }
+    }
+   }
+  vclear(pdamval, 0.01, numrgcats) ;
+
+  return 1  ; 
+
+}
+
+double dogam(double *GX, double **GE, double **GD, 
+double dam, double **ee, double **dd, double *ydata)
+
+{
+
+ double g0, g1, yy, y, yl ; 
+ double ylike ;
+ int r, c, f ; 
+ double fudge = .0001 ;
+
+ if (GX != NULL) {
+  vzero(GX, 2) ; 
+  clear2D(&GE, 4, 4, 0) ;
+  clear2D(&GD, 4, 4, 0) ;
+ }
+
+ ylike = 0 ;
+
+
+ for (r=0; r<=3; ++r) {  
+  for (c=0; c<=3; ++c) {  
+   yy = ydata[4*r+c] ;
+   g0 = ee[r][c]*(1-dam) ;
+   g1 = 0 ; 
+   for (f=0; f<=3; ++f) {  
+    g1 += dd[r][f]*ee[f][c] ;
+   }
+   g1 *= dam ; 
+   yl = g0+g1 ;
+   ylike += yy*log(yl) ;
+   if (GX != NULL) { 
+    GX[0] += yy*g0/yl ;
+    GX[1] += yy*g1/yl ;
+    GE[r][c] += yy*g0/yl ;
+    for (f=0; f<=3; ++f) {  
+     y = dd[r][f]*ee[f][c]*dam/yl ;
+      GD[r][f] += yy*y ;
+      GE[f][c] += yy*y ;
+    }
+   }
+
+ }} 
+
+ return ylike; 
+
+}
+
+double emlike(double *pdamval, double *****eex, double *****ddx, 
+ HISTINFO **histinfo, HISTS ***bighistlist, int *****htab, int numrgcats, double ybase, int rcat)  
+{
+  HISTINFO *hipt, *hinfo ; 
+  HISTS **bighist, *hpt, *hpt0 ;  
+
+  double damval, **eef, **ddf ; 
+  int k, i, j, x, s, t  ; 
+  int r, c ;
+  int maxmq, maxbq, nump, maxx ; 
+  int mq, bq, strand ;
+  double ylike, yy ; 
+  double  *Y ;
+  double *va, *vb, pdam ;
+
+
+  ZALLOC(Y, 4*4, double) ;
+  
+  
+  bighist = bighistlist[rcat] ;
+  hipt = histinfo[rcat] ; 
+  
+   maxmq = hipt -> maxmq ; 
+   maxbq = hipt -> maxbq ; 
+   nump  = hipt -> nump ; 
+   maxx  = 2*nump ;  
+
+    ylike = 0 ; 
+    for (mq=0; mq<=maxmq; ++mq) { 
+     for (bq=0; bq<=maxbq; ++bq) { 
+      for (strand=0; strand <2 ; ++strand) {
+        for (x=0; x<=maxx; ++x) { 
+         eef = eex[rcat][mq][bq] ;
+         ddf = ddx[rcat][strand][x] ;
+         damval = *pdamval ;
+
+       t = htab[mq][bq][strand][x][rcat] ;
+       if (t<0) continue ;
+       hpt = bighist[t] ;
+       floatit(Y, hpt -> hist, 16) ; 
+       ylike += dogam(NULL, NULL, NULL, damval, eef, ddf, Y) ;
+
+     }}}} 
+
+    ylike -= ybase ;  
+   
+
+ free(Y) ; 
+
+ return ylike ;
+}
+
+double emdamage(double *pdamval, double *****eex, double *****ddx, 
+ HISTINFO **histinfo, HISTS ***bighistlist, int *****htab, int numrgcats)  
+{
+  HISTINFO *hipt, *hinfo ; 
+  HISTS **bighist, *hpt, *hpt0 ;  
+
+  double ****gee, ****gdd, gdamval[2] ;
+  double damval, **eef, **ddf ; 
+  int k, i, j, x, s, t, rcat, scat  ; 
+  int r, c, pp ;
+  int maxmq, maxbq, nump, maxx ; 
+  int iter, numiter  ; 
+  int mq, bq, strand ;
+  double ylike, ybase, yy ; 
+  double *GX, **GE, **GD, *Y ;
+  double *va, *vb, pdam ;
+  static int loop = 0 ;
+
+  ZALLOC(GX, 2, double) ;
+  ZALLOC(Y, 4*4, double) ;
+  GE = initarray_2Ddouble(4, 4, 0) ; 
+  GD = initarray_2Ddouble(4, 4, 0) ; 
+
+  numiter = emnumiter ;
+  
+  for (rcat = 0; rcat< numrgcats; ++rcat) { 
+   ++loop ; 
+   if (loop > numrgcats) fatalx("yukk\n") ;
+
+
+  bighist = bighistlist[rcat] ;
+  hipt = histinfo[rcat] ; 
+  
+   maxmq = hipt -> maxmq ; 
+   maxbq = hipt -> maxbq ; 
+   nump  = hipt -> nump ; 
+   maxx  = 2*nump ;  
+   if ((maxmq<0) || (maxbq<0))  { 
+    printf("*** warning -- no data for RG cat %d\n", rcat) ;
+    continue ;
+   }
+   gee = initarray_4Ddouble(maxmq+1, maxbq+1, 4, 4, 1.0e-10) ; 
+
+   printf("gee alloc %d %d %d\n", rcat, loop, numrgcats) ;   fflush(stdout) ;
+   gdd = initarray_4Ddouble(2,  maxx+1, 4, 4, 1.0e-10) ; 
+   printf("gdd alloc\n") ;   fflush(stdout) ;
+
+   for (iter = 1; iter <= numiter; ++iter) {
+    vclear(gdamval, 1.0e-20, 2) ; 
+    
+    for (i=0; i<=maxmq; ++i) {  
+     for (j=0; j <= maxbq; ++j) {
+      clear2D(&gee[i][j], 4, 4, 1.0e-10) ;
+     }
+    }
+   for (s=0; s<=1; ++s) { 
+     for (j=0; j <= maxx; ++j) {
+      clear2D(&gdd[s][j], 4, 4, 1.0e-10) ;
+     }
+   }
+    ylike = 0 ; 
+    for (mq=0; mq<=maxmq; ++mq) { 
+     for (bq=0; bq<=maxbq; ++bq) { 
+      for (strand=0; strand <2 ; ++strand) {
+        for (x=0; x<=maxx; ++x) { 
+         eef = eex[rcat][mq][bq] ;
+         ddf = ddx[rcat][strand][x] ;
+         damval = pdamval[rcat] ;
+
+       t = htab[mq][bq][strand][x][rcat] ;
+       if (t<0) continue ;
+       hpt = bighist[t] ;
+       floatit(Y, hpt -> hist, 16) ; 
+       ylike += dogam(GX, GE, GD, damval, eef, ddf, Y) ;
+       vvp(gdamval, gdamval, GX, 2) ; 
+       plus2D(gee[mq][bq], gee[mq][bq], GE, 4, 4) ;
+       plus2D(gdd[strand][x], gdd[strand][x], GD, 4, 4) ;
+
+     }}}} 
+
+    if (iter==1) ybase = ylike ;  
+    ylike -= ybase ;  
+    t = iter % 10 ;
+    if ((iter == numiter) || (t==0)) {
+     printf("rcat: %2d ", rcat) ;
+     printf("iter: %4d  damval: %15.9f like:  %15.3f", iter, pdamval[rcat], ylike) ;
+     printnl() ;
+     fflush(stdout) ;
+    }
+    
+// now reestimates
+    bal1(gdamval, 2) ;
+    pdamval[rcat] = gdamval[1] ; 
+    for (mq=0; mq<=maxmq; ++mq) { 
+     for (bq=0; bq<=maxbq; ++bq) { 
+        eef = eex[rcat][mq][bq] ;
+        for (r=0; r<=3; ++r)  {  
+         va = eef[r] ; 
+         vb = gee[mq][bq][r] ; 
+         bal1(vb, 4) ; 
+         copyarr(vb, va, 4) ;
+         vclip(va, va, .0001, .999, 4) ;
+         bal1(va, 4) ; 
+        }
+       }}
+      for (strand=0; strand <2 ; ++strand) {
+        for (x=0; x<=maxx; ++x) { 
+         ddf = ddx[rcat][strand][x] ;
+         for (r=0; r<=3; ++r)  {  
+          copyarr(vb, va, 4) ;
+          va = ddf[r] ; 
+          vb = gdd[strand][x][r] ; 
+          bal1(vb, 4) ; 
+          copyarr(vb, va, 4) ;
+         }
+        }}
+   }
+   mq = maxmq ; bq = maxbq ;  scat = rcat ;  strand = 0        ;  
+   printf("em estimates\n") ;
+   eef = eex[scat][mq][bq] ;
+   printf("eex\n") ; printmatl2D(eef, 4, 4) ;
+   for (x=0 ; x<=maxx; ++x)  {  
+    pp = atop(x, nump) ;
+    ddf = ddx[scat][0][x] ;
+    printf("ddx %d %d %d\n", x, 0, pp) ; printmatl2D(ddf, 4, 4) ;
+    ddf = ddx[scat][1][x] ;
+    printf("ddx %d %d %d\n", x, 1, pp) ; printmatl2D(ddf, 4, 4) ;
+   }
+
+
+// destructor
+    free4D(&gee, maxmq+1, maxbq+1, 4) ;
+    free4D(&gdd, 2, maxx+1, 4) ;
+   
+ }  // rcat
+
+ fflush(stdout) ;
+
+/**
+ rcat = 0 ; 
+ damval = pdamval[rcat] ; 
+ ybase = emlike(&damval, eex, ddx, 
+  histinfo, bighistlist, htab,  numrgcats,  0,  rcat)  ;
+
+ for (x=1; x<=99; ++x)  {  
+  break ; 
+  damval = (double) x / 100.0 ; 
+  yy = emlike(&damval, eex, ddx, 
+   histinfo, bighistlist, htab,  numrgcats,  ybase,  rcat)  ;
+  printf("zzs  damval: %15.9f like:  %15.3f", damval, yy) ;
+  printnl() ;
+ 
+ }
+*/
+ 
+
+ free(GX) ; 
+ free(Y) ; 
+ free2D(&GE, 4) ;
+ free2D(&GD, 4) ;
+
+ return ylike ;
+}
+  
+void setmaxx(HISTINFO **histinfo, int numrgcats, int *pmaxmq, int *pmaxbq, int *pnump) 
+{
+
+  int rcat, maxmq, maxbq, nump ; 
+  HISTINFO *hipt ; 
+  HISTS **bighist ;  
+  
+  maxmq = maxbq = nump = 0 ; 
+
+  for (rcat = 0; rcat< numrgcats; ++rcat) { 
+
+  hipt = histinfo[rcat] ; 
+  
+   maxmq = MAX(maxmq, hipt -> maxmq) ; 
+   maxbq = MAX(maxbq, hipt -> maxbq) ; 
+   nump  = MAX(nump, hipt -> nump) ; 
+
+  }
+  *pmaxmq = maxmq ; 
+  *pmaxbq = maxbq ; 
+  *pnump = nump ;
+
+}
+
+void emcreatepars(double *pdamvals, double *****eex, double *****ddx, 
+ HISTINFO **histinfo, HISTS ***bighistlist, int *****htab, int numrgcats, int xtype)  
+{
+  HISTINFO *hipt, *hinfo ; 
+  HISTS **bighist, *hpt, *hpt0 ;  
+
+  int k, i, j, x, s, rcat, t, tt  ; 
+  int r, c ;
+  int maxmq, maxbq, nump, maxx ; 
+  
+  setmaxx(histinfo, numrgcats, &maxmq, &maxbq, &nump) ; 
+  maxx = 2*nump ; 
+
+  t = numrgcats * 2 ;  // numrgcats... stores indel pars
+  
+   if (zee == NULL) { 
+    zee = initarray_5Ddouble(t, maxmq+1, maxbq+1, 4, 4, 0) ; 
+    zdd = initarray_5Ddouble(t, 2, maxx+1,  4, 4, 0) ; 
+    ZALLOC(zdamvals, t, double) ;
+   }
+   tt = 0 ;               
+   if (xtype == 1) tt = numrgcats; 
+   copyarr5D(eex, zee + tt, numrgcats, maxmq +1, maxbq +1, 4, 4) ;
+   copyarr5D(ddx, zdd + tt, numrgcats, 2, maxx +1,  4, 4) ;
+   copyarr(pdamvals,  zdamvals +tt, numrgcats)  ; // damagescore
+   vclip(zdamvals+tt,  zdamvals +tt, .001, .999, numrgcats)  ; 
+}
+
+double drfest(double *cprob, double *baseprob, int rcat, double *cscore) 
+{
+// cprob is base distribution from "prev" or "post" 
+// baseprob is overall base distribution 
+
+
+
+  double  w2[4], ww[4], adis[4], bdis[4]  ;
+  int s, t ; 
+  double y, yl, yprob[4], theta ; 
+  double damval ;
+
+  damval = zdamvals[rcat] ; 
+  copyarr(baseprob, adis, 4) ; 
+  bal1(adis, 4) ; 
+  copyarr(cprob, ww, 4) ; 
+  bal1(ww,  4) ; 
+  vst(w2, adis, 1-damval, 4) ; 
+  vvm(bdis, ww, w2, 4) ; 
+  vclip(bdis, bdis, .00001, 999, 4) ; 
+  bal1(bdis, 4) ;
+  
+  printf("zzabdis\n") ; 
+  printmat(adis, 1, 4) ; 
+  printmat(cprob, 1, 4) ; 
+  printmat(bdis, 1, 4) ;
+
+  vvd(ww, bdis, adis, 4) ; 
+  vlog(cscore, ww, 4) ;
+
+  y = vdot(adis, cscore, 4) ; // will be negative
+  return y ;
+
+}
+  

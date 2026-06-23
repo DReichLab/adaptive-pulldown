@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/prctl.h>
 #include <xsearch.h>   
 
 
@@ -222,6 +223,14 @@ fatalx (char *fmt, ...)
   fprintf (stderr, "fatalx:\n%s", Estr);
   fflush (stderr);
   abort ();
+}
+
+void setdump(int cdump) 
+{
+
+  prctl(PR_SET_DUMPABLE, cdump) ; 
+
+
 }
 
 
@@ -698,7 +707,7 @@ numcols (char *name)
   int nsplit, num = 0;
 
   if (name == NULL)
-    fatalx ("(numlines)  no name\n");
+    fatalx ("(numcols)  no name\n");
   openit (name, &fff, "r");
   while (fgets (line, MAXSTR, fff) != NULL) {
     nsplit = splitup (line, spt, MAXCOLS);
@@ -2246,7 +2255,7 @@ numcolsq (char *name)
   int nsplit, num = 0;
 
   if (name == NULL)
-    fatalx ("(numlines)  no name");
+    fatalx ("(numcolsq)  no name");
   openit (name, &fff, "r");
   while (fgets (line, MAXSTR, fff) != NULL) {
     subcolon(line) ;

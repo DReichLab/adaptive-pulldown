@@ -16,6 +16,7 @@ int isnumword (char *str)  ;
 void ffprint (FILE *fff, char *fmt, ...) ; 
 void enuf( char *fmt, ...) ;
 void fatalx( char *fmt, ...) ;
+void setdump(int cdump) ; 
 int docommand( char *fmt, ...) ;
 long seednum() ;
 void printbl(int n) ;

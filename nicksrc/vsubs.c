@@ -246,7 +246,7 @@ lvzero (long *a, long n)
 double 
 unclip(double x, double lo, double hi) 
 {
-// if (x in [lo. hi] return nearest boundary point  
+// if (x in [lo, hi] return nearest boundary point  
  double xl, xh ; 
 
  xl = x - lo ; 
@@ -285,6 +285,18 @@ ivclip (int *a, int *b, int loval, int hival, int n)
     a[i] = MIN (t, hival);
   }
 }
+
+int iclip(int x, int lo, int hi) 
+{
+
+ if (x < lo)
+    return lo;
+  if (x > hi)
+    return hi;
+  return x;
+
+}
+    
 
 void
 vclip (double *a, double *b, double loval, double hival, int n)
@@ -1139,7 +1151,7 @@ void
 printmatl (double *a, int m, int n)
 
 /** 
- print a matrix n wide m rows  
+ print a matrix n wide m rows  %15.9f
 */
 {
   printmatwl (a, m, n, 5);
@@ -1295,6 +1307,16 @@ printmat2D (double **a, int m, int n)
   for (k = 0; k < m; ++k) {
     printf ("%3d: ", k);
     printmat (a[k], 1, n);
+  }
+}
+
+void
+printmatl2D (double **a, int m, int n)
+{
+  int k;
+  for (k = 0; k < m; ++k) {
+    printf ("%3d: ", k);
+    printmatl (a[k], 1, n);
   }
 }
 
@@ -2059,6 +2081,22 @@ initarray_2Dlong (int numrows, int numcolumns, long initval)
 }
 
 
+
+long ***
+initarray_3Dlong (int n1, int n2, int n3, long initval)
+{
+  int i;
+  long ***array;
+
+
+  ZALLOC (array, n1, long **);
+  for (i = 0; i < n1; i++) {
+    array[i] = initarray_2Dlong( n2, n3, initval) ;
+  }
+  return array;
+}
+
+
 void
 free2Dint (int ***xx, int numrows)
 {
@@ -2082,6 +2120,23 @@ free2Dlong (long ***xx, int numrows)
 
   for (i = numrows - 1; i >= 0; i--) {
     free (array[i]);
+  }
+  free (array);
+  *xx = NULL;
+}
+
+
+
+void
+free3Dlong (long ****xx, int n1, int n2) 
+{
+  long ***array;
+  int i;
+
+  array = *xx;
+
+  for (i = n1 - 1; i >= 0; i--) {
+    free2Dlong (&array[i], n2);
   }
   free (array);
   *xx = NULL;
@@ -2220,6 +2275,21 @@ addoutmul (double *mat, double *v, double mul, int n)
   }
 }
 
+
+
+void
+outer (double *out, double *a, int n)
+
+/* 
+ outerprod(a)  to out
+ trivial to recode to make ~ 2 * faster
+*/
+{
+
+  vzero(out, n*n) ;
+  addoutmul (out, a, 1.0, n);
+
+}
 
 
 
@@ -3463,42 +3533,6 @@ printmats (double *a, int m, int n,  double scale)
 
 }
   
-
-int
-printmatstr (char *str, double *a, int m, int n)
-
-/** 
- print a matrix n wide m rows  
-*/
-{
-  return printmatwstr (str, a, m, n, 5);
-}
-
-int
-printmatwstr (char *str, double *a, int m, int n, int w) 
-
-/** 
- print a matrix n wide m rows  w to a row
-*/
-{
-  int i, j, jmod;
-  char *sx ; 
-  
-  sx = str ;
-  for (i = 0; i < m; i++) {
-    for (j = 0; j < n; j++) {
-      sx +=  sprintf(sx, "%9.3f ", a[i * n + j]);
-      jmod = (j + 1) % w;
-      if ((jmod == 0) && (j < (n - 1))) {
-        sx +=  sprintf(sx, "  ...\n");
-      }
-    }
-    sx +=  sprintf(sx, "\n");
-  }
-  return (strlen(str)) ;
-}
-
-
 void addsdiag(double *mat, double scal, int n) 
 {
  int i,k ;
@@ -3569,5 +3603,150 @@ double timeofday (int mode)
   }
   y -= ttt ; 
   return y ; 
+}
+
+
+double ***
+initarray_3Ddouble (int n1, int n2, int n3, double initval)
+{
+  int i;
+  double ***array;
+
+
+  ZALLOC (array, n1, double **);
+  for (i = 0; i < n1; i++) {
+    array[i] = initarray_2Ddouble( n2, n3, initval) ;
+  }
+  return array;
+}
+
+
+double ****
+initarray_4Ddouble (int n1, int n2, int n3, int n4, double initval)
+{
+  int i;
+  double ****array;
+
+  ZALLOC (array, n1, double ***);
+  for (i = 0; i < n1; i++) {
+    array[i] = initarray_3Ddouble( n2, n3, n4, initval) ;
+  }
+  return array;
+}
+
+
+double *****
+initarray_5Ddouble (int n1, int n2, int n3, int n4, int n5, double initval)
+{
+  int i;
+  double *****array;
+
+  ZALLOC (array, n1, double ****);
+  for (i = 0; i < n1; i++) {
+    array[i] = initarray_4Ddouble( n2, n3, n4, n5, initval) ;
+  }
+  return array;
+}
+
+void
+copyarr5D (double *****za, double *****zb, int n1, int n2, int n3, int n4, int n5)
+{
+ int a1, a2, a3, a4, a5 ; 
+
+ for (a1=0; a1<n1; ++a1) { 
+  for (a2=0; a2<n2; ++a2) { 
+   for (a3=0; a3<n3; ++a3) { 
+    for (a4=0; a4<n4; ++a4) { 
+     for (a5=0; a5<n5; ++a5) { 
+
+
+       zb[a1][a2][a3][a4][a5] = za[a1][a2][a3][a4][a5]    ;
+
+ }}}}}
+}
+
+
+
+
+
+void
+free3D (double ****xx, int n1, int n2) 
+{
+  double ***array;
+  int i;
+
+  array = *xx;
+
+  for (i = n1 - 1; i >= 0; i--) {
+    free2D (&array[i], n2);
+  }
+  free (array);
+  *xx = NULL;
+}
+
+void
+free4D (double *****xx, int n1, int n2, int n3) 
+{
+  double ****array;
+  int i;
+
+  array = *xx;
+
+  for (i = n1 - 1; i >= 0; i--) {
+    free3D (&array[i], n2, n3);
+  }
+  free (array);
+  *xx = NULL;
+}
+
+
+void
+free5D (double ******xx, int n1, int n2, int n3, int n4) 
+{
+  double *****array;
+  int i;
+
+  array = *xx;
+
+  for (i = n1 - 1; i >= 0; i--) {
+    free4D (&array[i], n2, n3, n4);
+  }
+  free (array);
+  *xx = NULL;
+}
+
+
+int
+printmatstr (char *str, double *a, int m, int n)
+
+/** 
+ print a matrix n wide m rows  
+*/
+{
+  return printmatwstr (str, a, m, n, 5);
+}
+
+int
+printmatwstr (char *str, double *a, int m, int n, int w) 
+
+/** 
+ print a matrix n wide m rows  w to a row
+*/
+{
+  int i, j, jmod;
+  char *sx ; 
+  
+  sx = str ;
+  for (i = 0; i < m; i++) {
+    for (j = 0; j < n; j++) {
+      sx +=  sprintf(sx, "%9.3f ", a[i * n + j]);
+      jmod = (j + 1) % w;
+      if ((jmod == 0) && (j < (n - 1))) {
+        sx +=  sprintf(sx, "  ...\n");
+      }
+    }
+    sx +=  sprintf(sx, "\n");
+  }
+  return (strlen(str)) ;
 }
 

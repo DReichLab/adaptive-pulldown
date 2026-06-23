@@ -117,6 +117,7 @@ int isloshlass(char *pop) ;
 void setrcstrip(int mode) ;
 void  setthreshx(THRESH *pthresh)  ; 
 void  cleanthresh(THRESH *pthresh) ; 
+int flnum(READ *readpt, char *rstring, int rlen, char *polystring, int polylen, int *xf, int *xl)  ;
 
 #ifndef NJPQINFO
 typedef struct {

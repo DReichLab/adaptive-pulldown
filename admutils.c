@@ -1730,3 +1730,23 @@ void setplimit (Indiv ** indivmarkers, int numindivs,
   free (indnums);
 
 }
+
+int getrb(int pos, char *string, int len) 
+// dangerous bend string is 1-based
+{
+ char  cx ;
+ int pa = pos -1  ; 
+
+ if (string == NULL) return -4 ;
+ if (pa<0) return -3 ; 
+ if (pa>=len) return -3 ; 
+
+ cx = string[pa] ; 
+ if (isdigit(cx)) return 1000 + cx -'0' ;
+ 
+ return base2num(cx) ;
+}
+
+
+
+
