@@ -8,6 +8,7 @@
 #include "popsubs.h"
 #include "nicksam.h"
 #include "cigsubs.h"
+#include "admutils.h" 
 
 #define MAXSTR 4000 
 #define MAXFF 100
@@ -1445,6 +1446,7 @@ void cleanread(READ *readpt)
   readpt -> isxw = NO ;
   readpt -> isancient = NO ;
   readpt -> isfix = NO ;
+  readpt -> isdel = NO ;
 
   readpt -> readlen = -1 ;
   readpt -> pos = readpt -> mpos = -9999999 ;
@@ -1983,6 +1985,7 @@ void printread(READ *readpt)
  printf("duplicate: %d\n", readpt -> isdup) ;
  printf("cigar: %s\n", readpt -> cigar) ;
  printf("mapq: %d\n", readpt -> mapq) ;
+ printf("rgcat: %d\n", readpt -> rgcat) ;
  printf("flag: %0x\n",  readpt -> flag) ;
  printf("isfix: %0x\n",  readpt -> isfix) ;
  printf("samp: %s\n", readpt -> samp) ;
@@ -2370,4 +2373,34 @@ void  cleanthresh(THRESH *pthresh)
 
 }
 
+
+int flnum(READ *readpt, char *rstring, int rlen, char *polystring, int polylen, int *xf, int *xl) 
+{
+ int px, t, x=0 ;
+  
+ *xf = *xl = -1 ;
+ 
+ px = readpt -> pos  ; 
+ t = -1 ; 
+ if (polystring != NULL) { 
+  t = getrb(px, polystring, polylen) ; 
+  if (t==1001) t = -2 ; 
+  else t = 0 ;
+ }
+ if (t>=0) t = *xf = getrb(px, rstring, rlen) ;
+ if (t>=0) ++x ;
+
+ px = readpt -> pos + readpt -> readlen ; 
+ t = -1 ; 
+ if (polystring != NULL) { 
+  t = getrb(px, polystring, polylen) ; 
+  if (t==1001) t = -2 ; 
+  else t = 0 ;
+ }
+ if (t>=0) t = *xl = getrb(px, rstring, rlen) ;
+ if (t>=0) ++x ;
+
+ return x ;  // valids
+
+}
 

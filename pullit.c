@@ -13,10 +13,10 @@
 #include <getpars.h>
 #include <nicksam.h>
 
+#include "pmdsubs.h"
 #include "faidx.h"
 #include "admutils.h"
 #include "mcio.h"  
-#include "pmd.h"  
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
@@ -188,6 +188,7 @@ int numsnpvalids ;
 int ismale = NO  ; 
 
 long gxread = 0 ; 
+long numpoly = 0 ; 
 
 HISTS ***bighistlist  = NULL;  
 HISTS ***bighistlistu  = NULL;  
@@ -2778,7 +2779,7 @@ void addkbhist(int kode, int val)
    loadkh(kbhlist, index, x, -2, "Surprise: mq, bq ,... not in table ") ;  ++x ;
    loadkh(kbhlist, index, x, -3, "Allele in bam does not match SNP alleles") ; ++x ;  
    loadkh(kbhlist, index, x, -4, "Symerror above threshold") ; ++x ; 
-   loadkh(kbhlist, index, x, -5, "Rejected by base composition ajjustment") ; ++x ;
+   loadkh(kbhlist, index, x, -5, "Rejected by base composition adjustment") ; ++x ;
    loadkh(kbhlist, index, x,  1, "Base OK" ) ; ++x ; 
 
    kbhlen = x ; 
@@ -3038,7 +3039,6 @@ void checkbam(char *samtoolspath, char *bamname)
  if (ret != 0) fatalx("samtools quickcheck fails for %s\n", bamname) ;
 
 }
-
 void
 printcover(char *tag, int *ccount) 
 {
@@ -3070,5 +3070,4 @@ printcover(char *tag, int *ccount)
  printnl() ;
 
 }
-
 #include "zal.c" 

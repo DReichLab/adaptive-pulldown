@@ -12,7 +12,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "1670" 
+#define WVERSION   "2020" 
 
 #define MAXCHROM  100
 // printcount added
@@ -47,6 +47,8 @@
 // bug involving dups fixed
 // skipcontiglist added.  bam output only.  bam/cram output now compulsory.  bugfix 
 // damagescore bug fixed polymask was required , and MT dup processing corrected
+// emiter added
+// damagescore bug fixed nick25 edge case with RGcat emptyd
 
 
 
@@ -86,6 +88,7 @@ int ultima  = NO ;
 int bqclip = 999 ;  
 int mqclip = 999 ;  
 int write_unmapped = NO ;
+int emiter = 1000 ;
 
 long gxread = 0, gxwrite = 0  ; 
 
@@ -126,6 +129,8 @@ double pmdhi = 999 ;
 
 int minlen = MINL ; 
 int maxlen = MAXL ; 
+
+int emestonly = NO ;
 
 char *tempfilename = NULL ;
 int deletetemp = YES ; 
@@ -243,6 +248,10 @@ int maxmq, maxbq, nump, readedge = 10  ;
 int hd1, hd2, hd3, hd4 ;
 int *bglen ; 
 
+double ***ztable ;  // for drfancy
+double ****zscore ;    // rcat strand prev/post (A, C, G, T)
+double **zsc ; 
+
 char *adapthist = NULL ;
  long *lengthhist ;
  int toplength = 1000 ;
@@ -295,6 +304,8 @@ void  printrgc(char **rgclist, int *rgcats, long *rgcount, int numrg) ;
 int getfareglist(char **fareglist, char *fname) ;
 void striprcds(char *buff) ;
 int writeunmapped(char *inbam, FILE *samout)   ;
+int loadztable(double ***ztable, char *adaptinfo) ;  
+int flnum(READ *readpt, char *rstring, int rlen, char *polystring, int polylen, int *xf, int *xl) ;
  
 FILE *samstream, *samout ;
 
@@ -307,6 +318,8 @@ int main(int argc, char **argv)
   SNP *cupt ;
   Indiv *indx ;
   char *polyname = "polymask" ;
+  double *damvals, *****eex = NULL, *****ddx = NULL ;
+
 
   int numvind, nignore, numrisks = 1 ;
   int chrom, lastchrom = -1 ;  
@@ -335,6 +348,7 @@ int main(int argc, char **argv)
   int xnumrgcats ;
   int iscram = NO ;
   int rnum, nprocess = 0 ;
+  double *zpp, *zbb, **dmat, y ;    
 
   cputime(0) ;
   calcmem(0) ;
@@ -386,6 +400,8 @@ int main(int argc, char **argv)
    setrcstrip(striprc) ;
    udgtype = setudgtype(udgmode) ;
    udgtype = 10 ;
+   t = strcmp(udgmode, "nick25") ; 
+   if (t==0) udgtype = 20 ;
    printf("udgtype: %d\n", udgtype) ;
    clearpmdhist(1) ;
 
@@ -477,6 +493,13 @@ int main(int argc, char **argv)
   numrgcats = xnumrgcats ;
 
   printf("number of stacks: %d\n", numrgcats) ; 
+  ZALLOC(ztable, numrgcats, double **) ; 
+  
+  for (j=0; j<numrgcats; ++j) { 
+   ztable[j] = initarray_2Ddouble(2, 12, .25) ;   
+  }
+  
+  loadztable(ztable, adapthist) ;  
 
 
     if (ultima) { 
@@ -492,6 +515,31 @@ int main(int argc, char **argv)
    printf("maxbq: %d ", maxbq) ;
    printnl() ;
 
+   ZALLOC(damvals, numrgcats, double) ; 
+   zscore = initarray_4Ddouble(numrgcats, 2, 2, 4, 0) ;
+
+   if (udgtype == 20) { 
+     emsetup(damvals, &eex, &ddx, histinfo, numrgcats, emiter) ; 
+     emdamage(damvals, eex, ddx, histinfo, bighistlist, htable, numrgcats)  ;
+     emcreatepars(damvals, eex, ddx, histinfo, bighistlist, htable, numrgcats, 0)  ;
+     for (k=0; k<numrgcats; ++k) {  
+      for (s=0; s<=1; ++s) {  // strand
+
+       zpp = ztable[k][s] ; 
+       zbb = zpp+8 ;  
+       y = drfest(zpp, zbb,  k, zscore[k][s][0]) ; 
+       printf("zscore: %d %d %d %9.3f::", k, s, 0, y) ; printmat(zscore[k][s][0], 1, 4) ;
+
+       zpp += 4;  // post 
+       dmat = ddx[k][s][readedge] ; 
+       y = drfest(zpp, zbb, k, zscore[k][s][1]) ; 
+       printf("zscore: %d %d %d %9.3f::", k, s, 1, y) ; printmat(zscore[k][s][1], 1, 4) ;
+
+      }}
+
+     if (emestonly) enuf("emestonly set\n") ; 
+   } 
+
    ivzero(cest, 4) ;  
 
   nsamps = 1 ;
@@ -501,9 +549,6 @@ int main(int argc, char **argv)
   samplist[0] = strdup(sampname) ;
 
   poplist = samplist ;
-  if ((singlebam) && (nsamps != 1)) fatalx("singlebam set but nsamps !=  1\n") ;
-  if ((singlebam) && (sampname == NULL)) fatalx("singlebam set but no sampname\n") ; 
-  
   
   fflush(stdout) ;
 
@@ -844,6 +889,8 @@ void readcommands(int argc, char **argv)
    getint(ph, "maxlength:", &maxlen) ;
    getint(ph, "ultima:", &ultima) ;
    getint(ph, "indelaware:", &ultima) ;
+   getint(ph, "emestonly:", &emestonly) ;
+   getint(ph, "emiter:", &emiter) ;
    getstring(ph, "skipcontiglist:", &skipcontiglist) ;
 
    writeparsx(ph) ;
@@ -1119,12 +1166,14 @@ int countsam(int firstpos, int lastpos)
   char cseq ;
   SNP *cupt ;
   static long nxread = 0, nrgood = 0, nxwrite = 0  ; 
-  double ypmd, qpmd ; 
+  static long pubpmd = 0 ;
+  double ypmd, qpmd, qqpmd, drfscore ; 
   int rgcat, skippmd ; 
   int zret ;
   int iswitch = NO ;
   int isdel ;
   int badpos ; 
+  int xf, xl ;
 
 
    if (lastpos < firstpos) return nn ; 
@@ -1168,7 +1217,7 @@ int countsam(int firstpos, int lastpos)
      t = MIN(toplength, readpt -> readlen) ; 
      ++ lengthhist[t] ;
 
-     isdel = isindel(readpt -> cigar) ;
+     readpt -> isdel = isdel = isindel(readpt -> cigar) ;
 
      if (checkcigar(readpt -> cigar) == NO) {  
       ret = readpt -> rckode = -14 ;
@@ -1253,6 +1302,7 @@ int countsam(int firstpos, int lastpos)
      if (ret == -7)  skippmd = YES ;
      if (ret == -8)  skippmd = YES ;
      if (ret == -14) skippmd = YES ; // no damagescore for indels
+     if (ret == -1) skippmd = YES ; // no damagescore for indels
      if (ret == -3) skippmd = YES ; // mq out of range 
 
       
@@ -1296,6 +1346,44 @@ int countsam(int firstpos, int lastpos)
 
         
         break ; 
+
+      case 20: 
+        if ((ultima == NO) && (readpt -> isdel)) {
+         ypmd = -777 ; 
+         break ;
+
+        } 
+        ypmd = 777 ; 
+        flnum(readpt, regstring, reglen, polystring, polylen, &xf, &xl) ; 
+        zsc = zscore[readpt -> rgcat][readpt -> strand] ; 
+        drfscore = 0 ; 
+        if (xf>=0) drfscore += zsc[0][xf] ;
+        if (xl>=0) drfscore += zsc[1][xl] ;
+        if (iswitch == NO) {
+//       qqpmd = pmd_nick(readpt, histinfo, bighistlist, polystring, cpgstring, htable) ;
+         ypmd = pmd_nick25(readpt, histinfo, bighistlist, polystring, cpgstring, htable) ;
+         ypmd += drfscore ; 
+        }
+        if (iswitch == YES) {
+         qqpmd = pmd_nick(readpt, histinfou, bighistlistu, polystring, cpgstring, htableu) ;
+         ypmd = pmd_nick25(readpt, histinfou, bighistlistu, polystring, cpgstring, htableu) ;
+         ypmd += drfscore ; 
+        }
+
+        ++pubpmd ;
+        if (pubpmd < 10000) {
+         qqpmd = pmd_nick(readpt, histinfo, bighistlist, polystring, cpgstring, htable) ;
+         printf("zzpmd3: %d %12.3f %12.3f %12.3f\n", readpt -> pos, ypmd, qqpmd, drfscore) ;
+         if (ypmd > 140000) {  
+          verbose = YES ; 
+          printread(readpt) ; 
+          ypmd = pmd_nick25(readpt, histinfo, bighistlist, polystring, cpgstring, htable) ;
+          verbose = NO ; 
+          enuf("checknick25") ;
+         }
+        }
+
+      break ; 
 
       default: 
        fatalx("udgtype not implemented!\n") ;
@@ -1384,17 +1472,6 @@ int ppp(int rpos, int len)
     return sgn * x ; 
 
 } 
-
-int iclip(int x, int lo, int hi) 
-{
-
- if (x < lo)
-    return lo;
-  if (x > hi)
-    return hi;
-  return x;
-
-}
 
 void closesam(char *inbam, char *outbam) 
 {
@@ -1510,27 +1587,6 @@ void outbhdr(char *inbam, char *outbam)
 
 void writerc(char *buff, int ret, double pmdscore) 
 {
-/** 
- -197   rgstring unknown   
- -155   excessively long read   
- -133    No RG group but should be 
- -122    read position < 0 
- -109    Can't determine population from RG string
- -66     read past last position in snp array 
- -29     read aligned but unmapped
- -23     no slice for RG group
- -22     read oitside ref
- -11     RG in badrglist 
- -10     paired read set but not pair 
- -8      read points to empty histogram
- -7      Duplicateread
- -6      rgcat < 0 
- -5      No pulldown SNP covered by read
- -4      pmdscore out of range
- -3      MQ out of range
- -2      bad read length 
-  1      Read OK 
-*/
      static long ncall = 0 ; 
 
      addkhist(ret, 1) ;
@@ -1970,9 +2026,62 @@ void striprcds(char *buff)
   return ;
 }
 
+int loadztable(double ***ztable, char *iname) 
+{
+  FILE *fff ; 
+
+  char line[MAXSSS+1] ;
+  int nsplit, mode, t, rcat, strand, nset=0, maxrcat = 0 ;
+  int j, k ;
+  char *spt[MAXFF], *sx ; 
+  double ww[4], *zt ; 
+  int nline = 0 ;
+  
+
+  openit(iname, &fff, "r") ;
+
+  while (fgets(line, MAXSSS, fff) != NULL)  {
+   nsplit = splitup(line, spt, MAXFF) ; 
+   if (nsplit <=  0) continue ;
+   ++nline ; 
+   sx = spt[0] ; 
+   mode = -1 ;  
+   t = strcmp(sx, "##prevbase") ; if (t==0) mode = 0 ; 
+   t = strcmp(sx, "##postbase") ; if (t==0) mode = 1 ; 
+   t = strcmp(sx, "##midbase") ; if (t==0)  mode = 2 ; 
+   if (nline < 20) { 
+    printf("%s", line) ; 
+    printf("zzl %d %s\n", mode, sx) ;
+   } 
+   if (mode<0) {
+    freeup(spt, nsplit) ;
+    continue ;
+   }
+   sx = spt[6] ; 
+   rcat = atoi(sx) ; 
+   maxrcat = MAX(maxrcat, rcat) ;
+   sx = spt[5] ; 
+   strand = atoi(sx) ; 
+   for (j=0; j<4; ++j) { 
+    ww[j] = atof(spt[j+1]) ; 
+   }
+   copyarr(ww, ztable[rcat][strand] + 4*mode, 4) ;
+   ++nset ;
+  }
+  fclose(fff) ; 
+  for (j=0; j<= maxrcat; ++j) {  
+   for (k=0; k<2; ++k) { 
+    zt = ztable[j][k] ; 
+    bal1(zt, 4) ;
+    bal1(zt+4, 4) ;
+    bal1(zt+8, 4) ;
+    printf("ztable: %d %d\n", j, k) ;
+    printmat(zt, 3, 4) ; 
+   }
+  }
+  fflush(stdout) ; 
+//fatalx("OK!!\n") ;
+  return nset ; 
+}
+
 #include "zal.c" 
-
-
-
-
-

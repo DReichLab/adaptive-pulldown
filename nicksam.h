@@ -65,6 +65,7 @@ typedef struct {
   int isdup ;
   int rckode ;
   int isfix ; 
+  int isdel ; 
   double pmdscore ;
   char *readbuff ;
   int zz[3] ; 

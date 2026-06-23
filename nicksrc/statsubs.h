@@ -149,6 +149,8 @@ double foldfun(double lo, double hi, double val) ;
 double ess(double *wt, int n)  ;
 void msd(double *mean, double *sd, double *a, int n) ;
 double emlogmax(double *wt, double *mat, double *p, int neq, int nv, int niter) ; 
+double oasrho(double *covar, double yn, int p) ;
+double oascovar(double *out, double *covar, double yn, int p) ;
 
 #ifndef CORRDEF
 typedef struct {

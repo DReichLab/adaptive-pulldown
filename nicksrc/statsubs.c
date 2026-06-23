@@ -3871,3 +3871,63 @@ double emlogmax(double *xwt, double *mat, double *p, int neq, int nv, int niter)
  
   return ylike ; 
 }
+
+double oasrho(double *covar, double yn, int p) 
+{
+  double  yp = p ; 
+  double *cv2 ; 
+  double tr1, tr2, top, bot, rho ;
+  
+  ZALLOC(cv2, p*p, double) ;
+  mulmat(cv2, covar, covar, p, p, p) ; 
+
+  tr1 = trace(covar, p) ;
+  tr2 = trace(cv2, p) ;
+
+  top = (1.0 - (2.0/yp) ) * tr2 ; 
+  top += tr1*tr1 ; 
+  
+  bot = (yn + 1 - (2.0/yp))  * tr2 ;
+  bot += (yn+1-yp) * tr1 * tr1 / yp ;
+
+/**
+  printf("zz %12.6f ", tr1) ;
+  printf("%12.6f ", tr2) ;
+*/
+
+  rho = MIN(top/bot, 1.0) ;
+  return rho ;
+
+
+
+ free(cv2) ;
+
+}
+
+double oascovar(double *out, double *covar, double yn, int p) 
+// Oracle assisted shrinkage; Wei and Zhao :: IEEE Trans. on Sig. Processing (2023) 
+{
+  double rho, *w1, *w2, mu ; 
+
+  ZALLOC(w1, p*p, double) ;
+  ZALLOC(w2, p*p, double) ;
+
+  setidmat(w2, p) ; 
+  mu = trace(covar, p) / (double) p ; 
+  rho  = oasrho(covar, yn, p) ; 
+
+
+  printf("oascovar: rho %12.6f mu %12.3g\n", rho, mu) ;
+  if (mu<0.0) fatalx("negative trace\n") ;
+  if (rho<0.0) printf("(oascovar) warning -- negative rho\n") ;
+  vst(w1, covar, 1.0-rho, p*p) ;
+  vst(w2, w2, rho*mu, p*p) ;
+
+  vvp(out, w1, w2, p*p) ;
+
+  free(w1) ;
+  free(w2) ;
+
+  return rho ;
+
+}
