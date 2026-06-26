@@ -220,25 +220,27 @@ This uses 3 directories:
 		# if the snp files have already been replaced by symlinks, remove them to prevent overwriting input file
 		if normal_snps.is_symlink():
 			normal_snps.unlink()
-		if damage_restricted_snps.is_symlink():
-			damage_restricted_snps.unlink()
-
 		pullit_log = run_external('pullit', args.exe, ind, parameter_filepath, pulldown_output_dir)
+		snp_files_to_link = [normal_snps]
+
 		if not args.skip_pullit_damage_restricted:
+			if damage_restricted_snps.is_symlink():
+				damage_restricted_snps.unlink()
 			pullit_damage_log = run_external('pullit', args.exe, ind + '_d', parameter_filepath, pulldown_output_dir, ['-t', 'damage'])
+			snp_files_to_link += [damage_restricted_snps]
 
 		# pullit can complain about not being able to write to the snp file
 		# which is unusual because the SNP file should have completed writing before we try to replace with symlink
 		# sleep for a short time to try to prevent this out-of-order behavior
 		sleep(args.delay)
 		# reduce space for duplicate SNP files
-		link_identical_files(Path(args.snp).resolve(), [normal_snps, damage_restricted_snps])
+		link_identical_files(Path(args.snp).resolve(), snp_files_to_link)
 		
 	outputs = [ind, output_path.resolve(), 
 			histmake_log.name if not args.skip_histmake and not args.histfilename else '', 
 			damagescore_log.name if not args.skip_damagescore else '', 
 			pullit_log.name if not args.skip_pullit else '', 
-			pullit_damage_log.name if not args.skip_pullit else '', 
+			pullit_damage_log.name if (not args.skip_pullit and not args.skip_pullit_damage_restricted) else '', 
 			normal_snps.stem if not args.skip_pullit else '', 
 			damage_restricted_snps.stem if (not args.skip_pullit and not args.skip_pullit_damage_restricted) else '', 
 			histmake_filename if not args.skip_histmake and not args.histfilename else '', 
