@@ -8,6 +8,14 @@ from time import sleep
 from link_identical_files import link_identical_files
 from read_group_categories import read_group_categories
 
+# Defaults for paths specific to the Reich Lab environment.
+# These are only applied when --reich_lab_defaults is set.
+REICH_LAB_DEFAULTS = {
+	'snp': '/n/groups/reich/matt/pipeline/static/twist_plus.v6.snp',
+	'ref': '/n/groups/reich/matt/pipeline/static/hs37d5.fa',
+	'polymask': '/n/groups/reich/matt/pipeline/static/reference/1Kpoly.fa',
+}
+
 def index_bam(samtools, bam_path):
 	# if there is an existing bam index, use it
 	index_path = Path(str(bam_path) + '.bai')
@@ -113,18 +121,18 @@ This uses 3 directories:
 	parser.add_argument('-b', '--bam', required=True, help='Alignment file containing reads. Format can also be cram.')
 	parser.add_argument('--extension', default='bam', choices=['bam', 'cram'], help='Format of damage score output alignment file.')
 	parser.add_argument('--exe', help=f"path to directory containing executables", default=Path(__file__).resolve().parent.parent)
-	parser.add_argument('--snp', help="SNP file for pulldown", default='/n/groups/reich/matt/pipeline/static/twist_plus.v6.snp')
-	parser.add_argument('--snp_lists', help="Two column file containing SNP panel names in the first column and SNP files in the second column. These files should be subsets of the SNP file for pulldown. Coverage is computed for these SNP sets in addition to the main set.") # default='/n/groups/reich/matt/pipeline/static/snp_subsets_for_coverage')
+	parser.add_argument('-d', '--reich_lab_defaults', action='store_true', help=f"Use Reich Lab default paths for --snp, --ref, and --polymask when these are not provided: {REICH_LAB_DEFAULTS}")
+	parser.add_argument('--snp', help="SNP file for pulldown. Required (unless --reich_lab_defaults) when running pullit.")
+	parser.add_argument('--snp_lists', help="Two column file containing SNP panel names in the first column and SNP files in the second column. These files should be subsets of the SNP file for pulldown. Coverage is computed for these SNP sets in addition to the main set.")
 	parser.add_argument('-p', '--parameters', help="parameter file", default=(Path(__file__).resolve().parent/'parameters_common'))
-	#parser.add_argument('-j', '--picard_jar', default='/n/groups/reich/matt/pipeline/static/picard-v2.17.10.jar', help="Picard jar file for cleaning and compressing bams") # TODO add cleaning and compression
 	parser.add_argument('-t', '--sym_threshold', type=float, default=0.02, help="This is the adaptive pulldown parameter that replaces hard mapping quality and base quality filtering")
 	parser.add_argument('--read_groups', help="Supply a file input with two columns. First column is read group ID. Second column is 0-indexed integer for read group category. Read groups with the same index are combined for histmake. These categories should correspond to library strand type and UDG treatment.")
 	parser.add_argument('--samtools', default='samtools', help="path to samtools executable for indexing bams")
 	parser.add_argument('--readbam', default=Path(__file__).resolve().parent.parent / 'readbam', help="path to readbam utility")
 	parser.add_argument('--delay', type=int, default=10, help="Delay for problems with pullit SNP file output in seconds. This attempts to allow file write to complete before reading.")
 	
-	parser.add_argument('-r', '--ref', default='/n/groups/reich/matt/pipeline/static/hs37d5.fa', help="reference genome")
-	parser.add_argument('--polymask', default='/n/groups/reich/matt/pipeline/static/reference/1Kpoly.fa', help="polymask to mask out genome positions with known variation")
+	parser.add_argument('-r', '--ref', help="reference genome. Required unless --reich_lab_defaults.")
+	parser.add_argument('--polymask', help="polymask to mask out genome positions with known variation. Required unless --reich_lab_defaults or --mt.")
 	chrom_group = parser.add_mutually_exclusive_group()
 	chrom_group.add_argument('--mt', action='store_true', help="Run only on MT chromosome without polymask. Nick's software uses chrom: 90")
 	chrom_group.add_argument('--y_only', action='store_true', help="Run only on Y chromosome.")
@@ -139,6 +147,23 @@ This uses 3 directories:
 	parser.add_argument('--outputformat', default='transpose_packed', choices=['eigenstrat', 'packedancestrymap', 'transpose_packed', 'packedped'], help="Format for genotype files from pullit")
 
 	args = parser.parse_args()
+
+	# Apply Reich Lab defaults for any of these paths not provided on the command line.
+	if args.reich_lab_defaults:
+		for name, default in REICH_LAB_DEFAULTS.items():
+			if getattr(args, name) is None:
+				setattr(args, name, default)
+
+	# Without --reich_lab_defaults, these options have no defaults and must be supplied when they are used.
+	required_if_used = [('ref', args.ref)] # reference is always used
+	if not args.mt:
+		required_if_used.append(('polymask', args.polymask))
+	if not args.skip_pullit:
+		required_if_used.append(('snp', args.snp))
+	missing = [name for name, value in required_if_used if value is None]
+	if missing:
+		parser.error('the following options are required (or use --reich_lab_defaults): '
+			+ ', '.join(f'--{name}' for name in missing))
 
 	# individual info comes either from command line inputs, or file
 	if args.ind:
