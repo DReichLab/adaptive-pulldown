@@ -396,7 +396,7 @@ int main(int argc, char **argv)
   int i, j, jj, k, d, kk, g, t, tt, ccheck, x, scheck ; 
   int pos, isnp, jsnp, gval ;
   SNP *cupt ;
-  Indiv *indx ;
+  Indiv *indx = NULL ;
 
   int numvind, nignore, numrisks = 1 ;
   int chrom, lastchrom = -1 ;  
@@ -612,13 +612,19 @@ int main(int argc, char **argv)
 
   if (sampname != NULL) {
     sampindex = indindex(indivmarkers, numindivs, sampname) ; 
-    indx = indivmarkers[sampindex] ; 
-    if (indx -> gender == 'M') { 
-     ismale = YES; // used for X, Y 
-     printf("sample %s is male\n") ; 
+    if (sampindex < 0) fatalx("sampname %s not found after rmindivs\n", sampname) ;
+    indx = indivmarkers[sampindex] ;
+    if (indx -> gender == 'M') {
+     ismale = YES; // used for X, Y
+     printf("sample %s is male\n", sampname) ;
     }
   }
-  if (newsampname != NULL) strcpy(indx -> ID, newsampname) ;
+  if (newsampname != NULL) {
+    if (indx == NULL) fatalx("newsampname set but no sampname\n") ;
+    if (strlen(newsampname) >= IDSIZE) fatalx("newsampname %s too long (max %d)\n", newsampname, IDSIZE-1) ;
+    strncpy(indx -> ID, newsampname, IDSIZE-1) ;
+    indx -> ID[IDSIZE-1] = '\0' ;
+  }
   nsamps = mksamplist(samplist, indivmarkers, numindivs) ;
   poplist = samplist ;
   if ((singlebam) && (sampname == NULL)) fatalx("singlebam set but no sampname\n") ; 
