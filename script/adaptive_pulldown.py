@@ -133,6 +133,7 @@ This uses 3 directories:
 	parser.add_argument('--histfilename', help='Provide the prerun histmake output. Implies skip_histmake')
 	parser.add_argument('--skip_damagescore', action='store_true', help='do not run damagescore')
 	parser.add_argument('--skip_pullit', action='store_true', help='do not run pullit')
+	parser.add_argument('--skip_pullit_damage_restricted', action='store_true', help='If running pullit, do not run additional damage-restricted')
 	parser.add_argument('-o', '--output', default='./pulldown', help="output directory for log files and genotype files.")
 	parser.add_argument('--bam_pulldown_dir', action='store_true', help="Create a new pulldown directory in same directory as bam, with bam.pulldown_<output>")
 	parser.add_argument('--outputformat', default='transpose_packed', choices=['eigenstrat', 'packedancestrymap', 'transpose_packed', 'packedped'], help="Format for genotype files from pullit")
@@ -198,7 +199,8 @@ This uses 3 directories:
 			damage_restricted_snps.unlink()
 
 		pullit_log = run_external('pullit', args.exe, ind, parameter_filepath, pulldown_output_dir)
-		pullit_damage_log = run_external('pullit', args.exe, ind + '_d', parameter_filepath, pulldown_output_dir, ['-t', 'damage'])
+		if not args.skip_pullit_damage_restricted:
+			pullit_damage_log = run_external('pullit', args.exe, ind + '_d', parameter_filepath, pulldown_output_dir, ['-t', 'damage'])
 
 		# pullit can complain about not being able to write to the snp file
 		# which is unusual because the SNP file should have completed writing before we try to replace with symlink
@@ -213,7 +215,7 @@ This uses 3 directories:
 			pullit_log.name if not args.skip_pullit else '', 
 			pullit_damage_log.name if not args.skip_pullit else '', 
 			normal_snps.stem if not args.skip_pullit else '', 
-			damage_restricted_snps.stem if not args.skip_pullit else '', 
+			damage_restricted_snps.stem if (not args.skip_pullit and not args.skip_pullit_damage_restricted) else '', 
 			histmake_filename if not args.skip_histmake and not args.histfilename else '', 
 			pullitbam_filename if not args.skip_damagescore else '']
 	anno_file_values = [str(x) for x in outputs]
