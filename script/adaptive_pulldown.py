@@ -42,7 +42,8 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 	parameters['ALIGNMENTFILEDIRECTORY'] = bam_path.parent
 	parameters['ALIGNMENTFILENAME'] = bam_path.name
 	parameters['bamname'] = 'ALIGNMENTFILEDIRECTORY/ALIGNMENTFILENAME'
-	parameters['SNPSET'] =  Path(args.snp).resolve()
+	if not args.skip_pullit:
+		parameters['SNPSET'] =  Path(args.snp).resolve()
 	parameters['ALIGNMENTEXTENSION'] = args.extension
 	parameters['referencefile'] = Path(args.ref).resolve()
 	
