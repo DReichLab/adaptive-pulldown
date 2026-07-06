@@ -976,7 +976,7 @@ int getreadx(READ *readpt, char *pline)
  static int nbug = 0 ;
  int ret ; 
 
-  line[MAXSTR] = '\0' ;
+  line[MAXSTR-1] = '\0' ;
   cleanread(readpt) ;
 
   if (fgetstrap(line, MAXSTR, stdin, &ret)  != NULL)  { 
