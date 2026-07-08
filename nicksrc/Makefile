@@ -1,4 +1,4 @@
-CFLAGS= -c -g -p -Wimplicit -I.
+CFLAGS= -c -O3 -Wimplicit -I.
 
 OBJ=strsubs.o sortit.o vsubs.o statsubs.o linsubs.o getpars.o xsearch.o gauss.o gds.o
 

@@ -5,7 +5,7 @@ ND = nicksrc
 NLIB = $(ND)/libnick.a
 
 override LDLIBS += -lm -lgsl -lopenblas -lncurses -lz $(NLIB)
-override CFLAGS += -c -g -pg -Wimplicit -Wimplicit-int -DHAVE_CONFIG_H -D_IOLIB=2 -I. -Inicksrc
+override CFLAGS += -c -O3 -Wimplicit -Wimplicit-int -DHAVE_CONFIG_H -D_IOLIB=2 -I. -Inicksrc
 
 ## Harvard O2 
 override CFLAGS += -I/n/app/openblas/0.3.28-gcc-14.2.0/include -I/n/app/gsl/2.8-gcc-14.2.0/include
