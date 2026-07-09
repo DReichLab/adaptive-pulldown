@@ -10,6 +10,7 @@
 \usepackage{verbatim}             
 \usepackage{amsmath, amssymb}
 \usepackage{caption}
+\usepackage[parfill]{parskip}
 \captionsetup[table]{skip=10pt}
 
 
@@ -23,6 +24,7 @@
 }
 
 \bibliographystyle{plain}
+\setlength{\parindent}{0pt}
 \begin{document}
 
 \newcommand{\np}{{\ \newpage}}
@@ -58,7 +60,6 @@ designed for ancient DNA which has unique issues and problems.
 The package is large and complex. Complexity is inevitable as we need to process 
 data from many labs and multiple sequencing protocols.  
 
-\nld
 The user is expected to be familiar with short read data in BAM files and to have some 
 experience using {\em samtools}.
 \section {Outline of the package} 
@@ -66,70 +67,74 @@ experience using {\em samtools}.
 The package generates pseudo-haploid calls at sites for a user-specified biallelic SNP set,
 by randomly choosing a single allele from reads/bases which pass a minimum specified error threshold at each site (given by parameter: {\em adaptthresh}). The main suite consists of 3 programs that must be run in succession.
 
-\nld
-\begin{itemize} 
+\begin{enumerate} 
 \item{\em histmake: } create bins of observed mutations at non-polymorphic sites
 
 \item{\em damagescore: } estimate and record damage
 
 \item{\em pullit: } generate pseudo-haploid genotype calls
 
-\end{itemize}
+\end{enumerate}
 
 
-\nld
 These programs are packaged together in a python wrapper ({\em adaptive\_pulldown.py}) which should be sufficient for most situations.
 
 
-\nld
 Importantly, 
 the user can control which bases are rejected as of too low 
 quality,   Of course there is a trade-off between error 
 rate and genotype coverage. 
 
 
-\nld
 Note: The basic package documented here tunes genotype calling for one bam. For most analyses, a single genotype dataset with multiple individuals is needed, and thus requires merging of single-sample genotype files. Two methods are available to do this: (i) the program {\em mergeit} from ADMIXTOOLS \cite{ancadm}
-and also present in this release, though this is rather clumsy, and (ii) (preferred): first output genotypes from {\em pullit} in packed transpose format (TGENO) and use{\em merge\_transpose.py} to combine them (see resources).
+and also present in this release, though this is rather clumsy, and (ii) (preferred): first output genotypes from {\em pullit} in packed transpose format (TGENO) and use {\em merge\_transpose.py} to combine them. 
 
+\section{Installation}
+
+\begin{verbatim}
+git clone https://github.com/DReichLab/adaptive-pulldown.git
+cd adaptive-pulldown
+make
+\end{verbatim}
+
+\hl{You also need to download two large data files.}
+\begin{enumerate}
+  \item reference
+  \item polymask file for hg19
+\end{enumerate}
 
 \section{Running the software} 
 {\em Adaptive Pulldown} is a complex package with many options.  It needs 
 to be as the input BAM/CRAM may have been produced by many different groups, 
 and may have individual features that must be appropriately processed.
 
-\nld
 There are two methods to run the software:
 
-\nld
-(1) {\em method 1}: using a wrapper to run the full suite of 3 programs ({\em histmake}, {\em damagescore}, {\em pullit}). The basic call is:
+\subsection{Python Wrapper}
+Method 1 uses a wrapper to run the full suite of 3 programs ({\em histmake}, {\em damagescore}, {\em pullit}). The basic call is:
 
-\nld
-python3 /n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/adaptive\_pulldown.py \
+python3 adaptive-pulldown/script/adaptive\_pulldown.py \
 -b test.bam \
 -i SAMPLE\_ID \
 
-\nld
 Typical usage may also use the following parameters:
 
-{\em --group\_id GROUP\_LABEL}    -- adds a population/group id to the resulting .ind file. Default is 'default'.
+{\em -{}-group\_id GROUP\_LABEL}    -- adds a population/group id to the resulting .ind file. Default is 'default'.
 
-{\em --bam\_pulldown\_dir -o PULLDOWN\_SUBDIRECTORY}    -- store results in a subdirectory. Default is 'pulldown/'.
+{\em -{}-bam\_pulldown\_dir -o PULLDOWN\_SUBDIRECTORY}    -- store results in a subdirectory. Default is 'pulldown/'.
 
-{\em --sym\_threshold ADAPTTHRESH}    -- change the permissible error level. Deault is 0.02.
+{\em -{}-sym\_threshold ADAPTTHRESH}    -- change the permissible error level. Deault is 0.02.
 
-{\em --snp SNPFILE} -- specify the sites used for pulldown, with SNPFILE in Reich Lab format (see resources).
+{\em -{}-snp SNPFILE} -- specify the sites used for pulldown, with SNPFILE in Reich Lab format (see resources).
 
-{\em --polymask POLYMASKFILE} -- specify a mask file of polymorphic sites to ignore during the histmake error profile build. Default is the supplied mask based on 1kg variants.
+{\em -{}-polymask POLYMASKFILE} -- specify a mask file of polymorphic sites to ignore during the histmake error profile build. Default is the supplied mask based on 1kg variants.
 
-{\em --ref REFERENCE\_GENOME}   -- specify the reference genome. Default is hg19 coordinates.
+{\em -{}-ref REFERENCE\_GENOME}   -- specify the reference genome. Default is hg19 coordinates.
 
-\nld
 Instead of using multiple switches, a single parameter file can be used:
-\nld
-{\em --parameters PARAMETER\_FILE}  -- build a user parameter file as described below.
 
-\nld\nld
+{\em -{}-parameters PARAMETER\_FILE}  -- build a user parameter file as described below.
+
 The script will generates two sets of genotypes, one using all reads and the other, damage restricted and creates:
 \begin{itemize} 
 \item a new bam with additional tags (see 'damagescore' below),
@@ -139,8 +144,8 @@ The script will generates two sets of genotypes, one using all reads and the oth
 \end{itemize}  
 
 
-\nld
-(2) {\em method 2}: Create  a parameter file and run the three programs may consecutively, with commands:
+\subsection{histmake, damagescore, pullit separately}
+Create a parameter file and run the three programs may consecutively, with commands:
 \nl
 
 $histmake { -p <}parameter file{>}$
@@ -149,7 +154,6 @@ $damagescore { -p <}parameter file{>}$
 
 $pullit { -p <}parameter file{>}$
 
-\nld
 Note: although there are 3 separate programs and 3 separate parameter files could be used, we recommend a single parameter file for all 3 programs of the suite. Some parameters need to be the same for all 3, and this ensures that this will be the case. 
 
 
@@ -159,25 +163,25 @@ The parameter file gives more flexibility than the basic use of python wrapper d
 Our basic parameter format is common to much Reich lab software  (such as ADMIXTOOLS, see resources).
 \\
 \begin{itemize}
-\item {\em syntax} : parameters may be specifed by either of the following two forms:  \\
-(a) ${<}parameter{>}: {<}value{>}$
-\nld
-(b) ${<}PROGRAM{>}:{<}parameter{>}:{<}value{>}$ \\
+\item {\em syntax} : parameters may be specifed by either of the following two forms:
+  \begin{enumerate}
+    \item ${<}parameter{>}: {<}value{>}$
+    \item ${<}PROGRAM{>}:{<}parameter{>}:{<}value{>}$
+  \end{enumerate}
 
-
-'PROGRAM' may be explicitly 'histmake' or 'damagescore' or 'pullit' which then sets a parameter only for that program. If both (a) and (b) are specified for the same parameter, then (b) will override values set by (a) only for that program. \\
+'PROGRAM' may be explicitly 'histmake' or 'damagescore' or 'pullit' which then sets a parameter only for that program. If both (a) and (b) are specified for the same parameter, then (b) will override values set by (a) only for that program. 
 
 
 \item {\em macros} : 
 By convention a parameter in upper case is considered a macro. So if a line reads:
-\nld
+
 $DIR:   verylongdirectoryname$
 
 .. then "verylongdirectoryname" will be substituted for DIR in 
 all parameter values in the file.
 This allows a long directory name to appear just once in 
 the parameter file and makes it easier to change or edit the file.
-\nld
+
 \item
 There is an include file capability. Code 
 +++ \textless includefile\textgreater.
@@ -256,8 +260,7 @@ outstem:			D1/GENETICID
 outputformat:	transpose_packed
 \end{verbatim} 
 
-\nld
-\noindent Notes:
+Notes:
 \begin{enumerate}
 \item $bamname: {<}BAM/CRAM\ file{>}$         -- bam/cram should contain readgroups.
 \item $snpname: {<}snpFile.snp\ file{>}$      -- snp file should be in Reich lab format (eg: 1240k.snp).
@@ -327,7 +330,9 @@ data but may be too
 \item $skipcontig / skipcontiglist$
 
 
-\item {\em mqclip:  \textless mcval\textgreater }  -- MQ values bigger than mcval are treated as having value mcval\nld{\em bqclip:  \textless bcval\textgreater }  -- BQ values bigger than bcval are treated as having value bcval.   \\
+\item {\em mqclip:  \textless mcval\textgreater }  -- MQ values bigger than mcval are treated as having value mcval
+
+{\em bqclip:  \textless bcval\textgreater }  -- BQ values bigger than bcval are treated as having value bcval.
 
 There is little point in distinguishing between very high quality scores:  mqclip: 50  and  bqclip: 50 
  are reasonable values in most circumstances, though the default is to not clip.
@@ -338,7 +343,7 @@ There is little point in distinguishing between very high quality scores:  mqcli
 \subsection{Other parameters}
 
 \begin{enumerate}
-\item lomapq:  \textless val\textgreater  --  Reads with $MQ < val$ are not used in calculation.  Default 10.  \\
+\item lomapq:  \textless val\textgreater  --  Reads with $MQ < val$ are not used in calculation.  Default 10. 
 \item loqual:  \textless val\textgreater  --   Bases with $BQ < val$ are not used in calculation.  Default 20. 
 
 \item samxtra:  \textless longstring\textgreater  -- If present then longstring is concatenated to the call to `samtools view'. 
@@ -376,7 +381,7 @@ the count for reference T and observed T  16508.
 {\em Histmake} infers the UDG and strandedness of the wetlab sequencing protocol with these counts, and reports them in the output file, for example:
 \begin{verbatim} 
 ## strand udg: double:minus
-\end{verbatim}\nld
+\end{verbatim}
 indicating that the sample is double stranded, with udg-minus (i.e. no UDG) treatment. \\
 
 
@@ -397,8 +402,6 @@ Of course the user is free to create their own mask fasta file.
 By default, all reads are considered together to create a single error histogram. But:  a sample maybe  be processed multiple 
 times using different libraries/extracts which have different characteristics.
 
-
-\nld
 To deal with this we can fine tune our error histograms by  readgroups (RG), and either (i) automatically and separately for each readgroup  or (ii) manually by explicitly  grouping them together.
 
 
@@ -413,12 +416,13 @@ For example:
  Rakosan_1240k_plus_minus_S6113.Y2.E9.L1_20181206_HFCW7BGX9_1  1
  Rakosan_1240k_plus_minus_S6113.Y2.E9.L1_20181206_HFCW7BGX9_4  1
 \end{verbatim}
-where the format is \nld
+where the format is
+
 $RGGROUP  <small\ integer>$
-\nld
+
 It is not recommended to have too many stacks, 10 is already 
 a lot.  
-nld
+
 For each stack, a prediction of the wetlab protocol is made.
 
 
@@ -427,7 +431,6 @@ For each stack, a prediction of the wetlab protocol is made.
 
 \subsection{damagescore}
 
-\nld
 For each read this calculates the probability that the read is `damaged', based on 
 deaminated bases -- which is a signal that the read is from ancient 
 DNA and not from modern contamination.  This marks each read with 
@@ -438,14 +441,12 @@ DNA and not from modern contamination.  This marks each read with
 \item An {\em rs tag} which codes whether the read seems good or is rejected for 
 some reason.
 \end{enumerate}
-\nld
+
 With default/appropriate parameters the output BAM/CRAM contains all the 
 information of the input, and can completely replace the original BAM/CRAM.
 
-\nld
 Damage profiles are often used/reported as a sanity check that a sample carries a real signal of ancient DNA damage, and to assess how strongly the sample has been affected. This is given in the output, prefixed by {\em pmdhist:}.
 
-\nld
 In addition to scoring each read for damage, an {\em rs} tag is added which indicates if the read is okay for subsequent calling, or not.  A histogram of pass/fail reads is reported with following return codes. These may be useful in debuggging calls where the coverage is lower than expected.
 \begin{table}[ht]
 \centering
@@ -481,10 +482,8 @@ code & meaning  \\ \hline
 
 This makes pseudo-haploid calls. At each site of interest, pass-filter reads are used to provide candidates alleles. Each allele falls into a bin of mapping quality, base quality, strand, posiiton in the read, and mutation type - which was an associated error associated with it determined by histmake. Alleles from bins which have a lower error rate than that specified by the user parameter: {\em adaptthresh} are collected and one is randomly chosen.
 
-\nld
 Pullit generates genotype files in the Reich lab .snp, .ind, .geno file in this way.
 
-\nld
 A histogram of pass/fail bases is reported with following return codes; this is analagous to the read return codes generated by damagescore.  These may also be useful in debuggging calls where the coverage is lower than expected.
 \begin{table}[ht]
 \centering
@@ -501,14 +500,16 @@ code & meaning  \\ \hline
 \end{tabular}
 \end{table}
 
-\nld
 The mean error of genotypes is reported, based on the error of the bins used for making the calls.
 
-\nld
 Note: By default, pullit runs in majority allele mode on chromosome X (for males), chromosome Y and MT.
 The sex is specified in the indivname / sampname file.
 
+\section{Included utilities}
 
+\subsection{mergeit}
+\subsection{merge\_transpose.py}
+\subsection{mkdeam}
 
 \section{Symscore} 
 We describe here a key idea of our package.  Given an observed base at a biallelic 
@@ -564,17 +565,6 @@ output as a genotype a randomly chosen such base.
   \item {\em TGENO format:}\nl
     -- https://github.com/DReichLab/AdmixTools/blob/master/transpose\_info/transpose\_format.txt
   \end{itemize}
-    
-\item{\em merging by-sample genotype files into a single multi-sample genotype file}
-
-  Either:\nl
-  (i) program: mergeit   (with the {\em AdmixTools} software)\nl
-  (ii) or easier, if files are in TGENO format,  merging by-sample genotype .geno files with the python script here:\nl
-  https://github.com/DReichLab/AdmixTools/blob/master/src/script/merge\_transpose.py
-
-\item{\em mkdeam}:  get extended mutation profile \hl{Pointer?}
-
-
  
 \end{itemize}
   
