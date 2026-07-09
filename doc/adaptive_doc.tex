@@ -1,0 +1,587 @@
+\documentclass{article}
+
+%% DIR=~/bigsource/pullsource/ex2 
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage{color,soul}
+\usepackage{graphicx}
+%\setlist[itemize]{leftmargin=*, nosep}
+\setlist[itemize]{leftmargin=10pt, nosep}
+\usepackage{verbatim}             
+\usepackage{amsmath, amssymb}
+\usepackage{caption}
+\captionsetup[table]{skip=10pt}
+
+
+\usepackage{geometry}
+\geometry{
+    a4paper,
+    left=25mm,
+    right=25mm,
+    top=30mm,
+    bottom=30mm
+}
+
+\bibliographystyle{plain}
+\begin{document}
+
+\newcommand{\np}{{\ \newpage}}
+%\newcommand\ul{\underline}
+\newcommand  {\cH}  {{\cal H}}
+\newcommand  {\cS}  {{\cal S}}
+\newcommand  {\cL}  {{\cal L}}
+\newcommand  {\cR}  {{\cal R}}
+\newcommand  {\cQ}  {{\cal Q}}
+\newcommand  {\cG}  {{\cal G}}
+\newcommand  {\GG}  {{\Gamma}}
+\newcommand  {\br}  {{{\bf r}}}
+\newcommand  {\bw}  {{{\bf w}}}
+\newcommand  {\bv}  {{{\bf v}}}
+\newcommand  {\ba}  {{{\bf a}}}
+\newcommand  {\bm}  {{{\bf m}}}
+\newcommand  {\half} {{\frac{1}{2}}}
+\newcommand  {\ee} {{\epsilon}}
+\newcommand  {\lm}  {\lambda}
+\newcommand  {\kp} {{K ^ \star}}
+\newcommand  {\cp} {{C ^ \star}}
+\newcommand  {\ck} {{Ck}}
+\newcommand{\nl} {{\ \newline}}
+\newcommand{\nld} {{\ \newline \noindent}}
+\newcommand{\RR}[1] {{ R^{[#1]} }}
+\title{A package for genotyping low coverage data}
+\author{Nick Patterson, Matthew Mah, Swapan Mallick, David Reich \ldots others} 
+\maketitle
+\section{Introduction} 
+We document a package {\em adaptive pulldown} which is now the default method that
+the Reich lab uses to generate genotype data from low coverage reads.   It is particularly 
+designed for ancient DNA which has unique issues and problems.  
+The package is large and complex. Complexity is inevitable as we need to process 
+data from many labs and multiple sequencing protocols.  
+
+\nld
+The user is expected to be familiar with short read data in BAM files and to have some 
+experience using {\em samtools}.
+\section {Outline of the package} 
+
+The package generates pseudo-haploid calls at sites for a user-specified biallelic SNP set,
+by randomly choosing a single allele from reads/bases which pass a minimum specified error threshold at each site (given by parameter: {\em adaptthresh}). The main suite consists of 3 programs that must be run in succession.
+
+\nld
+\begin{itemize} 
+\item{\em histmake: } create bins of observed mutations at non-polymorphic sites
+
+\item{\em damagescore: } estimate and record damage
+
+\item{\em pullit: } generate pseudo-haploid genotype calls
+
+\end{itemize}
+
+
+\nld
+These programs are packaged together in a python wrapper ({\em adaptive\_pulldown.py}) which should be sufficient for most situations.
+
+
+\nld
+Importantly, 
+the user can control which bases are rejected as of too low 
+quality,   Of course there is a trade-off between error 
+rate and genotype coverage. 
+
+
+\nld
+Note: The basic package documented here tunes genotype calling for one bam. For most analyses, a single genotype dataset with multiple individuals is needed, and thus requires merging of single-sample genotype files. Two methods are available to do this: (i) the program {\em mergeit} from ADMIXTOOLS \cite{ancadm}
+and also present in this release, though this is rather clumsy, and (ii) (preferred): first output genotypes from {\em pullit} in packed transpose format (TGENO) and use{\em merge\_transpose.py} to combine them (see resources).
+
+
+\section{Running the software} 
+{\em Adaptive Pulldown} is a complex package with many options.  It needs 
+to be as the input BAM/CRAM may have been produced by many different groups, 
+and may have individual features that must be appropriately processed.
+
+\nld
+There are two methods to run the software:
+
+\nld
+(1) {\em method 1}: using a wrapper to run the full suite of 3 programs ({\em histmake}, {\em damagescore}, {\em pullit}). The basic call is:
+
+\nld
+python3 /n/groups/reich/matt/pipeline/code/adaptive-pulldown/script/adaptive\_pulldown.py \
+-b test.bam \
+-i SAMPLE\_ID \
+
+\nld
+Typical usage may also use the following parameters:
+
+{\em --group\_id GROUP\_LABEL}    -- adds a population/group id to the resulting .ind file. Default is 'default'.
+
+{\em --bam\_pulldown\_dir -o PULLDOWN\_SUBDIRECTORY}    -- store results in a subdirectory. Default is 'pulldown/'.
+
+{\em --sym\_threshold ADAPTTHRESH}    -- change the permissible error level. Deault is 0.02.
+
+{\em --snp SNPFILE} -- specify the sites used for pulldown, with SNPFILE in Reich Lab format (see resources).
+
+{\em --polymask POLYMASKFILE} -- specify a mask file of polymorphic sites to ignore during the histmake error profile build. Default is the supplied mask based on 1kg variants.
+
+{\em --ref REFERENCE\_GENOME}   -- specify the reference genome. Default is hg19 coordinates.
+
+\nld
+Instead of using multiple switches, a single parameter file can be used:
+\nld
+{\em --parameters PARAMETER\_FILE}  -- build a user parameter file as described below.
+
+\nld\nld
+The script will generates two sets of genotypes, one using all reads and the other, damage restricted and creates:
+\begin{itemize} 
+\item a new bam with additional tags (see 'damagescore' below),
+\item default 'read\_group\_categories' file which supports readgroup stacks (see below),
+\item supporting .ind files,  \hl{Comment for Matt: these seem unnecessary and are duplicated in the pulldown directory}
+\item a pulldown directory which contains the two sets of genotype files, with an {\em \_d} suffix for damage restricted calls.
+\end{itemize}  
+
+
+\nld
+(2) {\em method 2}: Create  a parameter file and run the three programs may consecutively, with commands:
+\nl
+
+$histmake { -p <}parameter file{>}$
+
+$damagescore { -p <}parameter file{>}$
+
+$pullit { -p <}parameter file{>}$
+
+\nld
+Note: although there are 3 separate programs and 3 separate parameter files could be used, we recommend a single parameter file for all 3 programs of the suite. Some parameters need to be the same for all 3, and this ensures that this will be the case. 
+
+
+\subsection{Parameter file format}
+
+The parameter file gives more flexibility than the basic use of python wrapper descibed above.
+Our basic parameter format is common to much Reich lab software  (such as ADMIXTOOLS, see resources).
+\\
+\begin{itemize}
+\item {\em syntax} : parameters may be specifed by either of the following two forms:  \\
+(a) ${<}parameter{>}: {<}value{>}$
+\nld
+(b) ${<}PROGRAM{>}:{<}parameter{>}:{<}value{>}$ \\
+
+
+'PROGRAM' may be explicitly 'histmake' or 'damagescore' or 'pullit' which then sets a parameter only for that program. If both (a) and (b) are specified for the same parameter, then (b) will override values set by (a) only for that program. \\
+
+
+\item {\em macros} : 
+By convention a parameter in upper case is considered a macro. So if a line reads:
+\nld
+$DIR:   verylongdirectoryname$
+
+.. then "verylongdirectoryname" will be substituted for DIR in 
+all parameter values in the file.
+This allows a long directory name to appear just once in 
+the parameter file and makes it easier to change or edit the file.
+\nld
+\item
+There is an include file capability. Code 
++++ \textless includefile\textgreater.
+
+\end{itemize}
+
+
+
+\subsubsection{An example parameter file} 
+
+\begin{verbatim} 
+
+# macros
+D1:   /home/users/my_working_dir/
+GENETICID:  mysample
+
+# input data
+bamname:	my.bam
+
+#   sites to make calls
+snpname:	1240k.snp
+
+#  indivname is (potentially) multi-sample set of individuals which includes gender 
+#  and population labels. this information will be used when generating the output 
+#  .ind file from pullit.
+indivname:			this.ind
+
+# The specific sample (which must be in indivname which we are making calls on).
+#  This will be the only sample for which a genotype file is produced.
+sampname: this
+
+# supporting reference files
+polymask:	YES
+polymaskfile:	/n/groups/reich/matt/pipeline/static/reference/1Kpoly.fa
+referencefile:	/n/groups/reich/matt/pipeline/static/hs37d5.fa
+
+
+# program 1: histmake outputs  (used by damagescore and pullit)
+histfilename:                     hists.out
+
+# categorise readgroups into classes using a manually curated file. This avoids issues 
+# with very large numbers of readgroups in a bam, or many readgroups with a small number
+#  of reads each which can be considered together
+#          rgcats:                    rgcats.txt
+
+
+# program 2: damagescore output  (used by pullit)
+pullitbam: my.damageMarked.bam
+
+# output all incoming reads into the output pullitbam file (not required)
+# writeall:			YES
+# write_unmapped:		YES
+# outbam: goodreads.bam
+
+# program 3: pullit. This generates genotype calls
+
+#   maximum error allowed for passing alles
+adaptthresh:	0.02
+
+# seed for the random call for selecting one of the pass-filter alleles
+seed:				20230816
+
+# required internal parameter
+defstring:			adaptive
+
+# limit calls to read lengths (not required)
+minlen:				30
+maxlen:				150
+
+# additional logging parameters
+#printsymscore:	NO
+#printahist:		NO
+
+#   genotype output stem (prefix) for the .ind, .geno, .snp file and format type
+outstem:			D1/GENETICID
+outputformat:	transpose_packed
+\end{verbatim} 
+
+\nld
+\noindent Notes:
+\begin{enumerate}
+\item $bamname: {<}BAM/CRAM\ file{>}$         -- bam/cram should contain readgroups.
+\item $snpname: {<}snpFile.snp\ file{>}$      -- snp file should be in Reich lab format (eg: 1240k.snp).
+\item $indivname: {<}sampleSet.ind\ file{>} $ --  this multi-sample file which gives identifier,sex,population label and contains the sample to be pulldown  must be in the Reich lab format.
+\item $sampname: {<}this_sample.ind\ file{>}$ --   must be in the Reich lab format, and is contained in the indivname file.
+\item $polymask: {<}polyMarkFile.fa\ pointer{>}$ --   file is a fasta file which identifies known polymorphic positions which should be ignored when identifying errors.
+\item $referencefile: {<}genome.fa\ pointer{>}$  --  the reference genome used to align the BAM/CRAM. If there is a mismatch in the contigs used, then skipcontig/skipcontiglist parameters may be used (see below).
+
+\item $pullitbam: {<}my.damageMarked.bam\ file{>}$  --  output BAM/CRAM with ds field (deamination score)  and rs code (reason for accepting/rejecting read). 
+
+\item $writeall: {<}YES/NO{>}$ --    All input reads are written out by damagescore with added codes. Default is YES. 
+
+\item $outbam:  {<}BAM/CRAM file{>}$ --  If present, pullit will output just reads that are `good' (rs code 1). Default is that pullit does not output this.
+
+\item $adapthresh:  {<}value{>}$ --  Use bases with {\em symscore} less {\em value}. See section on symscore. The higher {\em value} is set the more genotypes will be generated and with increased error rate. Default=0.02.
+
+
+\item $outstem: {<}genotypeOutputPrefix{>}$  OR $indivoutname: \ snpoutname: \ genotypeoutname: $ --  genotype data files, either constructed from the prefix OR explicitly given with the *outname parameters.
+
+\item $outputformat: {<}format{>}$  Recommended formats are eigenstrat, suitable for processing by Perl or Python 
+ or tgeno which is efficient and probably best to use for production and merging large numbers of samples  for instance by {\em merge\_transpose.py} (see Resources). 
+
+\end{enumerate}
+
+
+\subsubsection{Common parameter file modifications}
+
+% This pulled everythin to the left but we don't want this right here
+%\begin{enumerate}[labelwidth=!, labelindent=0pt]
+%  \itemindent=-13pt
+
+  
+\begin{enumerate}[labelwidth=!, labelindent=0pt]  
+
+
+
+\item $majmode:	\textless YES/NO\textgreater$  -- majority allele calling. Default: NO
+\item $ispair:  \textless YES/NO\textgreater$  -- if YES only reads marked as paired end used in calculation.  Default: NO
+\item $indelaware: YES$    -- If indelaware is set a second histogram file is made form reads containing an indel. By convention if histfile is `histfile.out' the second file  will be `myhist.indel.out'. The default is that reads with an indel are not used by {\em histmake} or {\em pullit}. Default is NO. 
+
+\item $basewindow:  \textless val\textgreater$ --  Only relevant if indelaware: YES is set.  If set,  val should be an odd integer.  
+ in a window {\em val}  wide centered on a base marked as an indel bases are ignored
+ for genotyping.  
+  
+
+  
+\item $usedamage:	{<}YES/NO{>}$ --Restrict to reads which are damaged. Default: NO
+  
+The users can specify on  interval $(lo, hi)$ on damagescore for which reads will be used 
+to generate genotypes.   For example set {\em pmdlo: 2} then 
+all reads used are likely to be damaged (and therefore true ancient DNA).
+
+
+\hl{Question for Nick: does anything different happen if we specify both: \\
+usedamage:	YES \\  
+damage:usedamage:	YES \\}
+
+
+\item $readedge:  \textless edgeval\textgreater$ --  If $edgeval = E$ then read positions are taken to be $1,2, \ldots, E$  at 5' end 
+ and $-1, -2. \ldots, -E $ at 3' end with other positions being consider central 
+ and given a nominal position of 99.   \\
+ Default value of $E$ is $10$ which works well for most Reich lab  \\
+data but may be too 
+ small if there is extreme deamination more than 10 bases from the ends of reads.  
+
+
+\item $skipcontig / skipcontiglist$
+
+
+\item {\em mqclip:  \textless mcval\textgreater }  -- MQ values bigger than mcval are treated as having value mcval\nld{\em bqclip:  \textless bcval\textgreater }  -- BQ values bigger than bcval are treated as having value bcval.   \\
+
+There is little point in distinguishing between very high quality scores:  mqclip: 50  and  bqclip: 50 
+ are reasonable values in most circumstances, though the default is to not clip.
+  
+\end{enumerate}
+
+
+\subsection{Other parameters}
+
+\begin{enumerate}
+\item lomapq:  \textless val\textgreater  --  Reads with $MQ < val$ are not used in calculation.  Default 10.  \\
+\item loqual:  \textless val\textgreater  --   Bases with $BQ < val$ are not used in calculation.  Default 20. 
+
+\item samxtra:  \textless longstring\textgreater  -- If present then longstring is concatenated to the call to `samtools view'. 
+So for example if longstring is  `-q 30'  then only reads with MQ at least 30  are input to the package.
+\end{enumerate}
+
+
+\section{The algorithm} 
+\subsection{histmake} 
+The main task is to calculate counts of (reference, observed) bases (16 possibilities) 
+stratified by (mapping quality (MQ), base quality (BQ),  
+ strand (0 = forward, 1 = reverse), position in read (PP)).  
+Only lines with non-zero counts are output. 
+There is a parameter {\em readedge} (default $10$) 
+determining which base positions 
+ are considered near the read ends.  
+So by default $10$ bases are considered near the $5'$ 
+ end, $10$ bases near the $3'$ end 
+and other bases are central with PP given an arbitrary 
+ value of $99$. Thus with the default setting $PP$ takes $21$ possible values. 
+Here is a fragment from a histogram. 
+\begin{verbatim} 
+37 36 1  -3   12834     22     ...(13 values)   16508
+\end{verbatim} 
+We are counting places where  
+\[
+MQ=37, BQ=36, strand = 1, PP = -3
+\]
+(third base from $3'$ end). 
+The count for reference A and observed A is $12834$, 
+reference A and observed C is 22 and so on, with 
+the count for reference T and observed T  16508.  
+
+\noindent
+{\em Histmake} infers the UDG and strandedness of the wetlab sequencing protocol with these counts, and reports them in the output file, for example:
+\begin{verbatim} 
+## strand udg: double:minus
+\end{verbatim}\nld
+indicating that the sample is double stranded, with udg-minus (i.e. no UDG) treatment. \\
+
+
+Our main purpose is to estimate the probability of error for each base 
+on our input BAM.  We now describe two refinements.
+
+\subsubsection{\em polymask} 
+We  think, loosely, that the reference allele is `correct' and 
+the observed allele is most likely an error.  Our process is substantially 
+improved by masking out positions with known polymorphisms, using: 
+ {\em polymask: YES} and a fasta mask (see resources).   As part of this release we provide a mask (hg19) made from 
+1000 genomes polymorphisms.  
+Of course the user is free to create their own mask fasta file. 
+
+
+\subsubsection{\em  stacks}
+
+By default, all reads are considered together to create a single error histogram. But:  a sample maybe  be processed multiple 
+times using different libraries/extracts which have different characteristics.
+
+
+\nld
+To deal with this we can fine tune our error histograms by  readgroups (RG), and either (i) automatically and separately for each readgroup  or (ii) manually by explicitly  grouping them together.
+
+
+The RG groups corresponding to similar processing can be grouped together in 
+what we term a stack.  Thus for example if some libraries have been UDG 
+treated and some not, we can make two stacks.  This is coded by 
+$rgcats:  <rgcategory>$.  
+For example: 
+\begin{verbatim}
+    Entaban_1240k_plus_minus_S6113.E1.L2_20180906_HWWYNBGX5_1  0
+    Entaban_1240k_plus_minus_S6113.E1.L2_20180906_HWWYNBGX5_2  0
+ Rakosan_1240k_plus_minus_S6113.Y2.E9.L1_20181206_HFCW7BGX9_1  1
+ Rakosan_1240k_plus_minus_S6113.Y2.E9.L1_20181206_HFCW7BGX9_4  1
+\end{verbatim}
+where the format is \nld
+$RGGROUP  <small\ integer>$
+\nld
+It is not recommended to have too many stacks, 10 is already 
+a lot.  
+nld
+For each stack, a prediction of the wetlab protocol is made.
+
+
+
+
+
+\subsection{damagescore}
+
+\nld
+For each read this calculates the probability that the read is `damaged', based on 
+deaminated bases -- which is a signal that the read is from ancient 
+DNA and not from modern contamination.  This marks each read with 
+\begin{enumerate} 
+\item A {\em ds tag} which gives posterior log odds for whether
+  a read is damaged.
+  
+\item An {\em rs tag} which codes whether the read seems good or is rejected for 
+some reason.
+\end{enumerate}
+\nld
+With default/appropriate parameters the output BAM/CRAM contains all the 
+information of the input, and can completely replace the original BAM/CRAM.
+
+\nld
+Damage profiles are often used/reported as a sanity check that a sample carries a real signal of ancient DNA damage, and to assess how strongly the sample has been affected. This is given in the output, prefixed by {\em pmdhist:}.
+
+\nld
+In addition to scoring each read for damage, an {\em rs} tag is added which indicates if the read is okay for subsequent calling, or not.  A histogram of pass/fail reads is reported with following return codes. These may be useful in debuggging calls where the coverage is lower than expected.
+\begin{table}[ht]
+\centering
+\caption{Read return codes}
+\label{tab:my_table}
+\begin{tabular}{|c|c|}
+\hline
+code & meaning  \\ \hline
+-197 & rgstring unknown  \\
+-155 & excessively long read  \\
+-133 & No RG group but should be   \\
+-109 & Can't determine population from RG string  \\
+-97 & rgstring unknown  \\
+-55 & excessively long read  \\
+-34 & RG cat does not match pullcat  \\
+-33 & No RG group but should be   \\
+-29 & Read aligned but unmap flag set  \\
+-23 & RG category had empty histogram  \\
+-22 & Read outside range of reference   \\
+-17 & Forwards\_only set and reverse strand  \\
+-15 & Weird Cigar  \\
+-14 & Cigar has unsupported character or I/D at end  \\
+-13 & No indel (indelsonly set)  \\
+-12 & Paired read set but not pair  \\
+-11 & rgstring in badrglist  \\
+-10 & Read length too long  \\ \hline
+\end{tabular}
+\end{table}
+
+
+
+\subsection{pullit}
+
+This makes pseudo-haploid calls. At each site of interest, pass-filter reads are used to provide candidates alleles. Each allele falls into a bin of mapping quality, base quality, strand, posiiton in the read, and mutation type - which was an associated error associated with it determined by histmake. Alleles from bins which have a lower error rate than that specified by the user parameter: {\em adaptthresh} are collected and one is randomly chosen.
+
+\nld
+Pullit generates genotype files in the Reich lab .snp, .ind, .geno file in this way.
+
+\nld
+A histogram of pass/fail bases is reported with following return codes; this is analagous to the read return codes generated by damagescore.  These may also be useful in debuggging calls where the coverage is lower than expected.
+\begin{table}[ht]
+\centering
+\caption{Base return codes}
+\label{tab:my_table}
+\begin{tabular}{|c|c|}
+\hline
+code & meaning  \\ \hline
+-1 & Invalid base  \\
+-2 & Surprise: mq bq ... not in table   \\
+-3 & Allele in bam does not match SNP alleles  \\
+-4 & Symerror above threshold  \\
+-5 & Rejected by base composition adjustment  \\ \hline
+\end{tabular}
+\end{table}
+
+\nld
+The mean error of genotypes is reported, based on the error of the bins used for making the calls.
+
+\nld
+Note: By default, pullit runs in majority allele mode on chromosome X (for males), chromosome Y and MT.
+The sex is specified in the indivname / sampname file.
+
+
+
+\section{Symscore} 
+We describe here a key idea of our package.  Given an observed base at a biallelic 
+SNP where the two alleles are $(r, c)$ we first which to estimate 
+error probabilities 
+$E(r,c)$ the posterior probability of observing $c$ though $r$ is true and 
+$E(c,r)$ the posterior probability of observing $r$ though $c$ is true. 
+Given our stratification on $MQ, BQ, PP, strand$ our histogram gives us counts 
+$C(r,c), $C(c,r), C(r, r), C(c,c)$ $ 
+We define: 
+\begin{eqnarray*} 
+X(r,c) &  = & C(r,c) + 1 \\
+X(c,r) &  = & C(c,r) + 1 \\
+X(r,r) &  = & C(r,r) + 1 \\
+X(c,c) &  = & C(c,c) + 1  \\
+E(r,c) & = &  \frac
+{X(r,c)} { X(r, r) + X(r, c)}   \\
+E(c, r) & = &  \frac
+{X(c,r)} { X(c, c) + X(c, r)} 
+\end{eqnarray*} 
+The addition of $1$ in the above formulae corresponds to taking 
+a uniform and symmetric prior and avoids taking the error probability 
+to be $0$ if $C(r,c) = 0$.   
+The first thought might be to threshold on $E(r, c)$ but this 
+will introduce an asymmetry depending on which allele is the reference
+and produce very undesirable reference related bias. 
+We instead use {\em symscore} $S$: 
+\begin{equation} 
+S(r,c) = \max(E(r,c), E(c,r))
+\end{equation} 
+We can view $S$ as an upper bound on the true error. 
+Our algorithm is, at a given biallelic SNP, to take all 
+observed bases at which 
+$S$ is below our threshold {\em adaptthresh} and then 
+output as a genotype a randomly chosen such base.
+
+
+
+
+
+\subsection{Resources}
+
+\begin{itemize}
+
+\item{\em adaptive pulldown software} \hl{Pointer? - should include polymask file+reference genome}
+  
+\item{\em AdmixTools software}:  https://github.com/DReichLab/AdmixTools
+
+\item{\em File formats:}:  get extended mutation profile
+  \begin{itemize}
+  \item {\em Genotype formats: .snp, .ind, .geno}\nl
+    -- https://github.com/DReichLab/AdmixTools/blob/master/convertf/README
+  \item {\em TGENO format:}\nl
+    -- https://github.com/DReichLab/AdmixTools/blob/master/transpose\_info/transpose\_format.txt
+  \end{itemize}
+    
+\item{\em merging by-sample genotype files into a single multi-sample genotype file}
+
+  Either:\nl
+  (i) program: mergeit   (with the {\em AdmixTools} software)\nl
+  (ii) or easier, if files are in TGENO format,  merging by-sample genotype .geno files with the python script here:\nl
+  https://github.com/DReichLab/AdmixTools/blob/master/src/script/merge\_transpose.py
+
+\item{\em mkdeam}:  get extended mutation profile \hl{Pointer?}
+
+
+ 
+\end{itemize}
+  
+
+\bibliography{mybib}
+
+
+\end{document} 
+
+
