@@ -50,13 +50,13 @@
 \newcommand{\nl} {{\ \newline}}
 \newcommand{\nld} {{\ \newline \noindent}}
 \newcommand{\RR}[1] {{ R^{[#1]} }}
-\title{A package for genotyping low coverage data}
+\title{Adaptive Pulldown \\ A package for genotyping low coverage data}
 \author{Nick Patterson, Matthew Mah, Swapan Mallick, David Reich \ldots others} 
 \maketitle
 \section{Introduction} 
 We document a package {\em adaptive pulldown} which is now the default method that
-the Reich lab uses to generate genotype data from low coverage reads.   It is particularly 
-designed for ancient DNA which has unique issues and problems.  
+the Reich lab uses to generate pseudo-haploid genotype data from low coverage reads.   It is particularly 
+designed for ancient DNA which has unique issues and problems with short reads and deamination.  
 The package is large and complex. Complexity is inevitable as we need to process 
 data from many labs and multiple sequencing protocols.  
 
@@ -86,10 +86,16 @@ quality,   Of course there is a trade-off between error
 rate and genotype coverage. 
 
 
-Note: The basic package documented here tunes genotype calling for one bam. For most analyses, a single genotype dataset with multiple individuals is needed, and thus requires merging of single-sample genotype files. Two methods are available to do this: (i) the program {\em mergeit} from ADMIXTOOLS \cite{ancadm}
-and also present in this release, though this is rather clumsy, and (ii) (preferred): first output genotypes from {\em pullit} in packed transpose format (TGENO) and use {\em merge\_transpose.py} to combine them. 
+Note: The basic package documented here tunes genotype calling for one bam. For most analyses, a single genotype dataset with multiple individuals is needed, and thus requires merging of single-sample genotype files. Two methods are available to do this: 
+\begin{enumerate}
+  \item the program {\em mergeit} from ADMIXTOOLS \cite{ancadm}
+and also present in this release, though this is rather clumsy
+  \item (preferred): first output genotypes from {\em pullit} in packed transpose format (TGENO) and use {\em merge\_transpose.py} to combine them. 
+\end{enumerate}
 
 \section{Installation}
+
+The main software is available on Github. It requires a C compiler to build and packages for the GNU Scientific Library (GSL) and OpenBLAS. 
 
 \begin{verbatim}
 git clone https://github.com/DReichLab/adaptive-pulldown.git
@@ -97,9 +103,9 @@ cd adaptive-pulldown
 make
 \end{verbatim}
 
-\hl{You also need to download two large data files.}
+\hl{You also need to download two large data files, which are distributed separately from the source.} 
 \begin{enumerate}
-  \item reference
+  \item human hg19 reference
   \item polymask file for hg19
 \end{enumerate}
 
@@ -110,8 +116,24 @@ and may have individual features that must be appropriately processed.
 
 There are two methods to run the software:
 
-\subsection{Python Wrapper}
-Method 1 uses a wrapper to run the full suite of 3 programs ({\em histmake}, {\em damagescore}, {\em pullit}). The basic call is:
+\subsection{Method 1: Python Wrapper (recommended)}
+The python wrapper runs the full suite of 3 programs ({\em histmake}, {\em damagescore}, {\em pullit}), using a standard python argparse command line interface. The wrapper attempts to hide the complexity of configuring and setting up the necessary input files. The wrapper should cover basic run cases, but not all program options are available through the wrapper. 
+
+The wrapper uses 3 directories:
+\begin{enumerate}
+  \item executable (exe): The histmake, damagescore, and pullit binaries are here. 
+  \item working: Temporary files are created here: parameters, initial ind. Each pulldown should have its own working directory because the parameters\_from\_python file is included. 
+  \item output: log files, histogram and geno, ind, snp files go here.
+\end{enumerate}
+
+The script generates input files to run the component programs:
+\begin{itemize}
+  \item rgcats (read group categories) file which supports readgroup stacks (see below)
+  \item .ind file containing sample identifier, sex, and group label
+  \item parameters (par) file. This is built starting from the file in adaptive-pulldown/script/parameters\_common. 
+\end{itemize}
+
+The basic call is:
 
 python3 adaptive-pulldown/script/adaptive\_pulldown.py \
 -b test.bam \
@@ -121,7 +143,7 @@ Typical usage may also use the following parameters:
 
 {\em -{}-group\_id GROUP\_LABEL}    -- adds a population/group id to the resulting .ind file. Default is 'default'.
 
-{\em -{}-bam\_pulldown\_dir -o PULLDOWN\_SUBDIRECTORY}    -- store results in a subdirectory. Default is 'pulldown/'.
+{\em -{}-output -o PULLDOWN\_SUBDIRECTORY}    -- store results in a subdirectory. Default is 'pulldown/'.
 
 {\em -{}-sym\_threshold ADAPTTHRESH}    -- change the permissible error level. Deault is 0.02.
 
@@ -133,18 +155,22 @@ Typical usage may also use the following parameters:
 
 Instead of using multiple switches, a single parameter file can be used:
 
-{\em -{}-parameters PARAMETER\_FILE}  -- build a user parameter file as described below.
+{\em -{}-parameters PARAMETER\_FILE}  -- use a custom-written parameter file as described below, instead of adaptive-pulldown/script/parameters\_common
 
-The script will generates two sets of genotypes, one using all reads and the other, damage restricted and creates:
-\begin{itemize} 
+You can access the full help for the wrapper by running: 
+\begin{verbatim}
+python3 adaptive-pulldown/script/adaptive_pulldown.py -h
+\end{verbatim}
+
+The outputs 
+for two sets of genotypes, one using all reads and the other, damage restricted and creates:
+\begin{itemize}
 \item a new bam with additional tags (see 'damagescore' below),
-\item default 'read\_group\_categories' file which supports readgroup stacks (see below),
-\item supporting .ind files,  \hl{Comment for Matt: these seem unnecessary and are duplicated in the pulldown directory}
 \item a pulldown directory which contains the two sets of genotype files, with an {\em \_d} suffix for damage restricted calls.
-\end{itemize}  
+\end{itemize}
 
 
-\subsection{histmake, damagescore, pullit separately}
+\subsection{Method 2: histmake, damagescore, pullit separately}
 Create a parameter file and run the three programs may consecutively, with commands:
 \nl
 
