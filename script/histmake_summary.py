@@ -1,6 +1,7 @@
 import argparse
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 DEAMINATION_STACK_REGEX = re.compile(r'## deamination probabilities for file \S+ histogram (?P<stack_number>\d+)\s+')
@@ -91,6 +92,9 @@ def parse_mkdeamin(s, summary):
 					damage_values['3ct2'].append(float(match.group('naive_c_t')))
 		index += 1
 	
+	if sum(weights) == 0:
+		raise ValueError('all stacks have zero reads, cannot compute damage average')
+
 	length = len(damage_values['5ct1'])
 	averages = {}
 	for d in damage_types:
@@ -120,16 +124,25 @@ if __name__ == "__main__":
 	for histogram in args.hist:
 		summaries = histmake_stacks(histogram)
 		label = Path(histogram).stem
-		mkdeamin = subprocess.run([mkdeamin_exe, '-h', histogram], stdout=subprocess.PIPE, universal_newlines=True, check=True)
-		damage_averages = parse_mkdeamin(mkdeamin.stdout, summaries)
-		damage_out = [label]
-		for damage_type, value in damage_averages.items():
-			damage_label_parts = ['damage', damage_type]
-			if args.damage_label_addition:
-				damage_label_parts.insert(1, args.damage_label_addition)
-			damage_out.append('_'.join(damage_label_parts))
-			damage_out.append(f'{round(value, args.digits)}')
+
 		if args.damage:
+			damage_averages = None
+			try:
+				mkdeamin = subprocess.run([mkdeamin_exe, '-h', histogram], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, check=True)
+				damage_averages = parse_mkdeamin(mkdeamin.stdout, summaries)
+			except subprocess.CalledProcessError as e:
+				print(f'Warning: {histogram} - mkdeamin failed, likely an empty histogram (no reads): {e.stderr.strip()}', file=sys.stderr)
+			except ValueError as e:
+				print(f'Warning: {histogram} - cannot compute damage: {e}', file=sys.stderr)
+
+			damage_out = [label]
+			if damage_averages is not None:
+				for damage_type, value in damage_averages.items():
+					damage_label_parts = ['damage', damage_type]
+					if args.damage_label_addition:
+						damage_label_parts.insert(1, args.damage_label_addition)
+					damage_out.append('_'.join(damage_label_parts))
+					damage_out.append(f'{round(value, args.digits)}')
 			print('\t'.join(damage_out))
 		
 		type_out = [label]
