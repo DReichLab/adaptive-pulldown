@@ -10,7 +10,7 @@ if __name__ == "__main__":
 	parser.add_argument('pullit_log', help='pullit log file output to parse')
 	label_group = parser.add_mutually_exclusive_group()
 	label_group.add_argument('-l', '--label', help='ID label to preface output')
-	label_group.add_argument('-i', '--infer_label', action='store_true', help='Use beginning of filename without suffixes to infer label.')
+	label_group.add_argument('-i', '--infer_label', action='store_true', help='Use beginning of filename without last two suffixes to infer label.')
 	args = parser.parse_args()
 
 	values = {}
@@ -51,7 +51,8 @@ if __name__ == "__main__":
 	elif args.infer_label:
 		path = Path(args.pullit_log)
 		s = path.name
-		for suffix in path.suffixes[::-1]:
+		# remove last two suffixes .pullit.log
+		for suffix in path.suffixes[-2:][::-1]:
 			s = s.removesuffix(suffix)
 		output.append(s)
 	for key, value in values.items():
