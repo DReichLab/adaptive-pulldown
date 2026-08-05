@@ -86,16 +86,16 @@ quality,   Of course there is a trade-off between error
 rate and genotype coverage. 
 
 
-Note: The basic package documented here tunes genotype calling for one bam. For most analyses, a single genotype dataset with multiple individuals is needed, and thus requires merging of single-sample genotype files. Two methods are available to do this: 
+Note: The basic package documented here tunes genotype calling for one bam. For most population analyses, a single genotype file with multiple individuals is needed, which requires merging of single-sample genotype files. Two methods are available to do this: 
 \begin{enumerate}
+  \item (preferred): Generate packed transpose format (TGENO) files in {\em pullit} and combine any number of them with {\em merge\_transpose.py}. 
   \item the program {\em mergeit} from ADMIXTOOLS \cite{ancadm}
-and also present in this release, though this is rather clumsy
-  \item (preferred): first output genotypes from {\em pullit} in packed transpose format (TGENO) and use {\em merge\_transpose.py} to combine them. 
+and also present in this release, though this is rather clumsy, requiring one program execution to combine only two genotype files. 
 \end{enumerate}
 
 \section{Installation}
 
-The main software is available on Github. It requires a C compiler to build and packages for the GNU Scientific Library (GSL) and OpenBLAS. 
+The main software is available on Github. It requires a C compiler to build and packages for the GNU Scientific Library (GSL) and OpenBLAS. The exact package names vary depending upon your Mac, or Linux flavor platform. 
 
 \begin{verbatim}
 git clone https://github.com/DReichLab/adaptive-pulldown.git
@@ -162,11 +162,19 @@ You can access the full help for the wrapper by running:
 python3 adaptive-pulldown/script/adaptive_pulldown.py -h
 \end{verbatim}
 
-The outputs 
-for two sets of genotypes, one using all reads and the other, damage restricted and creates:
+By default, two genotype files are generated. One includes all reads and the other restricts to reads showing deamination damage, which is helpful in cases where modern contamination needs to be removed. The script creates files:
 \begin{itemize}
 \item a new bam with additional tags (see 'damagescore' below),
-\item a pulldown directory which contains the two sets of genotype files, with an {\em \_d} suffix for damage restricted calls.
+\item a pulldown directory which contains normal and damage restricted {\em \_d} files
+  \begin{enumerate}
+  \item parameter file used to run histmake, damagescore, and pullit
+  \item histmake log
+  \item damagescore log
+  \item pullit logs for all and damage-restricted cases
+  \item individual (.ind) file for all and damage-restricted cases
+  \item SNP (.snp) file. If the output SNP file matches the input exactly, the SNP file will be symlinked instead of duplicated. The Reich Lab generates the SNP file with idiosyncratic spacing; to get a version that will 
+  \item genotype (.geno) files for normal and damage-restricted cases
+  \end{enumerate}
 \end{itemize}
 
 
@@ -414,33 +422,30 @@ indicating that the sample is double stranded, with udg-minus (i.e. no UDG) trea
 Our main purpose is to estimate the probability of error for each base 
 on our input BAM.  We now describe two refinements.
 
-\subsubsection{\em polymask} 
-We  think, loosely, that the reference allele is `correct' and 
-the observed allele is most likely an error.  Our process is substantially 
-improved by masking out positions with known polymorphisms, using: 
- {\em polymask: YES} and a fasta mask (see resources).   As part of this release we provide a mask (hg19) made from 
+\subsubsection{\em polymask}
+Histmake computes the rates at which observed bases differ from the reference. To compute the error rate, histmake masks out known polymorphism positions, using: 
+ {\em polymask: YES} and a fasta mask (see resources). 
+As part of this release we provide a mask (hg19) made from 
 1000 genomes polymorphisms.  
 Of course the user is free to create their own mask fasta file. 
 
 
 \subsubsection{\em  stacks}
 
-By default, all reads are considered together to create a single error histogram. But:  a sample maybe  be processed multiple 
-times using different libraries/extracts which have different characteristics.
-
-To deal with this we can fine tune our error histograms by  readgroups (RG), and either (i) automatically and separately for each readgroup  or (ii) manually by explicitly  grouping them together.
+By default, all reads are considered together to create a single error histogram. 
+If different library components have different characteristics, for example single v. double-stranded libraries, or different UDG treatments, we can separate by readgroups (RG), either (i) automatically and separately for each readgroup or (ii) manually by explicitly grouping them together.
 
 
 The RG groups corresponding to similar processing can be grouped together in 
-what we term a stack.  Thus for example if some libraries have been UDG 
-treated and some not, we can make two stacks.  This is coded by 
+what we term a stack. Thus, for example, if some libraries have been UDG 
+treated and some not, we can make two stacks. This is coded by 
 $rgcats:  <rgcategory>$.  
 For example: 
 \begin{verbatim}
-    Entaban_1240k_plus_minus_S6113.E1.L2_20180906_HWWYNBGX5_1  0
-    Entaban_1240k_plus_minus_S6113.E1.L2_20180906_HWWYNBGX5_2  0
- Rakosan_1240k_plus_minus_S6113.Y2.E9.L1_20181206_HFCW7BGX9_1  1
- Rakosan_1240k_plus_minus_S6113.Y2.E9.L1_20181206_HFCW7BGX9_4  1
+Entaban_1240k_plus_minus_S6113.E1.L2_20180906_HWWYNBGX5_1     0
+Entaban_1240k_plus_minus_S6113.E1.L2_20180906_HWWYNBGX5_2     0
+Rakosan_1240k_plus_minus_S6113.Y2.E9.L1_20181206_HFCW7BGX9_1  1
+Rakosan_1240k_plus_minus_S6113.Y2.E9.L1_20181206_HFCW7BGX9_4  1
 \end{verbatim}
 where the format is
 
@@ -449,7 +454,7 @@ $RGGROUP  <small\ integer>$
 It is not recommended to have too many stacks, 10 is already 
 a lot.  
 
-For each stack, a prediction of the wetlab protocol is made.
+For each stack, histmake computes a separate error profile and predicts the library strandedness and UDG treatment. 
 
 
 
@@ -533,9 +538,31 @@ The sex is specified in the indivname / sampname file.
 
 \section{Included utilities}
 
-\subsection{mergeit}
 \subsection{merge\_transpose.py}
-\subsection{mkdeam}
+
+This utility merges the transpose packed genotype files and individual files for a series (.geno, .ind, .snp) file triples. The snp files must be the same. The python script is a wrapper for the binary merge\_transpose, which operates only on the genotpe files. 
+
+stem1.geno, stem1.ind, stem1.snp
+stem2.geno, stem2.ind, stem2.snp
+stem3.geno, stem3.ind, stem3.snp
+
+\begin{verbatim}
+python3 script/merge_transpose.py -i stem1 stem2 stem3 -o merged
+\end{verbatim}
+
+This will generate combined merged.geno and merged.ind files. The required memory is constant, and the runtime is much faster than mergeit, so if you need to merge many individuals, you should use the merge\_transpose utility. For this reason, we recommend you generate your genotype files from adaptive pulldown in the transpose packed format, or in text eigenstrat format if you are not space constrained. 
+
+\subsection{mergeit}
+
+The mergeit utility merges exactly two sets of (.geno, .ind, .snp) file triplets. It is more flexible than the merge\_transpose.py utility because it can handle different SNP sets. The required memory is roughly twice the size of the inputs. 
+
+\subsection{mkdeamin}
+
+This provides $C \rightarrow T$ and $G \rightarrow A$ deamination rates by strand and position. Positive positions are from the 3' read end. Negative positions are from the 5' end. Position 99 is for all interior positions of the read more than $N$ (default 10) bases from the ends. 
+
+\begin{verbatim}
+mkdeamin -h example.hist
+\end{verbatim}
 
 \section{Symscore} 
 We describe here a key idea of our package.  Given an observed base at a biallelic 
@@ -580,7 +607,7 @@ output as a genotype a randomly chosen such base.
 
 \begin{itemize}
 
-\item{\em adaptive pulldown software} \hl{Pointer? - should include polymask file+reference genome}
+\item{\em adaptive pulldown software} \hl{https://github.com/DReichLab/adaptive-pulldown}
   
 \item{\em AdmixTools software}:  https://github.com/DReichLab/AdmixTools
 
