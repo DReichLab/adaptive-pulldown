@@ -62,8 +62,9 @@ def histmake_stacks(histogram_file):
 			histogram.udg = match.group("udg")
 	return summary
 
+damage_types = ['5ct1', '5ct2', '3ga1', '3ga2', '3ct1', '3ct2']
+# return a dictionary of damage. For each damage type, value is average across stacks
 def parse_mkdeamin(s, summary):
-	damage_types = ['5ct1', '5ct2', '3ga1', '3ga2', '3ct1', '3ct2']
 	damage_values = {d: [] for d in damage_types}
 	
 	lines = s.splitlines()
@@ -111,7 +112,7 @@ if __name__ == "__main__":
 
 	parser.add_argument('--dir', help="directory containing mkdeamin", default=Path(__file__).resolve().parent.parent) # executable is up one level
 	parser.add_argument('hist', nargs='+', help='histmake output from which to compute damage')
-	parser.add_argument('--digits', type=int, default=3)
+	parser.add_argument('--digits', type=int, default=3, help='Number of decimal digits to report in damage fraction')
 	parser.add_argument('-d', '--damage', action='store_true', help="Wrapper of Nick's mkdeamin utility to estimate damage 5' C->T, 3' G->A, 3' C->T at end positions. This averages across read groups weighted by reads and ignores reverse strands")
 	parser.add_argument('--damage_label_addition', help="Label to add to damage labels, for example, to differentiate between nuclear and MT")
 	parser.add_argument('-l', '--library_type', action='store_true', help="Show library type and UDG treatment estimated for entire file")
@@ -143,22 +144,28 @@ if __name__ == "__main__":
 						damage_label_parts.insert(1, args.damage_label_addition)
 					damage_out.append('_'.join(damage_label_parts))
 					damage_out.append(f'{round(value, args.digits)}')
+			else: # no damage computed, return -1
+				for d in damage_types:
+					damage_out += [d, '-1'] 
 			print('\t'.join(damage_out))
 		
 		type_out = [label]
-		type_out.append('library_type')
-		type_out.append(single_library_type(summaries))
-		type_out.append('udg')
-		type_out.append(single_udg_type(summaries))
-		if args.library_type:
-			print('\t'.join(type_out))
-		if args.udg:
-			print(single_udg_type(summaries))
-		
-		if args.read_group:
-			for stack, summary in summaries.items():
-				if len(summary.read_groups) > 0:
-					for read_group in summary.read_groups:
-						print('\t'.join([read_group, summary.library_type, summary.udg])) 
-				else:
-					print('\t'.join(['all', summary.library_type, summary.udg])) 
+		if len(summaries) > 0:
+			type_out.append('library_type')
+			type_out.append(single_library_type(summaries))
+			type_out.append('udg')
+			type_out.append(single_udg_type(summaries))
+			if args.library_type:
+				print('\t'.join(type_out))
+			if args.udg:
+				print(single_udg_type(summaries))
+			
+			if args.read_group:
+				for stack, summary in summaries.items():
+					if len(summary.read_groups) > 0:
+						for read_group in summary.read_groups:
+							print('\t'.join([read_group, summary.library_type, summary.udg])) 
+					else:
+						print('\t'.join(['all', summary.library_type, summary.udg]))
+		else:
+			print(f'Warning: {histogram} - no stacks', file=sys.stderr)
