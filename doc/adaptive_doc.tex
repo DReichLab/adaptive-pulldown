@@ -104,84 +104,6 @@ Note: The basic package documented here tunes genotype calling for one bam. For 
 and also present in this release, though this is rather clumsy, requiring one program execution to combine only two genotype files. 
 \end{enumerate}
 
-\section{Documentation of {\em mergeit}}
-
-The mergeit program merges two data sets into a third, which has the union of
-  the individuals and the intersection of the SNPs in the first two.  If 
-  SNP positions differ between the two data sets, then SNP positions from
-  the first data set will be produced in the merged data.
-
-mergeit accounts for the possibility that the choice of reference and variant
-  alleles may differ between the two data sets (e.g. A/C vs. C/A), and also 
-  accounts for the possibility that the strand may differ between the two
-  data sets (e.g. A/C vs. T/G), and genotype values are flipped (0 to 2, 2 to 0)
-  in one of the two data sets if appropriate.  See documentation of docheck 
-  and strandcheck parameters below.
-
-
-\begin{verbatim} 
-The syntax of mergeit is "../bin/mergeit -p parfile".
-
-DESCRIPTION OF EACH PARAMETER in parfile for mergeit program:
-
-geno1: first input genotype file
-snp1:  first input snp file
-ind1:  first input indiv file 
-geno2: second input genotype file
-snp2:  second input snp file
-ind2:  second input indiv file 
-genooutfilename:   output genotype file
-snpoutfilename:    output snp file
-indoutfilename:    output indiv file
-
-ALTERNATE: 
-instem1: <stem1> 
-instem2: <stem2> 
-outstem: <outstem> 
-
-Generates 9 file names as above.
-
-OPTIONAL PARAMETERS:
-
-outputformat: output file format (default is PACKEDANCESTRYMAP)
-docheck:      If set to YES, then check that reference and variable alleles
-  are the same in both data sets -- if they are different
-  (e.g. A/C vs. C/A), then flip genotype data appropriately.
-  The default for this parameter is YES.
-strandcheck:  If set to YES, then check that the allele strand is the same
-  in both data sets -- if they are different (e.g A/C vs. T/G), then flip 
-  genotype data appropriately.  (Note that if strandcheck is set to YES, then 
-  all A/T and C/G SNPs will be removed because it is impossible to know whether 
-  the allele strand is the same in both data sets.  On the other hand, if 
-  strandcheck is set to NO, then A/T and C/G SNPs will be retained since it is 
-  assumed that both data sets are on the same strand.) 
-  The default for this parameter is YES.
-hashcheck:    If set to YES and the input genotype files is in PACKEDANCESTRYMAP or TGENO
-  format, check the hash stored inside the file to make sure that individual
-  and SNP files have not changed since the file was made.  If they have, then
-  exit in error.  The default value for this parameter is YES.  
-
-We advise to use "convertf" before mergeit to fix hashing problems.
-
-malexhet: if set to YES, any het genotypes on X chr for males are changed
-  to missing data.  The default for this parameter is YES.
-(Dangerous bend): The corresponding parameter for convertf has default NO.  
-
-allowdups:  YES 
- Default is NO. By default if duplicate individuals are present mergeit will fail hard. 
-if allowdups: YES is set, duplicate individuals in the second data set are merged. 
-If the first data set has a genotype that is not missing that is used, else a 
-genotype from the second data set. 
-
-*** note that this is NOT symmetric.  If 2 valid genotypes both exist the first 
-data set value is taken.
-
-------------------------------------------------------------------------------
-Questions?
-See http://www.hsph.harvard.edu/faculty/alkes-price/files/eigensoftfaq.htm
-or email Nick Patterson, nickp@broadinstitute.org
-\end{verbatim} 
-
 
 \section{Installation}
 
@@ -650,7 +572,81 @@ This will generate combined merged.geno and merged.ind files. The required memor
 
 \subsection{mergeit}
 
-The mergeit utility merges exactly two sets of (.geno, .ind, .snp) file triplets. It is more flexible than the merge\_transpose.py utility because it can handle different SNP sets. The required memory is roughly twice the size of the inputs. 
+The mergeit program merges two data sets (.geno, .ind, .snp) into a third, which has the union of
+  the individuals and the intersection of the SNPs in the first two.  If 
+  SNP positions differ between the two data sets, then SNP positions from
+  the first data set will be produced in the merged data.
+
+mergeit accounts for the possibility that the choice of reference and variant
+  alleles may differ between the two data sets (e.g. A/C vs. C/A), and also 
+  accounts for the possibility that the strand may differ between the two
+  data sets (e.g. A/C vs. T/G), and genotype values are flipped (0 to 2, 2 to 0)
+  in one of the two data sets if appropriate.  See documentation of docheck 
+  and strandcheck parameters below.
+
+
+\begin{verbatim} 
+The syntax of mergeit is "../bin/mergeit -p parfile".
+
+DESCRIPTION OF EACH PARAMETER in parfile for mergeit program:
+
+geno1: first input genotype file
+snp1:  first input snp file
+ind1:  first input indiv file 
+geno2: second input genotype file
+snp2:  second input snp file
+ind2:  second input indiv file 
+genooutfilename:   output genotype file
+snpoutfilename:    output snp file
+indoutfilename:    output indiv file
+
+ALTERNATE: 
+instem1: <stem1> 
+instem2: <stem2> 
+outstem: <outstem> 
+
+Generates 9 file names as above.
+
+OPTIONAL PARAMETERS:
+
+outputformat: output file format (default is PACKEDANCESTRYMAP)
+docheck:      If set to YES, then check that reference and variable alleles
+  are the same in both data sets -- if they are different
+  (e.g. A/C vs. C/A), then flip genotype data appropriately.
+  The default for this parameter is YES.
+strandcheck:  If set to YES, then check that the allele strand is the same
+  in both data sets -- if they are different (e.g A/C vs. T/G), then flip 
+  genotype data appropriately.  (Note that if strandcheck is set to YES, then 
+  all A/T and C/G SNPs will be removed because it is impossible to know whether 
+  the allele strand is the same in both data sets.  On the other hand, if 
+  strandcheck is set to NO, then A/T and C/G SNPs will be retained since it is 
+  assumed that both data sets are on the same strand.) 
+  The default for this parameter is YES.
+hashcheck:    If set to YES and the input genotype files is in PACKEDANCESTRYMAP or TGENO
+  format, check the hash stored inside the file to make sure that individual
+  and SNP files have not changed since the file was made.  If they have, then
+  exit in error.  The default value for this parameter is YES.  
+
+We advise to use "convertf" before mergeit to fix hashing problems.
+
+malexhet: if set to YES, any het genotypes on X chr for males are changed
+  to missing data.  The default for this parameter is YES.
+(Dangerous bend): The corresponding parameter for convertf has default NO.  
+
+allowdups:  YES 
+ Default is NO. By default if duplicate individuals are present mergeit will fail hard. 
+if allowdups: YES is set, duplicate individuals in the second data set are merged. 
+If the first data set has a genotype that is not missing that is used, else a 
+genotype from the second data set. 
+
+*** note that this is NOT symmetric.  If 2 valid genotypes both exist the first 
+data set value is taken.
+
+------------------------------------------------------------------------------
+Questions?
+See http://www.hsph.harvard.edu/faculty/alkes-price/files/eigensoftfaq.htm
+or email Nick Patterson, nickp@broadinstitute.org
+\end{verbatim} 
 
 \subsection{mkdeamin}
 
@@ -695,19 +691,19 @@ observed bases at which
 $S$ is below our threshold {\em adaptthresh} and then 
 output as a genotype a randomly chosen such base.
 
-\subsection{Resources}
+\section{Resources}
 
 \begin{itemize}
 
-\item{\em adaptive pulldown software} \hl{https://github.com/DReichLab/adaptive-pulldown}
+\item adaptive pulldown software \hl{https://github.com/DReichLab/adaptive-pulldown}
   
-\item{\em AdmixTools software}:  https://github.com/DReichLab/AdmixTools
+\item AdmixTools software:  https://github.com/DReichLab/AdmixTools
 
-\item{\em File formats:}:  get extended mutation profile
+\item File formats:  get extended mutation profile
   \begin{itemize}
-  \item {\em Genotype formats: .snp, .ind, .geno}\nl
+  \item Genotype formats: .snp, .ind, .geno \nl
     -- https://github.com/DReichLab/AdmixTools/blob/master/convertf/README
-  \item {\em TGENO format:}\nl
+  \item TGENO format:\nl
     -- https://github.com/DReichLab/AdmixTools/blob/master/transpose\_info/transpose\_format.txt
   \end{itemize}
  
