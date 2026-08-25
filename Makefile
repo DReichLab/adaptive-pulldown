@@ -24,7 +24,7 @@ $(ND):
 $(NLIB):
 	$(MAKE) -C $(ND) 
 
-histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o cigsubs.o $(NLIB)
+histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o cigsubs.o mcio.o geno.o $(NLIB)
 damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o pmdsubs.o cigsubs.o mcio.o geno.o $(NLIB)
 pullit:  pullit.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o geno.o cigsubs.o $(NLIB)
 mkdeamin:  mkdeamin.o  $(NLIB)
