@@ -53,6 +53,17 @@
 \title{Adaptive Pulldown \\ A package for genotyping low coverage data}
 \author{Nick Patterson, Matthew Mah, Swapan Mallick, David Reich \ldots others} 
 \maketitle
+
+\section{COPYRIGHT} 
+
+SOFTWARE COPYRIGHT NOTICE AGREEMENT
+This software and its documentation are copyright (2010) by Harvard University
+and The Broad Institute. All rights are reserved. This software is supplied
+without any warranty or guaranteed support whatsoever. Neither Harvard
+University nor The Broad Institute can be responsible for its use, misuse, or
+functionality. The software may be freely copied for non-commercial purposes,
+provided this copyright notice is retained.
+
 \section{Introduction} 
 We document a package {\em adaptive pulldown} which is now the default method that
 the Reich lab uses to generate pseudo-haploid genotype data from low coverage reads.   It is particularly 
@@ -93,6 +104,85 @@ Note: The basic package documented here tunes genotype calling for one bam. For 
 and also present in this release, though this is rather clumsy, requiring one program execution to combine only two genotype files. 
 \end{enumerate}
 
+\section{Documentation of {\em mergeit}}
+
+The mergeit program merges two data sets into a third, which has the union of
+  the individuals and the intersection of the SNPs in the first two.  If 
+  SNP positions differ between the two data sets, then SNP positions from
+  the first data set will be produced in the merged data.
+
+mergeit accounts for the possibility that the choice of reference and variant
+  alleles may differ between the two data sets (e.g. A/C vs. C/A), and also 
+  accounts for the possibility that the strand may differ between the two
+  data sets (e.g. A/C vs. T/G), and genotype values are flipped (0 to 2, 2 to 0)
+  in one of the two data sets if appropriate.  See documentation of docheck 
+  and strandcheck parameters below.
+
+
+\begin{verbatim} 
+The syntax of mergeit is "../bin/mergeit -p parfile".
+
+DESCRIPTION OF EACH PARAMETER in parfile for mergeit program:
+
+geno1: first input genotype file
+snp1:  first input snp file
+ind1:  first input indiv file 
+geno2: second input genotype file
+snp2:  second input snp file
+ind2:  second input indiv file 
+genooutfilename:   output genotype file
+snpoutfilename:    output snp file
+indoutfilename:    output indiv file
+
+ALTERNATE: 
+instem1: <stem1> 
+instem2: <stem2> 
+outstem: <outstem> 
+
+Generates 9 file names as above.
+
+OPTIONAL PARAMETERS:
+
+outputformat: output file format (default is PACKEDANCESTRYMAP)
+docheck:      If set to YES, then check that reference and variable alleles
+  are the same in both data sets -- if they are different
+  (e.g. A/C vs. C/A), then flip genotype data appropriately.
+  The default for this parameter is YES.
+strandcheck:  If set to YES, then check that the allele strand is the same
+  in both data sets -- if they are different (e.g A/C vs. T/G), then flip 
+  genotype data appropriately.  (Note that if strandcheck is set to YES, then 
+  all A/T and C/G SNPs will be removed because it is impossible to know whether 
+  the allele strand is the same in both data sets.  On the other hand, if 
+  strandcheck is set to NO, then A/T and C/G SNPs will be retained since it is 
+  assumed that both data sets are on the same strand.) 
+  The default for this parameter is YES.
+hashcheck:    If set to YES and the input genotype files is in PACKEDANCESTRYMAP or TGENO
+  format, check the hash stored inside the file to make sure that individual
+  and SNP files have not changed since the file was made.  If they have, then
+  exit in error.  The default value for this parameter is YES.  
+
+We advise to use "convertf" before mergeit to fix hashing problems.
+
+malexhet: if set to YES, any het genotypes on X chr for males are changed
+  to missing data.  The default for this parameter is YES.
+(Dangerous bend): The corresponding parameter for convertf has default NO.  
+
+allowdups:  YES 
+ Default is NO. By default if duplicate individuals are present mergeit will fail hard. 
+if allowdups: YES is set, duplicate individuals in the second data set are merged. 
+If the first data set has a genotype that is not missing that is used, else a 
+genotype from the second data set. 
+
+*** note that this is NOT symmetric.  If 2 valid genotypes both exist the first 
+data set value is taken.
+
+------------------------------------------------------------------------------
+Questions?
+See http://www.hsph.harvard.edu/faculty/alkes-price/files/eigensoftfaq.htm
+or email Nick Patterson, nickp@broadinstitute.org
+\end{verbatim} 
+
+
 \section{Installation}
 
 The main software is available on Github. It requires a C compiler to build and packages for the GNU Scientific Library (GSL) and OpenBLAS. The exact package names vary depending upon your Mac, or Linux flavor platform. 
@@ -107,6 +197,17 @@ make
 \begin{enumerate}
   \item human hg19 reference
   \item polymask file for hg19
+The released polymask expects an hg19 reference 
+but the sofware in no way demands this.  If you wish to apply a polymask for a 
+different reference you will need to make it yourself. 
+The software will run om=n non-human genomes. 
+Code 
+numchrom: <autosome number> 
+Default for numchrom is 22. 
+{\em 
+Chromosome names must be small integers $< 90 $ (or MT, X, Y).
+}
+{\em Matt: need path names for these} 
 \end{enumerate}
 
 \section{Running the software} 
@@ -348,11 +449,6 @@ to generate genotypes.   For example set {\em pmdlo: 2} then
 all reads used are likely to be damaged (and therefore true ancient DNA).
 
 
-\hl{Question for Nick: does anything different happen if we specify both: \\
-usedamage:	YES \\  
-damage:usedamage:	YES \\}
-
-
 \item $readedge:  \textless edgeval\textgreater$ --  If $edgeval = E$ then read positions are taken to be $1,2, \ldots, E$  at 5' end 
  and $-1, -2. \ldots, -E $ at 3' end with other positions being consider central 
  and given a nominal position of 99.   \\
@@ -519,7 +615,7 @@ A histogram of pass/fail bases is reported with following return codes; this is 
 \begin{table}[ht]
 \centering
 \caption{Base return codes}
-\label{tab:my_table}
+\label{tab:my_table2}
 \begin{tabular}{|c|c|}
 \hline
 code & meaning  \\ \hline
@@ -598,10 +694,6 @@ Our algorithm is, at a given biallelic SNP, to take all
 observed bases at which 
 $S$ is below our threshold {\em adaptthresh} and then 
 output as a genotype a randomly chosen such base.
-
-
-
-
 
 \subsection{Resources}
 
