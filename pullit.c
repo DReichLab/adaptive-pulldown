@@ -20,7 +20,7 @@
 #include "popsubs.h" 
 #include "cigsubs.h"  
 
-#define WVERSION   "1670"   
+#define WVERSION   "1700"   
 #define MAXL 150 
 #define MINL 8 
 
@@ -72,6 +72,7 @@
 // pullcat added
 // referencefilename added
 // outstem added
+// forcereg added
 
 #define MAXFL  50   
 #define MAXSSS  8192
@@ -320,6 +321,9 @@ int **zcontamcat, ***chromcontamcat ;
 
 char *outbam = NULL ;
 int  onlygoodout = NO ;
+char *forcereg = NULL ;
+
+
 int cest[4] ; 
 
 int hd1, hd2, hd3, hd4 ;
@@ -458,6 +462,7 @@ int main(int argc, char **argv)
 
    if (oldtags) setoldtags() ; 
 
+  if (forcereg) printf("forcereg: %s\n", forcereg) ;
   if (usedamage == NO) { 
    pmdlo = -1000 ;
    pmdhi =  1000 ;
@@ -790,6 +795,7 @@ int main(int argc, char **argv)
    if (chrom == lastchrom) continue ;
    lastchrom = chrom ;
     sprintf(ss, "%d", chrom) ;
+    if (forcereg) strcpy(ss, forcereg) ;
     loadreg(ss) ;
     firstsnp = lastsnp = isnp ;
     for (jsnp = isnp; jsnp < numsnps; ++jsnp) { 
@@ -1316,6 +1322,7 @@ void readcommands(int argc, char **argv)
    getstring(ph, "panellistname:", &snppanellistname) ;
    getint(ph, "forwards_only:", &forwards_only) ;
    getint(ph, "pullcat:", &pullcat) ;
+   getstring(ph, "forcereg:", &forcereg) ; // all reads forced to use this reg.  For prokaryotes
 
 
    fflush(stdout) ;

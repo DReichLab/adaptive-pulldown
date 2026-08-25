@@ -15,7 +15,7 @@
 #include "mcio.h"
 #include "nicksam.h"
 
-#define WVERSION   "3170"
+#define WVERSION   "3171"
 #define MAXFL  50
 
 // phasedmode added
@@ -79,7 +79,7 @@ int lopos = -999999999;
 int hipos = 999999999;
 int minchrom = 1;
 int maxchrom = 97;
-int hapdipcheck = YES ; 
+int hapdipcheck = NO ; 
 
 KINFO **mhlist ; 
 int mhlen = 0 ;

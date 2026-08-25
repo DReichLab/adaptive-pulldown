@@ -19,7 +19,7 @@
 
 #include "cigsubs.h" 
 
-#define WVERSION   "1838" 
+#define WVERSION   "1850" 
 
 // printcount added
 // meandepth added
@@ -59,6 +59,20 @@
 // more careful memory allocation  
 // processdups added
 // countbases added (used by damagescore in drfancy )
+// forcereg added
+// killsnps added
+/** 
+ For single chromosome organisms with non-integer chromosome names 
+forcereg: <name> 
+allows one to pretend the chromosome is 1 for bam and reference.fa processing
+It would be easy to add a feature to map chromosomes 1,2,... to names. 
+Similar change made to pullit. 
+
+killsnps: YES applies a mask to reference from snpfile.  Note that histmake output
+will now depend on snpname: <snpfile>
+
+*/
+
 
 int ***LC, ***RC ;
 
@@ -247,8 +261,9 @@ char **rgclist ;
 int *rgcats, *rgcount, rgmiss = 0  ; 
 
 char *refname = "Href" ;
-    
 int *cat2rg, *rg2cat ; 
+char *forcereg = NULL ; 
+int killsnps = NO ;
 
 void readcommands(int argc, char **argv) ;
 long setgenoblank (SNP **snpmarkers, int numsnps, int numindivs)   ;
@@ -343,6 +358,10 @@ int main(int argc, char **argv)
  
   if (histfilename == NULL) fatalx("no histfile!\n") ;
   printf("histfilename: %s\n", histfilename) ;
+  if (forcereg) printf("forcereg: %s\n", forcereg) ;
+  if (killsnps) {
+   numsnps = getsnps(snpname, &snpmarkers, 0,  NULL, &nignore, numrisks) ;
+  } 
 
   hd1 = MIN(mqclip+1, hd1) ;
   hd2 = MIN(bqclip+1, hd2) ;
@@ -629,6 +648,7 @@ int main(int argc, char **argv)
    for (chrom=minchrom; chrom <= maxchrom; ++chrom) { 
 
     sprintf(ss, "%d", chrom) ;
+    if (forcereg) strcpy(ss, forcereg) ;
     loadreg(ss) ;
     fixreg(chrom) ; 
 
@@ -867,6 +887,10 @@ void readcommands(int argc, char **argv)
    getstring(ph, "cadjustname:", &cadjustname) ;
    getstring(ph, "cadjname:", &cadjustname) ;
    getlongstring(ph, "samxtra:", &samxtra) ;
+   getstring(ph, "forcereg:", &forcereg) ; // all reads forced to use this reg.  For prokaryotes
+   getint(ph, "killsnps:", &killsnps) ; // kill reference on snps
+   getstring(ph, "snpname:", &snpname) ; // needed if killsnps set YES
+  
 
    writeparsx(ph) ;
    closepars(ph) ;
@@ -1094,6 +1118,7 @@ int callsam()
  t = strcmp(regname, xregname) ; if (t==0) strcpy(rrr, "X") ;
  t = strcmp(regname, yregname) ; if (t==0) strcpy(rrr, "Y") ;
  t = strcmp(regname, mtregname) ; if (t==0) strcpy(rrr, "MT") ;
+ if (forcereg != NULL) strcpy(rrr, forcereg) ; 
   
  if (bamname == NULL) fatalx("no bamname\n") ;
 
@@ -1105,7 +1130,7 @@ int callsam()
    }
    n = 1 ;
 
-
+  if (forcereg != NULL) printf("samtools call: %s\n", sss) ;
  fflush(stdout) ;
  fprintf(stderr, "%s\n", sss) ;
  samstream = popen(sss, "r") ;
