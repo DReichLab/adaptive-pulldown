@@ -78,14 +78,11 @@ experience using {\em samtools}.
 The package generates pseudo-haploid calls at sites for a user-specified biallelic SNP set,
 by randomly choosing a single allele from reads/bases which pass a minimum specified error threshold at each site (given by parameter: {\em adaptthresh}). The main suite consists of 3 programs that must be run in succession.
 
-\begin{enumerate} 
-\item{\em histmake: } create bins of observed mutations at non-polymorphic sites
-
-\item{\em damagescore: } estimate and record damage
-
-\item{\em pullit: } generate pseudo-haploid genotype calls
-
-\end{enumerate}
+\begin{description} 
+\item [histmake] create bins of observed mutations at non-polymorphic sites
+\item [damagescore] estimate and record damage
+\item [pullit] generate pseudo-haploid genotype calls
+\end{description}
 
 
 These programs are packaged together in a python wrapper ({\em adaptive\_pulldown.py}) which should be sufficient for most situations.
@@ -115,29 +112,28 @@ cd adaptive-pulldown
 make
 \end{verbatim}
 
-\hl{You also need to download two large data files, which are distributed separately from the source.} 
+You also need to download two large data files, which are distributed separately from the source and are available at \url{https://doi.org/10.7910/DVN/SF1RB8}
 \begin{enumerate}
   \item human hg19 reference
   \item polymask file for hg19
+\end{enumerate}
 The released polymask expects an hg19 reference 
 but the sofware in no way demands this.  If you wish to apply a polymask for a 
 different reference you will need to make it yourself. 
-The software will run om=n non-human genomes. 
+The software will run on non-human genomes. 
 Code 
 numchrom: <autosome number> 
 Default for numchrom is 22. 
 {\em 
 Chromosome names must be small integers $< 90 $ (or MT, X, Y).
 }
-{\em Matt: need path names for these} 
-\end{enumerate}
 
 \section{Running the software} 
 {\em Adaptive Pulldown} is a complex package with many options.  It needs 
 to be as the input BAM/CRAM may have been produced by many different groups, 
 and may have individual features that must be appropriately processed.
 
-There are two methods to run the software:
+There are two methods to run the software: a wrapper or histmake, damagescore, and pullit separately. 
 
 \subsection{Method 1: Python Wrapper (recommended)}
 The python wrapper runs the full suite of 3 programs ({\em histmake}, {\em damagescore}, {\em pullit}), using a standard python argparse command line interface. The wrapper attempts to hide the complexity of configuring and setting up the necessary input files. The wrapper should cover basic run cases, but not all program options are available through the wrapper. 
@@ -158,15 +154,15 @@ The script generates input files to run the component programs:
 
 The basic call is:
 
-python3 adaptive-pulldown/script/adaptive\_pulldown.py \
--b test.bam \
--i SAMPLE\_ID \
+\begin{verbatim}
+python3 adaptive-pulldown/script/adaptive_pulldown.py -b test.bam -i SAMPLE_ID
+\end{verbatim}
 
 Typical usage may also use the following parameters:
 
-{\em -{}-group\_id GROUP\_LABEL}    -- adds a population/group id to the resulting .ind file. Default is 'default'.
+{\em -{}-group\_id GROUP\_LABEL}    -- adds a population/group id to the resulting .ind file. Default is `default'.
 
-{\em -{}-output -o PULLDOWN\_SUBDIRECTORY}    -- store results in a subdirectory. Default is 'pulldown/'.
+{\em -{}-output -o PULLDOWN\_SUBDIRECTORY}    -- store results in a subdirectory. Default is `pulldown/'.
 
 {\em -{}-sym\_threshold ADAPTTHRESH}    -- change the permissible error level. Deault is 0.02.
 
@@ -187,7 +183,7 @@ python3 adaptive-pulldown/script/adaptive_pulldown.py -h
 
 By default, two genotype files are generated. One includes all reads and the other restricts to reads showing deamination damage, which is helpful in cases where modern contamination needs to be removed. The script creates files:
 \begin{itemize}
-\item a new bam with additional tags (see 'damagescore' below),
+\item a new bam with additional tags (see `damagescore' below),
 \item a pulldown directory which contains normal and damage restricted {\em \_d} files
   \begin{enumerate}
   \item parameter file used to run histmake, damagescore, and pullit
@@ -203,13 +199,12 @@ By default, two genotype files are generated. One includes all reads and the oth
 
 \subsection{Method 2: histmake, damagescore, pullit separately}
 Create a parameter file and run the three programs may consecutively, with commands:
-\nl
 
-$histmake { -p <}parameter file{>}$
-
-$damagescore { -p <}parameter file{>}$
-
-$pullit { -p <}parameter file{>}$
+\begin{verbatim}
+histmake -p <parameter file>
+damagescore -p <parameter file>
+pullit -p <parameter file>
+\end{verbatim}
 
 Note: although there are 3 separate programs and 3 separate parameter files could be used, we recommend a single parameter file for all 3 programs of the suite. Some parameters need to be the same for all 3, and this ensures that this will be the case. 
 
@@ -226,7 +221,7 @@ Our basic parameter format is common to much Reich lab software  (such as ADMIXT
     \item ${<}PROGRAM{>}:{<}parameter{>}:{<}value{>}$
   \end{enumerate}
 
-'PROGRAM' may be explicitly 'histmake' or 'damagescore' or 'pullit' which then sets a parameter only for that program. If both (a) and (b) are specified for the same parameter, then (b) will override values set by (a) only for that program. 
+`PROGRAM' may be explicitly `histmake' or `damagescore' or `pullit' which then sets a parameter only for that program. If both (a) and (b) are specified for the same parameter, then (b) will override values set by (a) only for that program. 
 
 
 \item {\em macros} : 
@@ -234,7 +229,7 @@ By convention a parameter in upper case is considered a macro. So if a line read
 
 $DIR:   verylongdirectoryname$
 
-.. then "verylongdirectoryname" will be substituted for DIR in 
+.. then ``verylongdirectoryname'' will be substituted for DIR in
 all parameter values in the file.
 This allows a long directory name to appear just once in 
 the parameter file and makes it easier to change or edit the file.
@@ -322,7 +317,7 @@ Notes:
 \item $bamname: {<}BAM/CRAM\ file{>}$         -- bam/cram should contain readgroups.
 \item $snpname: {<}snpFile.snp\ file{>}$      -- snp file should be in Reich lab format (eg: 1240k.snp).
 \item $indivname: {<}sampleSet.ind\ file{>} $ --  this multi-sample file which gives identifier,sex,population label and contains the sample to be pulldown  must be in the Reich lab format.
-\item $sampname: {<}this_sample.ind\ file{>}$ --   must be in the Reich lab format, and is contained in the indivname file.
+\item $sampname: {<}this\_sample.ind\ file{>}$ --   must be in the Reich lab format, and is contained in the indivname file.
 \item $polymask: {<}polyMarkFile.fa\ pointer{>}$ --   file is a fasta file which identifies known polymorphic positions which should be ignored when identifying errors.
 \item $referencefile: {<}genome.fa\ pointer{>}$  --  the reference genome used to align the BAM/CRAM. If there is a mismatch in the contigs used, then skipcontig/skipcontiglist parameters may be used (see below).
 
@@ -434,7 +429,7 @@ the count for reference T and observed T  16508.
 \begin{verbatim} 
 ## strand udg: double:minus
 \end{verbatim}
-indicating that the sample is double stranded, with udg-minus (i.e. no UDG) treatment. \\
+indicating that the sample is double stranded, with udg-minus (i.e. no UDG) treatment.
 
 
 Our main purpose is to estimate the probability of error for each base 
@@ -451,14 +446,14 @@ Of course the user is free to create their own mask fasta file.
 \subsubsection{\em  stacks}
 
 By default, all reads are considered together to create a single error histogram. 
-If different library components have different characteristics, for example single v. double-stranded libraries, or different UDG treatments, we can separate by readgroups (RG), either (i) automatically and separately for each readgroup or (ii) manually by explicitly grouping them together.
+If different library components have different characteristics, for example single v. double-stranded libraries, or different UDG treatments, we can separate by bam/cram readgroups (RG), either (i) automatically and separately for each readgroup or (ii) manually by explicitly grouping them together.
 
 
 The RG groups corresponding to similar processing can be grouped together in 
 what we term a stack. Thus, for example, if some libraries have been UDG 
 treated and some not, we can make two stacks. This is coded by 
-$rgcats:  <rgcategory>$.  
-For example: 
+$rgcats:  <rgcategory\_filename>$.  
+For example, this : 
 \begin{verbatim}
 Entaban_1240k_plus_minus_S6113.E1.L2_20180906_HWWYNBGX5_1     0
 Entaban_1240k_plus_minus_S6113.E1.L2_20180906_HWWYNBGX5_2     0
@@ -467,7 +462,7 @@ Rakosan_1240k_plus_minus_S6113.Y2.E9.L1_20181206_HFCW7BGX9_4  1
 \end{verbatim}
 where the format is
 
-$RGGROUP  <small\ integer>$
+$READ\_GROUP\_ID  <small\ integer>$
 
 It is not recommended to have too many stacks, 10 is already 
 a lot.  
@@ -475,21 +470,16 @@ a lot.
 For each stack, histmake computes a separate error profile and predicts the library strandedness and UDG treatment. 
 
 
-
-
-
 \subsection{damagescore}
 
 For each read this calculates the probability that the read is `damaged', based on 
 deaminated bases -- which is a signal that the read is from ancient 
-DNA and not from modern contamination.  This marks each read with 
-\begin{enumerate} 
-\item A {\em ds tag} which gives posterior log odds for whether
-  a read is damaged.
-  
-\item An {\em rs tag} which codes whether the read seems good or is rejected for 
+DNA and not from modern contamination.  This marks each read with tags
+\begin{description} 
+\item[ds] which gives posterior log odds for whether a read is damaged.
+\item[rs] which codes whether the read seems good or is rejected for 
 some reason.
-\end{enumerate}
+\end{description}
 
 With default/appropriate parameters the output BAM/CRAM contains all the 
 information of the input, and can completely replace the original BAM/CRAM.
@@ -584,9 +574,11 @@ mergeit accounts for the possibility that the choice of reference and variant
   in one of the two data sets if appropriate.  See documentation of docheck 
   and strandcheck parameters below.
 
-
 \begin{verbatim} 
-The syntax of mergeit is "../bin/mergeit -p parfile".
+path/to/mergeit -p parfile
+\end{verbatim}
+  
+\begin{verbatim}
 
 DESCRIPTION OF EACH PARAMETER in parfile for mergeit program:
 
@@ -627,7 +619,7 @@ hashcheck:    If set to YES and the input genotype files is in PACKEDANCESTRYMAP
   and SNP files have not changed since the file was made.  If they have, then
   exit in error.  The default value for this parameter is YES.  
 
-We advise to use "convertf" before mergeit to fix hashing problems.
+We advise to use ``convertf'' before mergeit to fix hashing problems.
 
 malexhet: if set to YES, any het genotypes on X chr for males are changed
   to missing data.  The default for this parameter is YES.
