@@ -137,6 +137,10 @@ Adaptive pulldown produces a pseudo-haploid call at each SNP in the input SNP fi
 
 You can also supply your own SNP file in the format described in the \href{https://github.com/DReichLab/AdmixTools/blob/master/convertf/README}{convertf genotype format documentation: .snp, .ind, .geno}.
 
+The genetic distance column is not used by adaptive pulldown but is used
+ by follow-on software such as ADMIXTOOLS. If the genetic distance is 
+ set to 0 the software assumes $10^8$ physical bases/Morgan.
+
 \section{Running the software} 
 {\em Adaptive pulldown} is a complex package with many options.  It needs 
 to be as the input BAM/CRAM may have been produced by many different groups, 
