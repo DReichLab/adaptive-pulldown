@@ -106,17 +106,32 @@ and also present in this release, though this is rather clumsy, requiring one pr
 
 The main software is available on Github. It requires a C compiler to build and packages for the GNU Scientific Library (GSL) and OpenBLAS. The exact package names vary depending upon your Mac, or Linux flavor platform. 
 
+\href{https://www.htslib.org/}{Samtools} is also required. 
+
 \begin{verbatim}
 git clone https://github.com/DReichLab/adaptive-pulldown.git
 cd adaptive-pulldown
 make
 \end{verbatim}
 
-You also need to download two large data files, which are distributed separately from the source and are available at \url{https://doi.org/10.7910/DVN/SF1RB8}
+You also need to download two large data files and their indices, which are distributed separately from the source and are available at \href{https://doi.org/10.7910/DVN/SF1RB8}{Harvard Dataverse}
 \begin{enumerate}
-  \item human hg19 reference
-  \item polymask file for hg19
+  \item human reference hs37d5.fa.gz and index hs37d5.fa.fai.gz
+  \item polymask file 1Kpoly.fa.gz and index 1Kpoly.fa.fai.gz
 \end{enumerate}
+
+Unzip these files. 
+
+\begin{verbatim}
+gunzip hs37d5.fa.gz
+gunzip hs37d5.fa.fai.gz
+gunzip 1Kpoly.fa.gz
+gunzip 1Kpoly.fa.fai.gz
+\end{verbatim}
+
+\subsection{SNP file}
+
+Adaptive pulldown produces a pseudo-haploid call at each SNP in the input SNP file. Example SNP files are available as part of \href{https://doi.org/10.7910/DVN/FFIDCW}{The Allen Ancient DNA Resource (AADR)}.
 
 \section{Running the software} 
 {\em Adaptive pulldown} is a complex package with many options.  It needs 
@@ -131,8 +146,8 @@ The python wrapper runs the full suite of 3 programs (\texttt{histmake}, \texttt
 The wrapper uses 3 directories:
 \begin{enumerate}
   \item executable (exe): The \texttt{histmake}, \texttt{damagescore}, and \texttt{pullit} binaries are here.
-  \item working: Temporary files are created here: parameters, initial ind. Each pulldown should have its own working directory because the parameters\_from\_python file is included. 
-  \item output: log files, histogram and geno, ind, snp files go here.
+  \item working: Temporary files are created here: initial ind. Each pulldown should have its own working directory because the parameters\_from\_python file is included. The damage-restricted BAM/CRAM will be written to this directory as the specified ID filename, so it's safest to have the input BAM/CRAM in a separate directory or a subdirectory and instead of in the working directory. 
+  \item output: parameter, log files, histogram, and geno, ind, snp files go here.
 \end{enumerate}
 
 The script generates input files to run the component programs:
@@ -142,28 +157,36 @@ The script generates input files to run the component programs:
   \item parameters (par) file. This is built starting from the file in adaptive-pulldown/script/parameters\_common. 
 \end{itemize}
 
-The basic call is:
+The basic call, adjusting for your own paths, is:
 
 \begin{verbatim}
-python3 adaptive-pulldown/script/adaptive_pulldown.py -b test.bam -i SAMPLE_ID
+mkdir working
+cd working
+python3 path/to/adaptive-pulldown/script/adaptive_pulldown.py -b /path/to/test.bam \
+  -i SAMPLE_ID \
+  --sex M \
+  --snp /path/to/your_snp_file.snp \
+  --ref /path/to/hs37d5.fa \
+  --polymask /path/to/1Kpoly.fa
 \end{verbatim}
 
 Typical usage may also use the following options:
 
 \begin{table}[H]
 \centering
-\caption{\texttt{adaptive\_pulldown.py} wrapper options}
+\caption{Selected \texttt{adaptive\_pulldown.py} wrapper options}
 \label{tab:params_wrapper}
 \begin{tabular}{|p{3.3cm}|p{1.8cm}|p{6.2cm}|p{2.7cm}|}
 \hline
 \textbf{Option} & \textbf{Type} & \textbf{Description} & \textbf{Default} \\ \hline
 -{}-group\_id & string & adds a population/group id to the resulting .ind file & default \\ \hline
+-{}-sex & M/F/U & Sex, which determines whether majority mode is used on X chromosome & U \\ \hline
 -{}-output / -o & directory & output directory for log files and genotype files & pulldown/ \\ \hline
 -{}-sym\_threshold & float & change the permissible error level & 0.02 \\ \hline
 -{}-snp & filename (.snp) & specify the sites used for pulldown in Reich Lab format (see Section \ref {Resources} Resources) & required \\ \hline
 -{}-ref & filename & specify the reference genome & required -- hg19 coordinates are provided as separate file \\ \hline
--{}-polymask & filename (.fa) & specify a mask file of polymorphic sites to ignore during the \texttt{histmake} error profile build & required -- use supplied mask based on 1000 Genomes variants \\ \hline
--{}-parameters & filename & use a custom-written parameter file as described below to replace the default included parameter file. This is only necessary if wrapper does not directly support an option. & adaptive-pulldown/script/parameters\_common \\ \hline
+-{}-polymask & filename (.fa) & specify a mask file of polymorphic sites to ignore during the \texttt{histmake} error profile build; or use -{}-no\_polymask & required -- use supplied mask based on 1000 Genomes variants \\ \hline
+-{}-parameters & filename & use a custom-written parameter file as described below to replace the default included parameter file. This is only necessary if wrapper does not directly support an option. & adaptive-pulldown\slash script\slash parameters\allowbreak\_common \\ \hline
 \end{tabular}
 \end{table}
 
@@ -182,11 +205,23 @@ By default, two genotype files are generated. One includes all reads and the oth
   \item \texttt{damagescore} log
   \item \texttt{pullit} logs for all and damage-restricted cases
   \item individual (.ind) file for all and damage-restricted cases
-  \item SNP (.snp) file. If the output SNP file matches the input exactly, the SNP file will be symlinked instead of duplicated. The Reich Lab generates the SNP file with idiosyncratic spacing; to get a version that will 
+  \item SNP (.snp) file. If the output SNP file matches the input exactly, the SNP file will be symlinked instead of duplicated. The Reich Lab generates the SNP file with idiosyncratic spacing; to get a version that will be symlinked, you can run adaptive pulldown once, then feed the resulting SNP file output to future runs. 
   \item genotype (.geno) files for normal and damage-restricted cases
   \end{enumerate}
 \end{itemize}
 
+You can also use the wrapper simply to generate a parameter file to run the separate components manually. 
+\begin{verbatim}
+python3 path/to/adaptive-pulldown/script/adaptive_pulldown.py -b /path/to/test.bam \
+  -i SAMPLE_ID \
+  --sex M \
+  --snp /path/to/your_snp_file.snp \
+  --ref /path/to/hs37d5.fa \
+  --polymask /path/to/1Kpoly.fa \
+  --skip_histmake \
+  --skip_damagescore \
+  --skip_pullit
+\end{verbatim}
 
 \subsection{Method 2: \texttt{histmake}, \texttt{damagescore}, \texttt{pullit} separately}
 Create a parameter file and run the three programs may consecutively, with commands:
@@ -255,6 +290,7 @@ indivname:			this.ind
 # The specific sample (which must be in indivname which we are making calls on).
 #  This will be the only sample for which a genotype file is produced.
 sampname: this
+
 
 # supporting reference files
 polymask:	YES
@@ -560,7 +596,7 @@ The \texttt{mergeit} program merges two data sets (.geno, .ind, .snp) into a thi
   and strandcheck parameters below.
 
 \begin{verbatim}
-path/to/mergeit -p parfile
+adaptive-pulldown/mergeit -p parfile
 \end{verbatim}
 
 The input and output filesnames for \texttt{mergeit} need to be specified either explicitly for each file or using stems for the .geno, .ind, and .snp files. 
@@ -666,7 +702,7 @@ output as a genotype a randomly chosen such base.
 
 \section{Non-human analysis}
 
-The released polymask expects an hg19 reference 
+The released polymask expects an hg19-based reference 
 but the sofware in no way demands this.  If you wish to apply a polymask for a 
 different reference you will need to make it yourself. 
 The software will run on non-human genomes, controlled by the following parameter file option:

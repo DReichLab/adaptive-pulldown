@@ -25,10 +25,10 @@ def index_bam(samtools, bam_path):
 	else:
 		subprocess.run([samtools, 'index', bam_path], check=True)
 		
-def check_for_file(paths):
-	for path in paths:
+def check_for_file(named_paths):
+	for name, path in named_paths.items():
 		if path is not None and not Path(path).is_file():
-			raise FileNotFoundError(path)
+			raise FileNotFoundError(f'--{name} file not found: {path}')
 
 # Create single parameters file for Nick's histmake, damagescore, and pullit programs. 
 # combine command line arguments with the parameter file
@@ -54,8 +54,11 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 		if args.y_only:
 			parameters['chrom'] = 24
 		parameters['maxchrom'] = 24 # human autosomes 1-22, X, Y
-		parameters['polymask'] = 'YES'
-		parameters['polymaskfile'] = Path(args.polymask).resolve()
+		if args.no_polymask:
+			parameters['polymask'] = 'NO'
+		else:
+			parameters['polymask'] = 'YES'
+			parameters['polymaskfile'] = Path(args.polymask).resolve()
 	
 	if args.histfilename:
 		parameters['histfilename'] = Path(args.histfilename).resolve()
@@ -133,7 +136,8 @@ This uses 3 directories:
 	parser.add_argument('--delay', type=int, default=10, help="Delay for problems with pullit SNP file output in seconds. This attempts to allow file write to complete before reading.")
 	
 	parser.add_argument('-r', '--ref', help="reference genome. Required unless --reich_lab_defaults.")
-	parser.add_argument('--polymask', help="polymask to mask out genome positions with known variation. Required unless --reich_lab_defaults or --mt.")
+	parser.add_argument('--polymask', help="polymask to mask out genome positions with known variation. Required unless --reich_lab_defaults, --no_polymask, or --mt.")
+	parser.add_argument('--no_polymask', action='store_true', help="Do not use a polymask. This results in worse error estimation and is not recommended.")
 	chrom_group = parser.add_mutually_exclusive_group()
 	chrom_group.add_argument('--mt', action='store_true', help="Run only on MT chromosome without polymask. Nick's software uses chrom: 90")
 	chrom_group.add_argument('--y_only', action='store_true', help="Run only on Y chromosome.")
@@ -150,21 +154,24 @@ This uses 3 directories:
 	args = parser.parse_args()
 
 	# Apply Reich Lab defaults for any of these paths not provided on the command line.
+	# Skip polymask when --no_polymask is set, since it will not be used.
 	if args.reich_lab_defaults:
 		for name, default in REICH_LAB_DEFAULTS.items():
+			if name == 'polymask' and args.no_polymask:
+				continue
 			if getattr(args, name) is None:
 				setattr(args, name, default)
 
 	# Without --reich_lab_defaults, these options have no defaults and must be supplied when they are used.
 	required_if_used = [('ref', args.ref)] # reference is always used
-	if not args.mt:
-		required_if_used.append(('polymask', args.polymask))
 	if not args.skip_pullit:
 		required_if_used.append(('snp', args.snp))
 	missing = [name for name, value in required_if_used if value is None]
 	if missing:
 		parser.error('the following options are required (or use --reich_lab_defaults): '
 			+ ', '.join(f'--{name}' for name in missing))
+	if not args.mt and not args.no_polymask and args.polymask is None:
+		parser.error('one of --polymask, --no_polymask, or --reich_lab_defaults is required')
 
 	# individual info comes either from command line inputs, or file
 	if args.ind:
@@ -175,11 +182,11 @@ This uses 3 directories:
 		with open(args.ind_file) as f:
 			ind, sex, group_id = f.readline().strip().split(maxsplit=2)
 
-	check_for_file([args.bam, args.ref])
-	if not args.mt:
-		check_for_file([args.polymask])
+	check_for_file({'bam': args.bam, 'ref': args.ref})
+	if not args.mt and not args.no_polymask:
+		check_for_file({'polymask': args.polymask})
 	if not args.skip_pullit:
-		check_for_file([args.snp, args.snp_lists])
+		check_for_file({'snp': args.snp, 'snp_lists': args.snp_lists})
 	
 	index_bam(args.samtools, args.bam)
 
