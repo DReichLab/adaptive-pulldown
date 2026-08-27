@@ -13,7 +13,7 @@
 \usepackage{float}
 \usepackage[parfill]{parskip}
 \captionsetup[table]{skip=10pt}
-
+\usepackage{hyperref}
 
 \usepackage{geometry}
 \geometry{
@@ -163,7 +163,7 @@ Typical usage may also use the following options:
 -{}-snp & filename (.snp) & specify the sites used for pulldown in Reich Lab format (see Section \ref {Resources} Resources) & required \\ \hline
 -{}-ref & filename & specify the reference genome & required -- hg19 coordinates are provided as separate file \\ \hline
 -{}-polymask & filename (.fa) & specify a mask file of polymorphic sites to ignore during the \texttt{histmake} error profile build & required -- use supplied mask based on 1000 Genomes variants \\ \hline
--{}-parameters & filename & use a custom-written parameter file as described below to replace the default included parameter file. This is only necessary if wrapper does not directly support an option. & \url{adaptive-pulldown/script/parameters_common} \\ \hline
+-{}-parameters & filename & use a custom-written parameter file as described below to replace the default included parameter file. This is only necessary if wrapper does not directly support an option. & adaptive-pulldown/script/parameters\_common \\ \hline
 \end{tabular}
 \end{table}
 
@@ -413,6 +413,9 @@ As part of this release we provide a mask (hg19) made from
 1000 genomes polymorphisms.  
 Of course the user is free to create their own mask fasta file. 
 
+The polymask is a fasta file containing a subset of the contigs from its corresponding reference file. Each position in each contig is either a 0 or 1, with 1 indicating the position is a known SNP site and should be ignored for purposes of computing error rates from the reference. 
+
+In the provided polymask file, the contigs appearing are 1-22 (autosomes), X, Y, and MT. Alternate contigs are not covered. 
 
 \subsubsection{stacks}
 
@@ -684,16 +687,14 @@ numchrom & integer & number of autosomes; chromosome names must be small integer
 
 \begin{itemize}
 
-\item adaptive pulldown software \hl{https://github.com/DReichLab/adaptive-pulldown}
+\item \href{https://github.com/DReichLab/adaptive-pulldown}{adaptive pulldown software}
   
-\item AdmixTools software:  https://github.com/DReichLab/AdmixTools
+\item \href{https://github.com/DReichLab/AdmixTools}{AdmixTools software}
 
-\item File formats:  get extended mutation profile
+\item File formats:
   \begin{itemize}
-  \item Genotype formats: .snp, .ind, .geno \nl
-    -- https://github.com/DReichLab/AdmixTools/blob/master/convertf/README
-  \item TGENO format:\nl
-    -- https://github.com/DReichLab/AdmixTools/blob/master/transpose\_info/transpose\_format.txt
+  \item \href{https://github.com/DReichLab/AdmixTools/blob/master/convertf/README}{convertf genotype format documentation: .snp, .ind, .geno}
+  \item \href{https://github.com/DReichLab/AdmixTools/blob/master/transpose\_info/transpose\_format.txt}{TGENO format documentation}
   \end{itemize}
  
 \end{itemize}
