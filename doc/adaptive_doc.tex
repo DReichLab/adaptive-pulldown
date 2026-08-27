@@ -114,10 +114,12 @@ cd adaptive-pulldown
 make
 \end{verbatim}
 
-You also need to download two large data files and their indices, which are distributed separately from the source and are available at \href{https://doi.org/10.7910/DVN/SF1RB8}{Harvard Dataverse}
+You also need to download two large data files and their small index files, which are distributed separately from the source and are available at \href{https://doi.org/10.7910/DVN/SF1RB8}{Harvard Dataverse}.
 \begin{enumerate}
-  \item human reference hs37d5.fa.gz and index hs37d5.fa.fai.gz
-  \item polymask file 1Kpoly.fa.gz and index 1Kpoly.fa.fai.gz
+  \item human reference hs37d5.fa.gz
+  \item index hs37d5.fa.fai.gz
+  \item polymask file 1Kpoly.fa.gz 
+  \item index 1Kpoly.fa.fai.gz
 \end{enumerate}
 
 Unzip these files. 
@@ -131,7 +133,9 @@ gunzip 1Kpoly.fa.fai.gz
 
 \subsection{SNP file}
 
-Adaptive pulldown produces a pseudo-haploid call at each SNP in the input SNP file. Example SNP files are available as part of \href{https://doi.org/10.7910/DVN/FFIDCW}{The Allen Ancient DNA Resource (AADR)}.
+Adaptive pulldown produces a pseudo-haploid call at each SNP in the input SNP file. Example SNP files are available as part of \href{https://doi.org/10.7910/DVN/FFIDCW}{The Allen Ancient DNA Resource (AADR)}. The 2M or 1240K files SNP files end in .snp and contain the strings `2M.' or `1240K'. 
+
+You can also supply your own SNP file in the format described in the \href{https://github.com/DReichLab/AdmixTools/blob/master/convertf/README}{convertf genotype format documentation: .snp, .ind, .geno}.
 
 \section{Running the software} 
 {\em Adaptive pulldown} is a complex package with many options.  It needs 
@@ -702,9 +706,9 @@ output as a genotype a randomly chosen such base.
 
 \section{Non-human analysis}
 
-The released polymask expects an hg19-based reference 
-but the sofware in no way demands this.  If you wish to apply a polymask for a 
-different reference you will need to make it yourself. 
+The released polymask is for the human hg19 reference, 
+but the sofware will work for other references, provided the chromosome names are small integers $<90$.  
+If you wish to apply a polymask for a different reference you will need to make it yourself. 
 The software will run on non-human genomes, controlled by the following parameter file option:
 
 \begin{table}[H]
@@ -717,6 +721,8 @@ The software will run on non-human genomes, controlled by the following paramete
 numchrom & integer & number of autosomes; chromosome names must be small integers $< 90$ (or MT, X, Y) & 22 \\ \hline
 \end{tabular}
 \end{table}
+
+This is not supported by the wrapper. 
 
 \section{Resources}
 \label{Resources}
