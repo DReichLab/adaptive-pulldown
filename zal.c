@@ -123,6 +123,7 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
   char *bamtemp ;
   HISTS histwork, *hwpt ;
   int numdata = 0 ;
+  int histempty ;
   char *qsampname ;
 
 
@@ -147,23 +148,37 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
   time1 = cputime(1) ;
   n = getfline(ss, iname, MAXSTR) ; 
 
-  nrows = numlines(iname) ;  
-  ncols = numcolsq(iname)  ; 
+  nrows = numlines(iname) ;
+  ncols = numcolsq(iname)  ;
 
-  if (ncols <= 0) fatalx("histfilename: %s appears empty!\n", iname) ;
+  // ncols <= 0 means no non-comment (histogram data) line was found: histmake
+  // wrote only header/comment lines because zero reads survived filtering for
+  // this sample. Treat this as a valid, all-missing histogram rather than a
+  // fatal error: nrows/data stay empty, so every later per-read histogram
+  // lookup falls through to the existing "missing histogram" (kode -23) path.
+  histempty = (ncols <= 0) ;
 
-  xx = initarray_2Ddouble(ncols, nrows, 0) ; 
-  nrows = getxxq(xx, nrows, ncols, iname) ;  
-  if (nrows<0) fatalx("bad format in %s\n", iname) ;
-
-  data = initarray_2Dlong(nrows, ncols, 0) ; 
-  for (a=0; a<nrows; ++a) { 
-   for (b=0; b < ncols; ++b) { 
-    data[a][b] = lrint(xx[b][a]) ;
-   }
+  if (histempty) {
+   printf("## %s :: %s\n", iname, ss) ;
+   printf("histfilename: %s has no histogram data (0 reads passed filtering); treating as empty\n", iname) ;
+   nrows = 0 ;
+   ncols = 0 ;
+   data = NULL ;
   }
-  printf("## %s :: %s\n", iname, ss) ;
-  free2D(&xx, ncols) ;
+  else {
+   xx = initarray_2Ddouble(ncols, nrows, 0) ;
+   nrows = getxxq(xx, nrows, ncols, iname) ;
+   if (nrows<0) fatalx("bad format in %s\n", iname) ;
+
+   data = initarray_2Dlong(nrows, ncols, 0) ;
+   for (a=0; a<nrows; ++a) {
+    for (b=0; b < ncols; ++b) {
+     data[a][b] = lrint(xx[b][a]) ;
+    }
+   }
+   printf("## %s :: %s\n", iname, ss) ;
+   free2D(&xx, ncols) ;
+  }
 
   maxmq = 50, bq = 50, nump = 10 ; // nump is number of special cols at start and end of read
   qsampname = strdup("???") ;  
@@ -233,8 +248,9 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
     if (sampname != NULL) hipt -> sampname = strdup(sampname) ; 
     hipt -> bamname = strdup(bamname) ; 
     hipt -> bighistlen = 0 ;
-    hipt -> rgcat = k ; 
+    hipt -> rgcat = k ;
     hipt -> isfix = ultmode ;
+    strcpy(hipt -> deaminbases, "CGCG") ; // default; overwritten per-row below when there is data
    }
 
     ZALLOC(bglen, numrgcats, int) ;  
@@ -345,8 +361,10 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
    *phist = histinfo ;
 
   time2 = cputime(1) ; 
-  printf("getadaptinfo: %s nonzero rows: %d\n", iname, numdata) ;  
-  if (numdata == 0) fatalx("no data!\n") ;
+  printf("getadaptinfo: %s nonzero rows: %d\n", iname, numdata) ;
+  // numdata == 0 with histempty is the expected zero-reads case (handled above).
+  // numdata == 0 with data rows present indicates a genuinely malformed histfile.
+  if ((numdata == 0) && (!histempty)) fatalx("no data!\n") ;
   printf("getadaptinfo time: %9.3f\n", time2-time1) ;
 
   printmem("getadaptx") ; 
