@@ -17,7 +17,7 @@
 #include "exclude.h"
 #include "h2d.h"
 
-#define WVERSION   "8640"
+#define WVERSION   "8650"
 /** 
  reformats files.             
  pedfile junk (6, 7 cols, ACGT added)
@@ -118,6 +118,7 @@
  countvalidall added
  defaultegroup added (replace ???)
  popsizelimit = -1 ; 
+ allgenos added
 */
 
 
@@ -141,6 +142,7 @@ int randomhetfix = NO ;
 int shuffle = NO ;
 int countvalidall = NO ;
 int popsizelimit = -1 ;
+int allgenos = NO ;  
 
 int nums2;
 
@@ -339,6 +341,7 @@ main (int argc, char **argv)
     setfamilypopnames (YES);
   }
   if (outputall) memorymap = NO ;  // need to read in all data 
+  if (allgenos) memorymap = NO ;  // need to read in all data 
   if (memorymap) setmemorymap(YES) ;
 
   if (instem != NULL) setinfiles(&indivname, &snpname, &genotypename, instem) ;
@@ -743,8 +746,8 @@ main (int argc, char **argv)
     if (indx->ignore)
       continue;
     if (numvalidgtind (snpmarkers, numsnps, i) == 0) {
-      if (probprintname == NULL) indx->ignore = YES;
       printf ("no data for individual: %s\n", indx->ID);
+      if ((probprintname == NULL) &&(allgenos == NO))  indx->ignore = YES;
     }
     if (indx->ignore == NO)
       ++numvalidind;
@@ -767,6 +770,7 @@ main (int argc, char **argv)
 
   cputimes(0, 3) ;
   for (k = 0; k < numsnps; ++k) {
+    if (allgenos) break ;
     if (maxmiss > numvalidind)
       break;
     cupt = snpmarkers[k];
@@ -774,14 +778,6 @@ main (int argc, char **argv)
     if (maxmiss < t) {
       cupt->ignore = YES;
     }
-
-/**
-   if (numvalidind ==  t) { 
-    printf("no data for snp: %s\n", cupt -> ID) ;
-    cupt -> ignore = YES ;
-   }
-*/
-
   }
 
 //   printf("clock 3: %9.3f\n", cputimes(1, 3)) ;
@@ -961,6 +957,7 @@ output:        eurout
   getint (ph, "familypopnames:", &familypopnames);
   getint (ph, "wipeoutchrom:", &wipeoutchrom);
   getint (ph, "rmcompress:", &rmcompress);
+  getint (ph, "allgenos:", &allgenos);
 
   getint (ph, "numchrom:", &numchrom);
   getstring (ph, "xregionname:", &xregionname);
