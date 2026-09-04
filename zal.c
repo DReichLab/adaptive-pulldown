@@ -250,7 +250,7 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
     hipt -> bighistlen = 0 ;
     hipt -> rgcat = k ;
     hipt -> isfix = ultmode ;
-    strcpy(hipt -> deaminbases, "CGCG") ; // default; overwritten per-row below when there is data
+    strcpy(hipt -> deaminbases, "CGCG") ; // same literal the per-row loop below writes unconditionally; set here too so it's initialized even with zero data rows
    }
 
     ZALLOC(bglen, numrgcats, int) ;  
