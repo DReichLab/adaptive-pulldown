@@ -28,6 +28,11 @@ histmake:  histmake.o popsubs.o admutils.o faidx.o razf.o cigsubs.o mcio.o geno.
 damagescore:  damagescore.o popsubs.o admutils.o faidx.o razf.o pmdsubs.o cigsubs.o mcio.o geno.o $(NLIB)
 pullit:  pullit.o popsubs.o mcio.o admutils.o pmd.o faidx.o razf.o geno.o cigsubs.o $(NLIB)
 mkdeamin:  mkdeamin.o  $(NLIB)
+
+# pullit.c, damagescore.c, and mkdeamin.c each #include "zal.c" textually, so
+# make's implicit .c.o rule (keyed only on each .c file's own mtime) won't
+# rebuild their objects when zal.c changes. Declare that dependency explicitly.
+pullit.o damagescore.o mkdeamin.o: zal.c
 multimerge: multimerge.o mcio.o admutils.o egsubs.o geno.o $(NLIB)
 merge_transpose: merge_transpose.o geno.o
 transpose: transpose.o geno.o
