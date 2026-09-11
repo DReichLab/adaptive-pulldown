@@ -76,7 +76,7 @@ experience using \texttt{samtools}.
 \section {Outline of the package} 
 
 The package generates pseudo-haploid calls at sites for a user-specified biallelic SNP set,
-by randomly choosing a single allele from reads/bases which pass a minimum specified error threshold at each site (given by parameter: {\em adaptthresh}). The main suite consists of 3 programs that must be run in succession.
+by randomly choosing a single allele from reads/bases which pass a basic filters and a minimum specified error threshold at each site (given by parameter: {\em adaptthresh}). The main suite consists of 3 programs that must be run in succession.
 
 \begin{description} 
 \item [\texttt{histmake}] create bins of observed mutations at non-polymorphic sites
@@ -96,7 +96,7 @@ rate and genotype coverage.
 
 Note: The basic package documented here tunes genotype calling for one bam. For most population analyses, a single genotype file with multiple individuals is needed, which requires merging of single-sample genotype files. Two methods are available to do this: 
 \begin{enumerate}
-  \item (preferred): Generate packed transpose format (TGENO) files in \texttt{pullit} and combine any number of them with \texttt{merge\_transpose.py}.
+  \item (preferred): Generate packed transpose format (TGENO) files for each sample and combine any number of them with \texttt{merge\_transpose.py}.
   \item the program \texttt{mergeit} from ADMIXTOOLS \cite{ancadm}
 and also present in this release, though this is rather clumsy, requiring one program execution to combine only two genotype files. 
 \end{enumerate}
@@ -232,7 +232,7 @@ python3 path/to/adaptive-pulldown/script/adaptive_pulldown.py -b /path/to/test.b
 \end{verbatim}
 
 \subsection{Method 2: \texttt{histmake}, \texttt{damagescore}, \texttt{pullit} separately}
-Create a parameter file and run the three programs may consecutively, with commands:
+Create a parameter file and run the three programs consecutively, with commands:
 
 \begin{verbatim}
 histmake -p <parameter file>
