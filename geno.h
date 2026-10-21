@@ -11,8 +11,6 @@ typedef struct{
 	int bit_shift; // bits needed to shift [0, 2, 4, 6]
 } bit_array_position;
 
-const unsigned char GENOTYPE_BIT_MASK = 0x3;
-
 typedef struct genotype_matrix_t genotype_matrix; // forward declaration to enable function pointer
 /*
  * This a simple 2-dimensional data structure for storing genotypes by sample and SNP.

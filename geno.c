@@ -11,6 +11,8 @@
 
 #include "geno.h"
 
+const unsigned char GENOTYPE_BIT_MASK = 0x3;
+
 // each entry is 2 bits
 size_t padded_bytes_needed(size_t n){
 	// exact bit arithmetic for ceil(n/4.0)
