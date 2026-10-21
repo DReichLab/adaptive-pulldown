@@ -1,5 +1,6 @@
 #include <argp.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "geno.h"
 
@@ -7,6 +8,7 @@ static const char usage_documentation[] = "Transpose a genotype between a packed
 
 static struct argp_option options[] = {
 	{"low-mem",	'm', 0, 0, "Do not allocate memory for the full genotype file. This will substantially reduce memory requirements but will be much slower." },
+	{"mem-limit",	'l', "GB", 0, "Memory in GB to use for buffering the output when transposing (implies --low-mem). Smaller values use less memory but make more passes over the input. Default 1." },
 	{ 0 }
 };
 
@@ -17,6 +19,7 @@ struct arguments
 	char *input_file;
 	char *output_file;
 	int low_mem;
+	size_t tile_bytes;
 };
 
 static error_t
@@ -28,6 +31,16 @@ parse_opt (int key, char *arg, struct argp_state *state)
 		case 'm':
 			arguments->low_mem = 1;
 			break;
+
+		case 'l': {
+			char *end;
+			double gb = strtod(arg, &end);
+			if (*end != 0 || gb <= 0)
+				argp_error(state, "invalid --mem-limit '%s'", arg);
+			arguments->tile_bytes = (size_t) (gb * (1 << 30));
+			arguments->low_mem = 1;
+			break;
+		}
 
 		case ARGP_KEY_ARG:
 			if (state->arg_num >= 2) // too many arguments
@@ -57,6 +70,7 @@ int main(int argc, char **argv){
 
 	// default
 	arguments.low_mem = 0;
+	arguments.tile_bytes = GENO_DEFAULT_TILE_BYTES;
 
 	argp_parse (&argp, argc, argv, 0, 0, &arguments);
 
@@ -75,7 +89,7 @@ int main(int argc, char **argv){
 		return result;
 	}
 
-	genotype_matrix_write_packed_file(&geno, arguments.output_file, !geno.transpose);
+	genotype_matrix_write_packed_file_tiled(&geno, arguments.output_file, !geno.transpose, arguments.tile_bytes);
 
 	genotype_matrix_destructor(&geno);
 	return 0;

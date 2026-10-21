@@ -11,6 +11,7 @@ typedef struct{
 	int bit_shift; // bits needed to shift [0, 2, 4, 6]
 } bit_array_position;
 
+const unsigned char GENOTYPE_BIT_MASK = 0x3;
 
 typedef struct genotype_matrix_t genotype_matrix; // forward declaration to enable function pointer
 /*
@@ -59,6 +60,10 @@ void genotype_matrix_header(const genotype_matrix *this, bool transpose, char *d
 // transpose: true  - write out a transpose_packed file
 // transpose: false - write out a packed ancestry map file
 int genotype_matrix_write_packed_file(const genotype_matrix *this, const char *filename, bool transpose);
+// As above, but when the orientation changes, buffer at most about tile_bytes of output in memory at a time.
+// Smaller tiles use less memory but make more passes over the input.
+#define GENO_DEFAULT_TILE_BYTES ((size_t) 1 << 30)
+int genotype_matrix_write_packed_file_tiled(const genotype_matrix *this, const char *filename, bool transpose, size_t tile_bytes);
 
 // helper functions to locate bit array position
 void row_position(size_t offset, bit_array_position *position);

@@ -13,7 +13,8 @@
 
 // each entry is 2 bits
 size_t padded_bytes_needed(size_t n){
-	return (size_t) ceil(n/4.0);
+	// exact bit arithmetic for ceil(n/4.0)
+	return (size_t) ((n >> 2) + (n & 0x3 ? 1 : 0));
 }
 
 void genotype_matrix_fail( const char * message){
@@ -175,6 +176,10 @@ void genotype_matrix_header(const genotype_matrix *this, bool transpose, char *d
 }
 
 int genotype_matrix_write_packed_file(const genotype_matrix *this, const char *filename, bool transpose){
+	return genotype_matrix_write_packed_file_tiled(this, filename, transpose, GENO_DEFAULT_TILE_BYTES);
+}
+
+int genotype_matrix_write_packed_file_tiled(const genotype_matrix *this, const char *filename, bool transpose, size_t tile_bytes){
 	FILE *output = fopen(filename, "w");
 
 	// first write out header
@@ -209,19 +214,46 @@ int genotype_matrix_write_packed_file(const genotype_matrix *this, const char *f
 			output_row_size = GENO_HEADER_SIZE;
 		}
 		//printf("output row size %d\n", output_row_size);
-		buffer = malloc(output_row_size);
-		for (size_t column=0; column < this->num_columns; column++){
-			//memset(buffer, 0xFF, output_row_size);
-			memset(buffer, 0x00, output_row_size);
-			for(size_t row = 0; row < this->num_rows; row++){
-				bit_array_position read_position;
-				row_position(column, &read_position);
-				read_position.byte_index += row * this->row_size_bytes;
-				unsigned char genotype = genotype_matrix_get_genotype_internal(this, &read_position);
-				array_set_genotype((unsigned char *) buffer, row, genotype);
+		// Build the output a tile of output rows at a time. Each tile needs one forward pass
+		// over the input, so tile size trades memory for the number of passes over the input.
+		size_t tile_rows = tile_bytes / output_row_size;
+		tile_rows &= ~(size_t) 3; // tiles start on an input byte boundary
+		if (tile_rows < 4){
+			tile_rows = 4;
+		}
+		if (tile_rows > this->num_columns){
+			tile_rows = this->num_columns;
+		}
+		buffer = malloc(tile_rows * output_row_size);
+		if (buffer == NULL){
+			genotype_matrix_fail("unable to allocate transpose tile");
+		}
+		for (size_t first_source_column = 0; first_source_column < this->num_columns; first_source_column += tile_rows){
+			size_t last_source_column = first_source_column + tile_rows;
+			if (last_source_column > this->num_columns){
+				last_source_column = this->num_columns;
 			}
-			bytes_written = fwrite(buffer, sizeof(unsigned char), output_row_size, output);
-			if(bytes_written != output_row_size){
+			memset(buffer, 0x00, (last_source_column - first_source_column) * output_row_size);
+			size_t first_byte = first_source_column / 4;
+			size_t last_byte = padded_bytes_needed(last_source_column);
+			// transpose entire source columns into rows
+			for(size_t row = 0; row < this->num_rows; row++){
+				const unsigned char *input_row = this->genotypes + row * this->row_size_bytes;
+				// process as many byte columns as we have memory for
+				for (size_t byte = first_byte; byte < last_byte; byte++){
+					unsigned char packed = input_row[byte];
+					for (size_t i = 0; i < 4; i++){ // each byte has four genotypes due to bit packing
+						size_t column = byte * 4 + i;
+						if (column >= last_source_column){
+							break;
+						}
+						unsigned char genotype = (packed >> (6 - 2 * i)) & GENOTYPE_BIT_MASK;
+						array_set_genotype(buffer + (column - first_source_column) * output_row_size, row, genotype);
+					}
+				}
+			}
+			bytes_written = fwrite(buffer, sizeof(unsigned char), (last_source_column - first_source_column) * output_row_size, output);
+			if(bytes_written != (last_source_column - first_source_column) * output_row_size){
 				genotype_matrix_fail("write failure");
 			}
 		}
@@ -251,7 +283,7 @@ void transpose_position(const genotype_matrix *this, size_t sample, size_t snp, 
 
 unsigned char genotype_matrix_get_genotype_internal(const genotype_matrix *this, const bit_array_position *position){
 	unsigned char genotype_byte = this->genotypes[position->byte_index];
-	return (genotype_byte >> position->bit_shift) & 0x3;
+	return (genotype_byte >> position->bit_shift) & GENOTYPE_BIT_MASK;
 }
 
 
@@ -287,14 +319,13 @@ unsigned char genotype_matrix_get_genotype(const genotype_matrix *this, size_t s
 }
 
 void array_set_genotype_internal(unsigned char *genotypes, const bit_array_position *position, char value){
-	if(value < 0){
+	if(value < 0){ // treat negative values equivalent to missing data
 		value = 0x3;
 	}
 
 	unsigned char genotype_byte = genotypes[position->byte_index];
-	unsigned char value_mask = 0x3;
-	unsigned char existing_mask = 0xFF ^ (value_mask << position->bit_shift);
-	genotypes[position->byte_index] = (genotype_byte & existing_mask) | ( (value & value_mask) << position->bit_shift);
+	unsigned char existing_mask = 0xFF ^ (GENOTYPE_BIT_MASK << position->bit_shift);
+	genotypes[position->byte_index] = (genotype_byte & existing_mask) | ( (value & GENOTYPE_BIT_MASK) << position->bit_shift);
 }
 
 void array_set_genotype(unsigned char *genotypes, size_t offset, char value){
