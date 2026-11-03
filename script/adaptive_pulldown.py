@@ -13,7 +13,7 @@ from read_group_categories import read_group_categories
 REICH_LAB_DEFAULTS = {
 	'snp': '/n/groups/reich/matt/pipeline/static/twist_plus.v6.snp',
 	'ref': '/n/groups/reich/matt/pipeline/static/hs37d5.fa',
-	'polymask': '/n/groups/reich/matt/pipeline/static/reference/1Kpoly.fa',
+	'polymask': '/n/groups/reich/matt/pipeline/static/reference/1Kpoly_MT.fa'
 }
 
 def index_bam(samtools, bam_path):
@@ -47,18 +47,18 @@ def create_parameters_file(identifier, output_directory, read_groups_file, args)
 	parameters['ALIGNMENTEXTENSION'] = args.extension
 	parameters['referencefile'] = Path(args.ref).resolve()
 	
+	if args.no_polymask:
+		parameters['polymask'] = 'NO'
+	else:
+		parameters['polymask'] = 'YES'
+		parameters['polymaskfile'] = Path(args.polymask).resolve()
+
 	if args.mt:
 		parameters['chrom'] = 90 # Nick's magic number for MT
-		parameters['polymask'] = 'NO'
 	else:
 		if args.y_only:
 			parameters['chrom'] = 24
 		parameters['maxchrom'] = 24 # human autosomes 1-22, X, Y
-		if args.no_polymask:
-			parameters['polymask'] = 'NO'
-		else:
-			parameters['polymask'] = 'YES'
-			parameters['polymaskfile'] = Path(args.polymask).resolve()
 	
 	if args.histfilename:
 		parameters['histfilename'] = Path(args.histfilename).resolve()
@@ -139,7 +139,7 @@ This uses 3 directories:
 	parser.add_argument('--polymask', help="polymask to mask out genome positions with known variation. Required unless --reich_lab_defaults, --no_polymask, or --mt.")
 	parser.add_argument('--no_polymask', action='store_true', help="Do not use a polymask. This results in worse error estimation and is not recommended.")
 	chrom_group = parser.add_mutually_exclusive_group()
-	chrom_group.add_argument('--mt', action='store_true', help="Run only on MT chromosome without polymask. Nick's software uses chrom: 90")
+	chrom_group.add_argument('--mt', action='store_true', help="Run only on MT chromosome. Nick's software uses chrom: 90")
 	chrom_group.add_argument('--y_only', action='store_true', help="Run only on Y chromosome.")
 
 	parser.add_argument('--skip_histmake', action='store_true', help='do not run histmake')
@@ -170,7 +170,7 @@ This uses 3 directories:
 	if missing:
 		parser.error('the following options are required (or use --reich_lab_defaults): '
 			+ ', '.join(f'--{name}' for name in missing))
-	if not args.mt and not args.no_polymask and args.polymask is None:
+	if not args.no_polymask and args.polymask is None:
 		parser.error('one of --polymask, --no_polymask, or --reich_lab_defaults is required')
 
 	# individual info comes either from command line inputs, or file
@@ -183,7 +183,7 @@ This uses 3 directories:
 			ind, sex, group_id = f.readline().strip().split(maxsplit=2)
 
 	check_for_file({'bam': args.bam, 'ref': args.ref})
-	if not args.mt and not args.no_polymask:
+	if not args.no_polymask:
 		check_for_file({'polymask': args.polymask})
 	if not args.skip_pullit:
 		check_for_file({'snp': args.snp, 'snp_lists': args.snp_lists})
