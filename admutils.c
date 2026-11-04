@@ -1733,6 +1733,7 @@ void setplimit (Indiv ** indivmarkers, int numindivs,
 
 int getrb(int pos, char *string, int len) 
 // dangerous bend string is 1-based
+// returns basenum for string at pos (1 based) 
 {
  char  cx ;
  int pa = pos -1  ; 
