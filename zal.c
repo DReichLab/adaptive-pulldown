@@ -55,7 +55,7 @@ void long2hists(HISTS *hpt, long *a, int ncols)
   ++ncall ;
   if (ncall==1) { 
    bpars(&ap, &bp, 0.01, 0.01*0.01) ; 
-   printf("beta prior for deamination prob: %9.3f %9.3f\n", ap, bp) ;
+// printf("beta prior for deamination prob: %9.3f %9.3f\n", ap, bp) ;
   }
 
   hpt -> mq = a[0] ; 

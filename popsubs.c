@@ -968,7 +968,7 @@ int whichlib(char *s1)
 int getreadx(READ *readpt, char *pline) 
 {
  char *spt[MAXFF]  ;
- char line[MAXSTR]  ;
+ char line[MAXSTR+1]  ;
  int nsplit ;
  char *reg, c1, c2, *s1, *s2 ; 
  int pos, len, k ;
@@ -976,7 +976,7 @@ int getreadx(READ *readpt, char *pline)
  static int nbug = 0 ;
  int ret ; 
 
-  line[MAXSTR-1] = '\0' ;
+  line[MAXSTR] = '\0' ;
   cleanread(readpt) ;
 
   if (fgetstrap(line, MAXSTR, stdin, &ret)  != NULL)  { 
@@ -2380,7 +2380,7 @@ int flnum(READ *readpt, char *rstring, int rlen, char *polystring, int polylen, 
   
  *xf = *xl = -1 ;
  
- px = readpt -> pos  ; 
+ px = readpt -> pos -1  ; 
  t = -1 ; 
  if (polystring != NULL) { 
   t = getrb(px, polystring, polylen) ; 

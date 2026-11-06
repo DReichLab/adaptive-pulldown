@@ -80,6 +80,9 @@ double rtlchsq(int df, double z) ;
 double critchi(int df, double z) ;
 double rtlf(int df1, int df2, double f) ;
 
+double ttail(double df, double t) ; // Student's t 
+double tdens(double df, double t) ;  
+
 double ltlg(double a, double x)  ;
 double rtlg(double a, double x)  ;
 

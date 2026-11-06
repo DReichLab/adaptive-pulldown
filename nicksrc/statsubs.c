@@ -1446,6 +1446,36 @@ critchi (int df, double p)
 #define	F_MAX      9999.0	/* maximum F ratio */
 
 
+double ttail(double df, double t) 
+{
+// upper tail;
+  double  x, p  ; 
+ 
+  if (t<0.0) return 1.0 - ttail(df, -t) ; 
+ 
+  x = df / (df + t * t);
+  p = 0.5 * betai(0.5 * df, 0.5, x);
+  return  p;
+}
+
+double tdens(double df, double x) {
+
+    double y, y1 ; 
+    double lnum = lgamma((df + 1.0) / 2.0);
+    double lden = log(sqrt(df * M_PI)) + lgamma(df / 2.0);
+    double base = 1.0 + (x * x) / df;
+    double exponent = -(df + 1.0) / 2.0;
+  
+    y = exponent * log(base) ;
+  
+    y1 = y + lnum - lden ; 
+
+
+    return exp(y1) ; 
+    
+}
+
+
 double
 rtlf (int df1, int df2, double F)
 {

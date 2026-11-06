@@ -1,4 +1,6 @@
 #include <stdio.h>
+// dangerous bend :: pos -> rstring.  Indexing worked out in counthist
+// dangerous bend :: pos -> rstring.  Indexing worked out in counthist
 #include <string.h>
 #include <unistd.h>
 #include <math.h>
@@ -19,7 +21,7 @@
 
 #include "cigsubs.h" 
 
-#define WVERSION   "1850" 
+#define WVERSION   "1860" 
 
 // printcount added
 // meandepth added
@@ -1395,11 +1397,12 @@ int cbump(long *xbases, int pos, char *rstring, int rlen, int mode)
   long *zbases  ; 
   char cc ;  
   int t ;
+// dangerous bend :: pos -> rstring.  Indexing worked out in counthist
 
-  if (pos <= 0) return -2 ;
-  if (pos > rlen) return -2 ;
+  if (pos < 0) return -2 ;
+  if (pos >= rlen) return -2 ;
   zbases = xbases + mode*4 ;
-  cc = rstring[pos-1] ; 
+  cc = rstring[pos] ; 
   t = base2num(cc) ; 
   if (t<0) return -1 ; 
   ++zbases[t] ; 
@@ -1451,10 +1454,9 @@ void counthist (READ *readpt, HIST **bighist)
      b = base2num(cb) ; 
      if ((a>=0) && (b>=0)) ++LC[strand][a][b] ;
 
-     k = readpt -> readlen - 1 ;
-     ffpos = readpt -> pos - 1 ;  
-     pp = readpt -> pos + k ;   
-     llpos = pp ;  
+     ffpos = readpt -> pos - 2 ;  
+     llpos = (readpt -> pos - 1) + readpt -> readlen ;
+// ffpos is base before read;  llpos base after read.
 
      cb = cseq = toupper(readpt -> seq[k]) ;        
      ca = rstring[pp-1] ;
@@ -1506,7 +1508,7 @@ void counthist (READ *readpt, HIST **bighist)
       if (pp==1) cbump(xbase, ffpos, rstring, rlen, 0) ;
       if (pp==-1) cbump(xbase, llpos, rstring, rlen, 1) ;
       if (pp==99) { 
-       midpos = p ; 
+       midpos = p-1 ; 
        cbump(xbase, midpos, rstring, rlen, 2) ;
       }
      }

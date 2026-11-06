@@ -12,7 +12,7 @@
 #include "cigsubs.h" 
 
 
-#define WVERSION   "2020" 
+#define WVERSION   "2205" 
 
 #define MAXCHROM  100
 // printcount added
@@ -49,6 +49,9 @@
 // damagescore bug fixed polymask was required , and MT dup processing corrected
 // emiter added
 // damagescore bug fixed nick25 edge case with RGcat emptyd
+// fancydamage added
+// prevpostpub added
+// nick26 added.  Bases with qual < minbq (20) ignored
 
 
 
@@ -89,6 +92,9 @@ int bqclip = 999 ;
 int mqclip = 999 ;  
 int write_unmapped = NO ;
 int emiter = 1000 ;
+int fancydamage = NO ;
+int prevpostpub = NO ;
+double pmdflat = 0.0 ;
 
 long gxread = 0, gxwrite = 0  ; 
 
@@ -248,6 +254,9 @@ int maxmq, maxbq, nump, readedge = 10  ;
 int hd1, hd2, hd3, hd4 ;
 int *bglen ; 
 
+int **prevcount ;
+int **postcount ;
+
 double ***ztable ;  // for drfancy
 double ****zscore ;    // rcat strand prev/post (A, C, G, T)
 double **zsc ; 
@@ -306,6 +315,7 @@ void striprcds(char *buff) ;
 int writeunmapped(char *inbam, FILE *samout)   ;
 int loadztable(double ***ztable, char *adaptinfo) ;  
 int flnum(READ *readpt, char *rstring, int rlen, char *polystring, int polylen, int *xf, int *xl) ;
+double mkdist2D(double **a, int **b, int nrows, int ncols) ; 
  
 FILE *samstream, *samout ;
 
@@ -349,6 +359,8 @@ int main(int argc, char **argv)
   int iscram = NO ;
   int rnum, nprocess = 0 ;
   double *zpp, *zbb, **dmat, y ;    
+  double **work2 ;
+  double ychi, ytail ;
 
   cputime(0) ;
   calcmem(0) ;
@@ -359,6 +371,9 @@ int main(int argc, char **argv)
 
   readcommands(argc, argv) ;
 
+  prevcount = initarray_2Dint(4, 4, 0) ;
+  postcount = initarray_2Dint(4, 4, 0) ;
+  work2 = initarray_2Ddouble(4, 4, 0) ;
   if (polyref[0] != NULL) polymask = YES ;
 
 
@@ -402,6 +417,8 @@ int main(int argc, char **argv)
    udgtype = 10 ;
    t = strcmp(udgmode, "nick25") ; 
    if (t==0) udgtype = 20 ;
+   t = strcmp(udgmode, "nick26") ; 
+   if (t==0) udgtype = 40 ;
    printf("udgtype: %d\n", udgtype) ;
    clearpmdhist(1) ;
 
@@ -441,6 +458,7 @@ int main(int argc, char **argv)
    ZALLOC(badrglist, nbadrg, char *) ; 
    nbadrg = loadlist(badrglist, badrgname) ;
   }
+  if (pmdflat>0) printf("pmdflat: %9.3f\n", pmdflat) ;
 
    if (bamname == NULL) fatalx("no bamname!\n") ;
    t = openit_trap(bamname, &fjunk, "r") ; 
@@ -517,18 +535,22 @@ int main(int argc, char **argv)
 
    ZALLOC(damvals, numrgcats, double) ; 
    zscore = initarray_4Ddouble(numrgcats, 2, 2, 4, 0) ;
+// if fancydamage NO this will stay 0
+// cat, strand 5' 3' base 
 
    if (udgtype == 20) { 
      emsetup(damvals, &eex, &ddx, histinfo, numrgcats, emiter) ; 
      emdamage(damvals, eex, ddx, histinfo, bighistlist, htable, numrgcats)  ;
-     emcreatepars(damvals, eex, ddx, histinfo, bighistlist, htable, numrgcats, 0)  ;
+     emcreatepars(damvals, eex, ddx, histinfo, bighistlist, htable, numrgcats, 0, pmdflat)  ;
      for (k=0; k<numrgcats; ++k) {  
+      if (fancydamage == NO) break ;
       for (s=0; s<=1; ++s) {  // strand
 
        zpp = ztable[k][s] ; 
        zbb = zpp+8 ;  
        y = drfest(zpp, zbb,  k, zscore[k][s][0]) ; 
        printf("zscore: %d %d %d %9.3f::", k, s, 0, y) ; printmat(zscore[k][s][0], 1, 4) ;
+
 
        zpp += 4;  // post 
        dmat = ddx[k][s][readedge] ; 
@@ -717,8 +739,27 @@ int main(int argc, char **argv)
  printkinfo(khlist, khlen)  ; 
  printnl() ;
 
+// printf("zzpostpub: %d\n", prevpostpub) ; prevpostpub = YES ; 
+ if (prevpostpub) {
+  printf("prevcount:\n") ;
+  printimatl2D(prevcount, 4, 4) ;
+  ychi = mkdist2D(work2, prevcount, 4, 4) ; 
+  ytail = rtlchsq(3*3, ychi) ;
+  printf("prevdist: chisq %9.3f tail %9.3f\n", ychi, ytail) ;
+  printmat2D(work2, 4, 4) ; 
+  printnl() ;
+
+  printf("postcount:\n") ;
+  printimatl2D(postcount, 4, 4) ;
+  ychi = mkdist2D(work2, postcount, 4, 4) ; 
+  ytail = rtlchsq(3*3, ychi) ;
+  printf("postdist: chisq %9.3f tail %9.3f\n", ychi, ytail) ;
+  printmat2D(work2, 4, 4) ; 
+
+ }
+
  ymem = calcmem(1)/1.0e6 ; 
-  printf("##end of damagescore: %12.3f seconds cpu %12.3f Mbytes in use\n", cputime(1), ymem) ;
+ printf("##end of damagescore: %12.3f seconds cpu %12.3f Mbytes in use\n", cputime(1), ymem) ;
 
   return 0 ;
 }
@@ -855,6 +896,7 @@ void readcommands(int argc, char **argv)
    getint(ph, "keepdup:", &keepdup) ;
    getint(ph, "keepdups:", &keepdup) ;
    getint(ph, "processdups:", &processdups) ;
+   getint(ph, "fancydamage:", &fancydamage) ;
 
    getint(ph, "lomap:", &lomap) ;
    getint(ph, "loqual:", &loqual) ;
@@ -892,6 +934,8 @@ void readcommands(int argc, char **argv)
    getint(ph, "emestonly:", &emestonly) ;
    getint(ph, "emiter:", &emiter) ;
    getstring(ph, "skipcontiglist:", &skipcontiglist) ;
+   getint(ph, "prevpostpub:", &prevpostpub) ;
+   getdbl(ph, "pmdflat:", &pmdflat) ;
 
    writeparsx(ph) ;
    closepars(ph) ;
@@ -1307,6 +1351,7 @@ int countsam(int firstpos, int lastpos)
 
       
      ypmd = readpt -> pmdscore ; 
+     if (udgtype == 40) ypmd = -3 ;
 
     if (htable == htableu) fatalx("zzquit2\n") ;
     if (skippmd == NO)  {
@@ -1332,7 +1377,7 @@ int countsam(int firstpos, int lastpos)
 
         if (readpt -> pos ==  posverbose)  { 
           verbose = YES ; 
-          printf("pmd_nickverbose set iswitch: %d\n", iswitch) ; 
+          printf("pmd_nick verbose set iswitch: %d\n", iswitch) ; 
           if (iswitch == NO) {
            qpmd = pmd_nick(readpt, histinfo, bighistlist, polystring, cpgstring, htable) ;
           } 
@@ -1357,12 +1402,37 @@ int countsam(int firstpos, int lastpos)
         flnum(readpt, regstring, reglen, polystring, polylen, &xf, &xl) ; 
         zsc = zscore[readpt -> rgcat][readpt -> strand] ; 
         drfscore = 0 ; 
+        if (readpt -> pos ==  posverbose) verbose = YES ;
         if (xf>=0) drfscore += zsc[0][xf] ;
         if (xl>=0) drfscore += zsc[1][xl] ;
         if (iswitch == NO) {
-//       qqpmd = pmd_nick(readpt, histinfo, bighistlist, polystring, cpgstring, htable) ;
          ypmd = pmd_nick25(readpt, histinfo, bighistlist, polystring, cpgstring, htable) ;
+         if (readpt -> mapq > 20)  { 
+          a = -1 ; 
+          if (ypmd<0) a = 0 ;
+          if (ypmd>2) a = 1 ; 
+          b = readpt -> strand ;
+          if ((a>=0) && (xf>=0)) ++prevcount[2*b+a][xf] ;
+          if ((a>=0) && (xl>=0)) ++postcount[2*b+a][xl] ;
+         }  
+
+
+        
+         if (fancydamage==NO) drfscore = 0 ; // defensive programming
+         if (verbose) { 
+           printf("drfscore  %d %d %9.3f %9.3f\n", xf, xl,  zsc[0][xf],   zsc[1][xl]) ;
+           printmat2D(zsc, 2, 4) ; 
+           printnl() ;
+           printread(readpt) ;
+           printnl() ;
+           verbose = NO ;
+           qqpmd = pmd_nick(readpt, histinfo, bighistlist, polystring, cpgstring, htable) ;
+           printf(" ypmdscore %9.3f %9.3f %9.3f", ypmd, drfscore, qqpmd) ;
+           printnl() ;
+           printread(readpt) ;
+         }
          ypmd += drfscore ; 
+         verbose = NO ; 
         }
         if (iswitch == YES) {
          qqpmd = pmd_nick(readpt, histinfou, bighistlistu, polystring, cpgstring, htableu) ;
@@ -1371,7 +1441,7 @@ int countsam(int firstpos, int lastpos)
         }
 
         ++pubpmd ;
-        if (pubpmd < 10000) {
+        if (pubpmd < -1) {
          qqpmd = pmd_nick(readpt, histinfo, bighistlist, polystring, cpgstring, htable) ;
          printf("zzpmd3: %d %12.3f %12.3f %12.3f\n", readpt -> pos, ypmd, qqpmd, drfscore) ;
          if (ypmd > 140000) {  
@@ -1384,6 +1454,17 @@ int countsam(int firstpos, int lastpos)
         }
 
       break ; 
+
+      case 40: 
+        if (readpt -> pos ==  posverbose) verbose = YES ; 
+       if (iswitch == YES) {
+        ypmd = pmd_nick26(readpt, histinfou, bighistlistu, polystring, cpgstring, htableu, pmdflat) ;
+       }
+       else {
+       ypmd = pmd_nick26(readpt, histinfo, bighistlist, polystring, cpgstring, htable, pmdflat) ;
+       }
+       if (verbose) printf("nick26 score: %9.3f\n", ypmd) ;
+       break ;
 
       default: 
        fatalx("udgtype not implemented!\n") ;
@@ -1553,6 +1634,9 @@ void outchdr(char *inbam, char *outbam)
  sprintf(ss0, "%s view -H %s >%s", samtoolspath, inbam, tmpname) ;
  system(ss0) ; 
  copyfs(tmpname, samout) ; 
+/**
+ fprintf(samout, "@PG DS:%s\n", udgmode) ;
+*/
  if (deletetemp) ridfile(tmpname) ;
 // freestring(&tmpname) ;  
 
@@ -1578,6 +1662,10 @@ void outbhdr(char *inbam, char *outbam)
  sprintf(ss0, "%s view -H %s >%s", samtoolspath, inbam, tmpname) ;
  system(ss0) ; 
  copyfs(tmpname, samout) ; 
+/**
+ sprintf(ss0,  "@PG DS:%s\n", udgmode" ;
+ fprintf(samout, "%s", ss0) ;
+*/
  if (deletetemp) ridfile(tmpname) ;
 // freestring(&tmpname) ;  
 
@@ -1609,6 +1697,7 @@ void writerc(char *buff, int ret, double pmdscore)
      if (fabs(pmdscore) < 910) { 
 //    fprintf(samout, "%s\tRC:Z:%d\tDS:Z:%.3f\n", buff, ret, pmdscore) ;
       fprintf(samout, "%s\t%s%d\t%s%.3f\n", buff, rctag, ret, dstag, pmdscore) ;
+      if (ncall < -1) printf("writerc pmdscore %9.3f\n", pmdscore) ;  
      }
      else { 
       fprintf(samout, "%s\t%s%d\n", buff, rctag, ret) ;
@@ -2032,7 +2121,7 @@ int loadztable(double ***ztable, char *iname)
 
   char line[MAXSSS+1] ;
   int nsplit, mode, t, rcat, strand, nset=0, maxrcat = 0 ;
-  int j, k ;
+  int j, k, a ;
   char *spt[MAXFF], *sx ; 
   double ww[4], *zt ; 
   int nline = 0 ;
@@ -2049,7 +2138,7 @@ int loadztable(double ***ztable, char *iname)
    t = strcmp(sx, "##prevbase") ; if (t==0) mode = 0 ; 
    t = strcmp(sx, "##postbase") ; if (t==0) mode = 1 ; 
    t = strcmp(sx, "##midbase") ; if (t==0)  mode = 2 ; 
-   if (nline < 20) { 
+   if (nline < -1) { 
     printf("%s", line) ; 
     printf("zzl %d %s\n", mode, sx) ;
    } 
@@ -2072,6 +2161,7 @@ int loadztable(double ***ztable, char *iname)
   for (j=0; j<= maxrcat; ++j) {  
    for (k=0; k<2; ++k) { 
     zt = ztable[j][k] ; 
+    
     bal1(zt, 4) ;
     bal1(zt+4, 4) ;
     bal1(zt+8, 4) ;
@@ -2082,6 +2172,29 @@ int loadztable(double ***ztable, char *iname)
   fflush(stdout) ; 
 //fatalx("OK!!\n") ;
   return nset ; 
+}
+double mkdist2D(double **a, int **b, int nrows, int ncols) 
+{
+  int k ;
+  double ychi ; 
+  double *ww, *wx ; 
+
+  ZALLOC(ww, nrows*ncols, double) ;
+  wx = ww ; 
+  for (k=0; k<nrows; ++k) { 
+   floatit(wx, b[k], ncols) ;
+   wx += ncols ;
+  } 
+  floatit2D(a, b, nrows, ncols) ; 
+  ychi = conchi(ww, nrows, ncols) ;  
+  for (k=0; k<nrows; ++k) { 
+   vsp(a[k], a[k], 1.0e-12, ncols) ;
+   bal1(a[k], ncols) ;
+  }
+  free(ww) ;
+
+  return ychi ;
+
 }
 
 #include "zal.c" 

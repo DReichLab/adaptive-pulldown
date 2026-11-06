@@ -28,8 +28,14 @@ static int pmdhlo = -20, pmdhhi = 20, pmdhlen=0, pmdnpops=0 ;
 static int **pmdhist  = NULL;
 static double **pmdmoments ;
 
-static double *****zdd = NULL, *****zee = NULL, *zdamvals = NULL ;
+static double *****zdd = NULL, *****zee = NULL, *zdamvals = NULL, zflat=0.0 ;
+/** 
+ In nick25 we "flatten" by setting z1 = zflat * z0 + (1-zflat) z1 
+which means that the score for a given base cannot be smaller than log(zflat) 
+*/
 static int emnumiter = 1000 ;
+
+int minmq = 20, minbq = 20 ;
 
 int setudgtype(char *udgmode) 
 {
@@ -45,6 +51,7 @@ int setudgtype(char *udgmode)
  t = strcmp(udgmode, "single")  ; if (t==0) return 3 ;
  t = strcmp(udgmode, "nick22")  ; if (t==0) return 10 ;
  t = strcmp(udgmode, "nick25")  ; if (t==0) return 20 ;
+ t = strcmp(udgmode, "nick26")  ; if (t==0) return 40 ;
 
  printf("*** warning: udgmode not recognized: pmd not used\n") ;
  return -1 ;
@@ -392,6 +399,136 @@ double deaminf(HISTS *hpt, double ap, double bp, int kcat)
   return  y1/(y1+y2) ;
 
 }
+double pmd_nick26(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *polys, char *cpgs, int *****htab, double pmdflat) 
+{
+
+  int t, qual, i, j, k, x, len,  pos, pp, a, abspp, b ;
+  int t0, t1 ;
+  char rbase, cseq, cref, cc ;
+  double yscore = 0.0, y1, y2, y ;
+  int rcat, kcat ; 
+  HISTS **bighist, *hpt, *hpt0 ;  
+  HISTINFO *hinfo ; 
+
+  int maxmq, maxbq, mq, bq, strand, readedge ; 
+  static long ncall = 0 ; 
+  static long numhit = 0 ; 
+  int hit = 0 ; 
+
+  char *poly = NULL, *cpg = NULL ; 
+  int r, c, u ;
+  double dscore[2], damval, yy[2], z0, z1 ; 
+  double *zct, *zwt ;
+
+  len = readpt -> readlen ;
+  pos = readpt -> pos ;
+
+  if (polys != NULL)  poly = polys + pos - 1 ;
+  if (cpgs != NULL) cpg = cpgs + pos - 1 ; // not used at present
+
+
+  if (len<=0) return -2 ;
+  rcat = readpt -> rgcat ;
+  if (rcat<0) return -2 ;
+  if (readpt -> mapq < minmq) return -2 ;
+
+  ++ncall ;
+
+  bighist = bighistlist[rcat] ;
+  hinfo = histinfo[rcat] ; 
+  
+
+  mq = MIN(hinfo -> maxmq, readpt -> mapq) ;
+  if (mq<0) fatalx("bad hinfo  maxmq unset!\n") ;
+
+  strand = readpt -> strand ; 
+  readedge = hinfo -> nump ;   
+
+  ZALLOC(zct, len, double) ;
+  ZALLOC(zwt, len, double) ;
+
+  for (k=0;  k<len; ++k) {
+   cref = readpt -> refseq[k] ;
+   cseq = readpt -> seq[k] ; 
+
+   if (poly != NULL) cc = poly[k] ;
+   if (verbose) printf("zzpnick %d %c %c %c %9.3f\n", k, cc, cref, cseq, yscore) ;
+   if (cc == '1') { 
+    ++numpoly ;  
+    continue ;
+   }
+   if (readpt -> iqual[k] < minbq) continue ; // ignore  dodgy bases
+
+   cref = toupper(cref) ; 
+   cseq = toupper(cseq) ; 
+
+   x = 0 ; 
+   if ((cref == 'C') && (cseq == 'T')) x=1 ;
+   if ((cref == 'G') && (cseq == 'A')) x=1 ;
+
+   if (x==0) continue ;
+
+   r = base2num(cref) ;
+   c = base2num(cseq) ;
+
+
+   
+   bq = readpt -> iqual[k] ; 
+   bq = MIN(hinfo -> maxbq, bq) ; 
+
+   j = readpt -> readlen - (k+1)  ;
+   if (k<j) {
+    pp = k+1 ;
+   }
+   else {
+    pp = -(j+1) ;
+  }
+
+  if (abs(pp)>readedge) pp = 99 ;
+  
+   x = ptoa(pp, readedge) ; 
+   if (x<0) fatalx("bad pp\n") ; 
+   t = htab[mq][bq][strand][x][rcat] ;
+   if (t<0) continue ; 
+   hpt = bighist[t] ;
+
+   b = 4*r + r ; 
+   y1 = (double) hpt -> hist[b] ;
+   b = 4*r + c ; 
+   y2 = (double) hpt -> hist[b] ;
+
+
+   zct[k] = 1 ;
+   zwt[k] = y = y2/(y1+y2+pmdflat+1) ;
+
+   ++numhit ;
+   ++hit ;  // this read
+
+   yscore += y ;
+
+   if (verbose && (numhit < 100)) { 
+    printf("nick26 hit: %ld %d ", numhit, hit) ;
+    printf("%d %d %d ", k, len, pp) ;
+    printf("%d %d %d %c ", strand, mq, bq, cref) ; 
+    printf(" %6.0f %6.0f %10.4f ", y1, y2, y) ;
+    printnl() ;
+    printimat(hpt -> hist, 4, 4) ;
+   }
+
+ }
+
+  free(zct) ; 
+  free(zwt) ; 
+
+  if ((numhit<100) &&  verbose) printf("hit: %d score: %9.3f\n", hit, 100*yscore) ; 
+
+  if (hit == 0) return -1 ;
+  return 100*yscore ;
+
+
+
+
+}
 
 
 
@@ -402,7 +539,7 @@ double pmd_nick25(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char 
   int t, qual, i, j, k, x, len,  pos, pp, a, abspp ;
   int t0, t1 ;
   char rbase, cseq, cref, cc ;
-  double yscore = 0.0, y1, y2 ;
+  double yscore = 0.0, y1, y2, y ;
   int rcat, kcat ; 
   HISTS **bighist, *hpt, *hpt0 ;  
   HISTINFO *hinfo ; 
@@ -441,6 +578,7 @@ double pmd_nick25(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char 
   
   cc = '?' ; 
   damval = zdamvals[rcat] ; 
+  if (verbose) printf("zzdamval  %9.3f\n", damval) ; 
   dscore[0] = log(1.0-damval) ; 
   dscore[1] = log(damval) ; 
   for (k=0;  k<len; ++k) {
@@ -448,7 +586,6 @@ double pmd_nick25(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char 
    cseq = readpt -> seq[k] ; 
 
    if (poly != NULL) cc = poly[k] ;
-   if (verbose) printf("zzpnick25 %d %c %c %c %9.3f\n", k, cc, cref, cseq, yscore) ;
    if (cc == '1') { 
     ++numpoly ;  
     continue ;
@@ -488,14 +625,26 @@ double pmd_nick25(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char 
   z0 = eef[r][c] ; 
   z1 = 0 ; 
   for (u=0; u<=3; ++u)  {  
-   z1 += eef[u][c] * ddf[r][u] ; 
+   y = eef[u][c] * ddf[r][u] ; 
+   z1 += y ; 
+   if (verbose) { 
+    printf("zzeedd %d %d %d %d ", r,c,a,u) ;
+    printf(" %9.3f ", eef[u][c]) ;  
+    printf(" %9.3f ", ddf[r][u]) ;  
+    printf(" %9.3f ", y) ;  
+    printf(" %9.3f ", z1) ;  
+    printnl() ; 
+   }
   }
+  y = z1 ;
+  z1 = zflat * z0 + (1.0-zflat) * y ;  
+  printf("zzbefore and after flat: %9.3f %9.3f %9.3f\n", z0, y, z1) ;
   dscore[0] += log(z0) ; 
   dscore[1] += log(z1) ; 
 
    if (verbose) { 
-    printf("zzpmd25 %d %d %d %d ", mq, bq, strand, pp) ; 
-    printf(" %c %c ", cref, cseq) ; 
+    printf("zzqpmd25 %d %d %d %d ", mq, bq, strand, pp) ; 
+    printf(" %c %c %d %d", cref, cseq, r,c ) ; 
     printf(" %9.3f", z0) ;
     printf(" %9.3f", z1) ;
     printf(" %9.3f", log(z1/z0)) ;
@@ -503,6 +652,7 @@ double pmd_nick25(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char 
    }
  }
  yscore = dscore[1] - dscore[0] ;
+ if (verbose) printf("zzyscore: %9.3f %9.3f\n", zflat, yscore) ;
  
  return yscore ; 
 
@@ -510,6 +660,7 @@ double pmd_nick25(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char 
 
 
 double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *polys, char *cpgs, int *****htab) 
+// nick22
 
 {
 
@@ -542,7 +693,7 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
 
   if (ncall==1) { 
    bpars(&aprior, &bprior, 0.01, 0.01*0.01) ; 
-   printf("beta prior for deamination prob: %9.3f %9.3f\n", aprior, bprior) ;
+// printf("beta prior for deamination prob: %9.3f %9.3f\n", aprior, bprior) ;
 // printf("poly: %x\n", poly) ;
   }
 
@@ -605,7 +756,6 @@ double pmd_nick(READ *readpt, HISTINFO **histinfo, HISTS ***bighistlist, char *p
 
   y1 = deaminf(hpt, aprior, bprior, kcat) ;
   y2 = deaminf(hpt0, aprior, bprior, kcat) ;
-
    if (cseq == cref) { 
     y1 = 1.0 - y1 ;
     y2 = 1.0 - y2 ;
@@ -1118,7 +1268,7 @@ void setmaxx(HISTINFO **histinfo, int numrgcats, int *pmaxmq, int *pmaxbq, int *
 }
 
 void emcreatepars(double *pdamvals, double *****eex, double *****ddx, 
- HISTINFO **histinfo, HISTS ***bighistlist, int *****htab, int numrgcats, int xtype)  
+ HISTINFO **histinfo, HISTS ***bighistlist, int *****htab, int numrgcats, int xtype, double tzflat)  
 {
   HISTINFO *hipt, *hinfo ; 
   HISTS **bighist, *hpt, *hpt0 ;  
@@ -1143,6 +1293,8 @@ void emcreatepars(double *pdamvals, double *****eex, double *****ddx,
    copyarr5D(ddx, zdd + tt, numrgcats, 2, maxx +1,  4, 4) ;
    copyarr(pdamvals,  zdamvals +tt, numrgcats)  ; // damagescore
    vclip(zdamvals+tt,  zdamvals +tt, .001, .999, numrgcats)  ; 
+   zflat = tzflat ; 
+   if (zflat >0) printf("zflat: %9.3f\n", zflat) ;
 }
 
 double drfest(double *cprob, double *baseprob, int rcat, double *cscore) 
@@ -1157,23 +1309,24 @@ double drfest(double *cprob, double *baseprob, int rcat, double *cscore)
   double y, yl, yprob[4], theta ; 
   double damval ;
 
-  damval = zdamvals[rcat] ; 
+  damval = zdamvals[rcat] ; // prior probability of damage
   copyarr(baseprob, adis, 4) ; 
   bal1(adis, 4) ; 
   copyarr(cprob, ww, 4) ; 
   bal1(ww,  4) ; 
   vst(w2, adis, 1-damval, 4) ; 
   vvm(bdis, ww, w2, 4) ; 
-  vclip(bdis, bdis, .00001, 999, 4) ; 
-  bal1(bdis, 4) ;
+  vclip(bdis, bdis, .00001, .999, 4) ; 
+  bal1(bdis, 4) ;  // base distribution if damaged
   
-  printf("zzabdis\n") ; 
+  vvd(ww, bdis, adis, 4) ; 
+  vlog(cscore, ww, 4) ;
+  printf("drfest: %d %9.3f\n", rcat, damval) ; 
   printmat(adis, 1, 4) ; 
   printmat(cprob, 1, 4) ; 
   printmat(bdis, 1, 4) ;
+  printmat(cscore, 1, 4) ;
 
-  vvd(ww, bdis, adis, 4) ; 
-  vlog(cscore, ww, 4) ;
 
   y = vdot(adis, cscore, 4) ; // will be negative
   return y ;
