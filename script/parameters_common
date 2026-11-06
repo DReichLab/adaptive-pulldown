@@ -16,7 +16,8 @@ usedamage:			NO
 damage:usedamage:	YES
 
 posbasestats:		YES
-udgmode:			nick22
+udgmode:			nick26
+pmdflat:			100
 writeall:			YES
 write_unmapped:		YES
 tempfilename:		GENETICID.temp_damagescore
@@ -33,7 +34,7 @@ pullitfile:			GENETICID.ALIGNMENTEXTENSION
 outstem:			OUTPUT/GENETICID
 
 damage:pmdscore:			YES
-damage:pmdlo:				2
+damage:pmdlo:				0.01
 damage:sampname:			GENETICID_d
 damage:indivname:			GENETICID_d.ind
 damage:outstem:				OUTPUT/GENETICID_d
