@@ -135,7 +135,7 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
 
 
   int nsplit, maxff=30 ; 
-  char *spt[10] ;
+  char *spt[30] ; // must hold maxff entries
   
   long *ww, *w1, *w2  ;
   HISTS *histpt, *h1pt, *h2pt, *hpt, *hpx ; 
@@ -193,7 +193,12 @@ int  getadaptinfo(HISTINFO ***phist, char *iname, int ultmode)
    nump = atoi(spt[4]) ; 
    qsampname = strdup(spt[6]) ;
    bamtemp = strdup(spt[8]) ;
-   if (ncols>20) numrgcats = atoi(spt[nsplit-1]) ;
+   // header ends with ':: numrgcats'. With an empty histogram ncols is 0, so test the header itself
+   if (histempty) {
+    if ((nsplit >= 11) && (strcmp(spt[nsplit-2], "::") == 0)) numrgcats = atoi(spt[nsplit-1]) ;
+   }
+   else if (ncols>20) numrgcats = atoi(spt[nsplit-1]) ;
+   if (numrgcats < 1) numrgcats = 1 ;
   }
   else { 
    printf ("header missing! (defaults applied)") ;
