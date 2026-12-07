@@ -67,11 +67,14 @@ Transposing
 -
 You can convert a file between the packed ancestry map and transpose packed formats using the transpose utility or convertf.
 
-The tranpsose utility operates purely on filenames and changes formats independent of the extension you provide. By default, this loads the entire genotype matrix into memory.
+The transpose utility operates purely on filenames and changes formats independent of the extension you provide. By default, this loads the entire genotype matrix into memory.
 transpose input_file.geno output_file.geno
 
-There is a low memory option that will perform the same transpose operation with a small ~1 MB memory usage but slower.
+There is a low memory option that does not load the full input genotype matrix. The output is built in tiles held in a memory buffer, and the input is read once (a forward pass) for each tile. The buffer defaults to 1 GB, so a transpose that needs less than that is done in a single pass.
 transpose --low-mem input_file.geno output_file.geno
+
+Use --mem-limit (-l) to set the size of the output buffer in GB (fractions allowed, e.g. 0.25). This implies --low-mem. Smaller values use less memory but require more passes over the input and so run slower; larger values are faster.
+transpose --mem-limit 4 input_file.geno output_file.geno
 
 
 Extracting individual(s) from the genotype file
